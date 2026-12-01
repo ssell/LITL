@@ -335,7 +335,18 @@ namespace litl::vulkan
             0,
             nullptr);
 
-        // todo update for Compute pipeline if/when compute shaders ever need to sample from the global texture table
+        if (commandBuffer->boundComputePipeline.isValid())
+        {
+            vkCmdBindDescriptorSets(
+                commandBuffer->vkCommandBuffer,
+                VkPipelineBindPoint::VK_PIPELINE_BIND_POINT_COMPUTE,
+                vulkanContext->textureTable.getPipelineLayout(),
+                static_cast<uint32_t>(DescriptorSetIndex::PerFrame),
+                1u,
+                &textureTableDescriptorSet,
+                0,
+                nullptr);
+        }
 
         return true;
     }

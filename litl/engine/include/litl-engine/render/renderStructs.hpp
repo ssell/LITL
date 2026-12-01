@@ -56,6 +56,14 @@ namespace litl
     };
 
     static_assert(sizeof(RenderPushConstants) <= constants::MaxPushConstantSize);
+
+    template<typename T>
+    struct ComputePushConstants
+    {
+        uint64_t perFrameDataAddr = 0ull;
+        uint64_t perPassDataAddr = 0ull;
+        T perPassArgs;
+    };
 }
 
 #endif
