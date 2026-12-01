@@ -56,6 +56,7 @@ namespace litl::vulkan
     void cmdClearImage(litl::RendererContext* context, CommandBufferHandle handle, ClearImageCommand const& command) noexcept;
     void cmdSetViewportAndScissor(litl::RendererContext* context, CommandBufferHandle handle, SetViewportAndScissorCommand const& command) noexcept;
     void cmdBindGraphicsPipeline(litl::RendererContext* context, CommandBufferHandle handle, GraphicsPipelineHandle graphicsPipelineHandle) noexcept;
+    void cmdBindComputePipeline(litl::RendererContext* context, CommandBufferHandle handle, ComputePipelineHandle computePipelineHandle) noexcept;
     [[nodiscard]] RendererResult cmdPushConstants(litl::RendererContext* context, CommandBufferHandle handle, ShaderStage shaderStage, std::span<std::byte const> data) noexcept;
     void cmdDraw(litl::RendererContext* context, CommandBufferHandle commandBufferHandle, uint32_t vertexCount, uint32_t instanceCount, uint32_t firstVertex, uint32_t firstInstance) noexcept;
     void cmdDrawIndexed(litl::RendererContext* context, CommandBufferHandle commandBufferHandle, uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex, int32_t vertexOffset, uint32_t firstInstance) noexcept;
@@ -133,6 +134,7 @@ namespace litl::vulkan
         .cmdClearImage = &cmdClearImage,
         .cmdSetViewportAndScissor = &cmdSetViewportAndScissor,
         .cmdBindGraphicsPipeline = &cmdBindGraphicsPipeline,
+        .cmdBindComputePipeline = &cmdBindComputePipeline,
         .cmdPushConstants = &cmdPushConstants,
         .cmdDraw = &cmdDraw,
         .cmdDrawIndexed = &cmdDrawIndexed,

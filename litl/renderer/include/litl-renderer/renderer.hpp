@@ -65,6 +65,7 @@ namespace litl
         void (*cmdClearImage)(RendererContext*, CommandBufferHandle, ClearImageCommand const&);
         void (*cmdSetViewportAndScissor)(RendererContext*, CommandBufferHandle, SetViewportAndScissorCommand const&);
         void (*cmdBindGraphicsPipeline)(RendererContext*, CommandBufferHandle, GraphicsPipelineHandle);
+        void (*cmdBindComputePipeline)(RendererContext*, CommandBufferHandle, ComputePipelineHandle);
         RendererResult (*cmdPushConstants)(RendererContext*, CommandBufferHandle, ShaderStage, std::span<std::byte const>);
         void (*cmdDraw)(RendererContext*, CommandBufferHandle, uint32_t, uint32_t, uint32_t, uint32_t);
         void (*cmdDrawIndexed)(RendererContext*, CommandBufferHandle, uint32_t, uint32_t, uint32_t, int32_t, uint32_t);
@@ -263,14 +264,11 @@ namespace litl
         /// <summary>
         /// Issues a command to begin a dynamic render pass.
         /// </summary>
-        /// <param name="handle"></param>
-        /// <param name="command"></param>
         [[nodiscard]] bool cmdBeginRender(CommandBufferHandle handle, BeginRenderCommand const& command) const noexcept;
         
         /// <summary>
         /// Issues a command to end a dynamic render pass.
         /// </summary>
-        /// <param name="handle"></param>
         void cmdEndRender(CommandBufferHandle handle) const noexcept;
         
         /// <summary>
@@ -279,30 +277,27 @@ namespace litl
         /// 
         ///     "Before you do Y, make sure X has finished and make sure the results of X are visible."
         /// </summary>
-        /// <param name="handle"></param>
-        /// <param name="command"></param>
         void cmdPipelineBarrier(CommandBufferHandle handle, PipelineBarrierCommand const& command) const noexcept;
         
         /// <summary>
         /// Issues a command to clear the specified image/texture.
         /// </summary>
-        /// <param name="handle"></param>
-        /// <param name="command"></param>
         void cmdClearImage(CommandBufferHandle handle, ClearImageCommand const& command) const noexcept;
         
         /// <summary>
         /// Dynamically sets the viewport and scissor regions being rendered into.
         /// </summary>
-        /// <param name="handle"></param>
-        /// <param name="command"></param>
         void cmdSetViewportAndScissor(CommandBufferHandle handle, SetViewportAndScissorCommand const& command) const noexcept;
         
         /// <summary>
         /// Binds the specified graphics pipeline.
         /// </summary>
-        /// <param name="handle"></param>
-        /// <param name="graphicsPipelineHandle"></param>
         void cmdBindGraphicsPipeline(CommandBufferHandle handle, GraphicsPipelineHandle graphicsPipelineHandle) const noexcept;
+
+        /// <summary>
+        /// Binds the specified compute pipeline.
+        /// </summary>
+        void cmdBindComputePipeline(CommandBufferHandle handle, ComputePipelineHandle computePipelineHandle) const noexcept;
         
         /// <summary>
         /// Submits the push constant data to the specified shader stage(s).
@@ -310,55 +305,31 @@ namespace litl
         /// 
         /// Note: a valid pipeline must first be bound.
         /// </summary>
-        /// <param name="handle"></param>
-        /// <param name="shaderStage"></param>
-        /// <param name="data"></param>
         RendererResult cmdPushConstants(CommandBufferHandle handle, ShaderStage shaderStage, std::span<std::byte const> data) const noexcept;
         
         /// <summary>
         /// Issues a command to draw primitives.
         /// </summary>
-        /// <param name="commandBuffer"></param>
-        /// <param name="vertexCount"></param>
-        /// <param name="instanceCount"></param>
-        /// <param name="firstVertex"></param>
-        /// <param name="firstInstance"></param>
         void cmdDraw(CommandBufferHandle commandBuffer, uint32_t vertexCount, uint32_t instanceCount, uint32_t firstVertex, uint32_t firstInstance) const noexcept;
 
         /// <summary>
         /// Issues a command to draw indexed primitives.
         /// </summary>
-        /// <param name="commandBuffer"></param>
-        /// <param name="indexCount"></param>
-        /// <param name="instanceCount"></param>
-        /// <param name="firstIndex"></param>
-        /// <param name="vertexOffset"></param>
-        /// <param name="firstInstance"></param>
         void cmdDrawIndexed(CommandBufferHandle commandBuffer, uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex, int32_t vertexOffset, uint32_t firstInstance) const noexcept;
         
         /// <summary>
         /// Binds the vertex buffer as the current vertex input vertex source.
         /// </summary>
-        /// <param name="commandBuffer"></param>
-        /// <param name="buffer"></param>
-        /// <param name="offset"></param>
         RendererResult cmdBindVertexBuffer(CommandBufferHandle commandBuffer, BufferHandle buffer, uint64_t offset = 0u, uint32_t firstBinding = 0u) const noexcept;
         
         /// <summary>
         /// Binds one or more vertex buffers as the current vertex input vertex source(s).
         /// </summary>
-        /// <param name="commandBuffer"></param>
-        /// <param name="buffers"></param>
-        /// <param name="offsets"></param>
-        /// <param name="count"></param>
         RendererResult cmdBindVertexBuffers(CommandBufferHandle commandBuffer, BufferHandle* buffers, uint64_t* offsets, uint32_t count, uint32_t firstBinding = 0u) const noexcept;
         
         /// <summary>
         /// Binds the index buffer as the current vertex input index source.
         /// </summary>
-        /// <param name="commandBuffer"></param>
-        /// <param name="buffer"></param>
-        /// <param name="indexType"></param>
         RendererResult cmdBindIndexBuffer(CommandBufferHandle commandBuffer, BufferHandle buffer, IndexType indexType = IndexType::Uint32) const noexcept;
         
         /// <summary>
@@ -370,16 +341,12 @@ namespace litl
         /// <summary>
         /// Binds the buffer to the currently bound graphics or compute pipeline.
         /// </summary>
-        /// <param name="handle"></param>
-        /// <param name="buffer"></param>
-        /// <param name="key"></param>
         RendererResult cmdBindBuffer(CommandBufferHandle handle, BufferHandle buffer, StringId key, bool isGraphics) const noexcept;
         
         /// <summary>
         /// Utility for ensuring that a flush is called following buffer uploads.
         /// When the returned ScopedBufferUpload goes out of scope it automatically calls cmdBufferFlush.
         /// </summary>
-        /// <param name="commandBuffer"></param>
         ScopedBufferUpload cmdBeginBufferUpload(CommandBufferHandle commandBuffer) const noexcept;
         
         /// <summary>

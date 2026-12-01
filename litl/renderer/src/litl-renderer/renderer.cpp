@@ -209,6 +209,12 @@ namespace litl
         m_pOps->cmdBindGraphicsPipeline(m_pContext, handle, graphicsPipelineHandle);
     }
 
+    void Renderer::cmdBindComputePipeline(CommandBufferHandle handle, ComputePipelineHandle computePipelineHandle) const noexcept
+    {
+        LITL_FATAL_ASSERT(valid());
+        m_pOps->cmdBindComputePipeline(m_pContext, handle, computePipelineHandle);
+    }
+
     RendererResult Renderer::cmdPushConstants(CommandBufferHandle handle, ShaderStage shaderStage, std::span<std::byte const> data) const noexcept
     {
         LITL_FATAL_ASSERT(valid());

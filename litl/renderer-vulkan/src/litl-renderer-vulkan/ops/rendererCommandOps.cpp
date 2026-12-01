@@ -547,11 +547,45 @@ namespace litl::vulkan
         GraphicsPipelineResource* prevPipeline = vulkanContext->resources.getGraphicsPipeline(commandBuffer->boundGraphicsPipeline);
         GraphicsPipelineResource* currPipeline = vulkanContext->resources.getGraphicsPipeline(graphicsPipelineHandle);
 
-        LITL_ASSERT_MSG((currPipeline != nullptr), "Invalid GraphicsPipelineHandle provided to cmdBindGraphicsPipeline", );
+        if (currPipeline == nullptr)
+        {
+            logError("Invalid GraphicsPipelineHandle provided to cmdBindGraphicsPipeline");
+            return;
+        }
 
         vkCmdBindPipeline(commandBuffer->vkCommandBuffer, VkPipelineBindPoint::VK_PIPELINE_BIND_POINT_GRAPHICS, currPipeline->pipeline.vkPipeline);
 
         commandBuffer->boundGraphicsPipeline = graphicsPipelineHandle;
+        commandBuffer->descriptorSetChanges.onPipelineLayoutChange((prevPipeline != nullptr ? &prevPipeline->pipeline : nullptr), currPipeline->pipeline);
+    }
+
+    void cmdBindComputePipeline(litl::RendererContext* context, CommandBufferHandle handle, ComputePipelineHandle computePipelineHandle) noexcept
+    {
+        auto* vulkanContext = unwrap(context);
+        auto* commandBuffer = unwrapCommandBuffer(context, handle);
+
+        if (!isValid(commandBuffer))
+        {
+            return;
+        }
+
+        if (commandBuffer->boundComputePipeline == computePipelineHandle)
+        {
+            return;
+        }
+
+        ComputePipelineResource* prevPipeline = vulkanContext->resources.getComputePipeline(commandBuffer->boundComputePipeline);
+        ComputePipelineResource* currPipeline = vulkanContext->resources.getComputePipeline(computePipelineHandle);
+
+        if (currPipeline == nullptr)
+        {
+            logError("Invalid ComputePipelineHandle provided to cmdBindComputePipeline");
+            return;
+        }
+
+        vkCmdBindPipeline(commandBuffer->vkCommandBuffer, VkPipelineBindPoint::VK_PIPELINE_BIND_POINT_COMPUTE, currPipeline->pipeline.vkPipeline);
+
+        commandBuffer->boundComputePipeline = computePipelineHandle;
         commandBuffer->descriptorSetChanges.onPipelineLayoutChange((prevPipeline != nullptr ? &prevPipeline->pipeline : nullptr), currPipeline->pipeline);
     }
 
