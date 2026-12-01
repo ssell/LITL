@@ -70,6 +70,7 @@ namespace litl
         void (*cmdDraw)(RendererContext*, CommandBufferHandle, uint32_t, uint32_t, uint32_t, uint32_t);
         void (*cmdDrawIndexed)(RendererContext*, CommandBufferHandle, uint32_t, uint32_t, uint32_t, int32_t, uint32_t);
         void (*cmdSetDepthBias)(RendererContext*, CommandBufferHandle, float, float, float);
+        void (*cmdDispatch)(RendererContext*, CommandBufferHandle, uint32_t, uint32_t, uint32_t);
 
         // buffer commands and operations
         RendererResult (*cmdBindVertexBuffer)(RendererContext*, CommandBufferHandle, BufferHandle, uint64_t, uint32_t);
@@ -439,6 +440,11 @@ namespace litl
         /// Sets the active depth bias factors.
         /// </summary>
         void cmdSetDepthBias(CommandBufferHandle commandBuffer, float constantFactor, float biasClamp, float biasSlope) const noexcept;
+
+        /// <summary>
+        /// Dispatch compute work items.
+        /// </summary>
+        void cmdDispatch(CommandBufferHandle commandBuffer, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ) const noexcept;
 
         // ---------------------------------------------------------------------------------
         // Drawing

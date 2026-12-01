@@ -1042,4 +1042,17 @@ namespace litl::vulkan
 
         vkCmdSetDepthBias(commandBuffer->vkCommandBuffer, constantFactor, biasClamp, biasSlope);
     }
+
+    void cmdDispatch(litl::RendererContext* context, CommandBufferHandle handle, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ) noexcept
+    {
+        auto* vulkanContext = unwrap(context);
+        auto* commandBuffer = unwrapCommandBuffer(context, handle);
+
+        if (!isValid(commandBuffer))
+        {
+            return;
+        }
+
+        vkCmdDispatch(commandBuffer->vkCommandBuffer, groupCountX, groupCountY, groupCountZ);
+    }
 }

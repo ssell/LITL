@@ -354,6 +354,12 @@ namespace litl
         return m_pOps->cmdSetDepthBias(m_pContext, commandBuffer, constantFactor, biasClamp, biasSlope);
     }
 
+    void Renderer::cmdDispatch(CommandBufferHandle commandBuffer, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ) const noexcept
+    {
+        LITL_FATAL_ASSERT(valid());
+        return m_pOps->cmdDispatch(m_pContext, commandBuffer, groupCountX, groupCountY, groupCountZ);
+    }
+
     // ---------------------------------------------------------------------------------
     // Drawing
     // ---------------------------------------------------------------------------------

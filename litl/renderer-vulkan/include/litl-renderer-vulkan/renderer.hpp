@@ -71,6 +71,7 @@ namespace litl::vulkan
     [[nodiscard]] RendererResult cmdBindSampler(litl::RendererContext* context, CommandBufferHandle commandBufferHandle, SamplerHandle samplerHandle, StringId samplerId, bool isGraphics) noexcept;
     [[nodiscard]] RendererResult cmdTextureUpload(litl::RendererContext* context, CommandBufferHandle commandBufferHandle, std::span<std::byte const> source, std::span<TextureUploadRegion const> regions, TextureResourceHandle destTextureHandle) noexcept;
     void cmdSetDepthBias(litl::RendererContext* context, CommandBufferHandle commandBufferHandle, float constantFactor, float biasClamp, float biasSlope) noexcept;
+    void cmdDispatch(litl::RendererContext* context, CommandBufferHandle commandBufferHandle, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ) noexcept;
 
     // -------------------------------------------------------------------------------------
     // rendererDrawOps.cpp
@@ -139,6 +140,7 @@ namespace litl::vulkan
         .cmdDraw = &cmdDraw,
         .cmdDrawIndexed = &cmdDrawIndexed,
         .cmdSetDepthBias = &cmdSetDepthBias,
+        .cmdDispatch = &cmdDispatch,
         .cmdBindVertexBuffer = &cmdBindVertexBuffer,
         .cmdBindVertexBuffers = &cmdBindVertexBuffers,
         .cmdBindIndexBuffer = &cmdBindIndexBuffer,
