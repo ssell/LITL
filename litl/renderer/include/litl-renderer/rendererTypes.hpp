@@ -36,8 +36,12 @@ namespace litl
     enum class PipelineBindType : uint32_t
     {
         Graphics = 0,
-        Compute = 1
+        Compute = 1,
+
+        Count
     };
+
+    static_assert(static_cast<uint32_t>(PipelineBindType::Count) == 2);
 
     [[nodiscard]] constexpr uint32_t toIndex(PipelineBindType pbt) noexcept
     {

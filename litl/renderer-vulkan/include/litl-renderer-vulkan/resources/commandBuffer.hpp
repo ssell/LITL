@@ -1,6 +1,9 @@
 #ifndef LITL_RENDERER_VULKAN_COMMAND_BUFFER_H__
 #define LITL_RENDERER_VULKAN_COMMAND_BUFFER_H__
 
+#include <array>
+
+#include "litl-renderer/rendererTypes.hpp"
 #include "litl-renderer-vulkan/common.hpp"
 #include "litl-renderer/resources/commandBuffer.hpp"
 #include "litl-renderer/resources/graphicsPipeline.hpp"
@@ -39,7 +42,12 @@ namespace litl::vulkan
         /// <summary>
         /// Accumulated descriptor set changes.
         /// </summary>
-        DescriptorSetChangeTracker descriptorSetChanges;
+        std::array<DescriptorSetChangeTracker, static_cast<uint32_t>(PipelineBindType::Count)> descriptorSetChangeTrackers;
+
+        [[nodiscard]] constexpr DescriptorSetChangeTracker& getDescriptorSetChangeTracker(PipelineBindType pbt) noexcept
+        {
+            return descriptorSetChangeTrackers[static_cast<uint32_t>(pbt)];
+        }
     };
 }
 

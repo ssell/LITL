@@ -135,7 +135,8 @@ namespace litl::vulkan
         }
         else
         {
-            commandBuffer->descriptorSetChanges.reset();
+            commandBuffer->getDescriptorSetChangeTracker(PipelineBindType::Graphics).reset();
+            commandBuffer->getDescriptorSetChangeTracker(PipelineBindType::Compute).reset();
         }
 
         return (vkBeginCommandBuffer(commandBuffer->vkCommandBuffer, &info) == VK_SUCCESS);
@@ -322,35 +323,6 @@ namespace litl::vulkan
         };
 
         vkCmdBeginRendering(commandBuffer->vkCommandBuffer, &renderingInfo);
-
-        // ---------------------------------------------------------------------------------
-        // Bind the Global Texture Table
-        // ---------------------------------------------------------------------------------
-
-        const VkDescriptorSet textureTableDescriptorSet = vulkanContext->textureTable.getDescriptorSet();
-
-        vkCmdBindDescriptorSets(
-            commandBuffer->vkCommandBuffer,
-            VkPipelineBindPoint::VK_PIPELINE_BIND_POINT_GRAPHICS,
-            vulkanContext->textureTable.getPipelineLayout(),
-            static_cast<uint32_t>(DescriptorSetIndex::PerFrame),
-            1u,
-            &textureTableDescriptorSet,
-            0,
-            nullptr);
-
-        if (commandBuffer->boundComputePipeline.isValid())
-        {
-            vkCmdBindDescriptorSets(
-                commandBuffer->vkCommandBuffer,
-                VkPipelineBindPoint::VK_PIPELINE_BIND_POINT_COMPUTE,
-                vulkanContext->textureTable.getPipelineLayout(),
-                static_cast<uint32_t>(DescriptorSetIndex::PerFrame),
-                1u,
-                &textureTableDescriptorSet,
-                0,
-                nullptr);
-        }
 
         return true;
     }
@@ -571,7 +543,23 @@ namespace litl::vulkan
         vkCmdBindPipeline(commandBuffer->vkCommandBuffer, VkPipelineBindPoint::VK_PIPELINE_BIND_POINT_GRAPHICS, currPipeline->pipeline.vkPipeline);
 
         commandBuffer->boundGraphicsPipeline = graphicsPipelineHandle;
-        commandBuffer->descriptorSetChanges.onPipelineLayoutChange((prevPipeline != nullptr ? &prevPipeline->pipeline : nullptr), currPipeline->pipeline);
+        commandBuffer->getDescriptorSetChangeTracker(PipelineBindType::Graphics).onPipelineLayoutChange((prevPipeline != nullptr ? &prevPipeline->pipeline : nullptr), currPipeline->pipeline);
+
+        // Bind the texture table on the first bind for the command buffer.
+        if (prevPipeline == nullptr)
+        {
+            const VkDescriptorSet textureTableDescriptorSet = vulkanContext->textureTable.getDescriptorSet();
+
+            vkCmdBindDescriptorSets(
+                commandBuffer->vkCommandBuffer,
+                VkPipelineBindPoint::VK_PIPELINE_BIND_POINT_GRAPHICS,
+                vulkanContext->textureTable.getPipelineLayout(),
+                static_cast<uint32_t>(DescriptorSetIndex::PerFrame),
+                1u,
+                &textureTableDescriptorSet,
+                0,
+                nullptr);
+        }
     }
 
     void cmdBindComputePipeline(litl::RendererContext* context, CommandBufferHandle handle, ComputePipelineHandle computePipelineHandle) noexcept
@@ -601,7 +589,23 @@ namespace litl::vulkan
         vkCmdBindPipeline(commandBuffer->vkCommandBuffer, VkPipelineBindPoint::VK_PIPELINE_BIND_POINT_COMPUTE, currPipeline->pipeline.vkPipeline);
 
         commandBuffer->boundComputePipeline = computePipelineHandle;
-        commandBuffer->descriptorSetChanges.onPipelineLayoutChange((prevPipeline != nullptr ? &prevPipeline->pipeline : nullptr), currPipeline->pipeline);
+        commandBuffer->getDescriptorSetChangeTracker(PipelineBindType::Compute).onPipelineLayoutChange((prevPipeline != nullptr ? &prevPipeline->pipeline : nullptr), currPipeline->pipeline);
+
+        // Bind the texture table on the first bind for the command buffer.
+        if (prevPipeline == nullptr)
+        {
+            const VkDescriptorSet textureTableDescriptorSet = vulkanContext->textureTable.getDescriptorSet();
+
+            vkCmdBindDescriptorSets(
+                commandBuffer->vkCommandBuffer,
+                VkPipelineBindPoint::VK_PIPELINE_BIND_POINT_COMPUTE,
+                vulkanContext->textureTable.getPipelineLayout(),
+                static_cast<uint32_t>(DescriptorSetIndex::PerFrame),
+                1u,
+                &textureTableDescriptorSet,
+                0,
+                nullptr);
+        }
     }
 
     RendererResult cmdPushConstants(litl::RendererContext* context, CommandBufferHandle handle, ShaderStage shaderStage, std::span<std::byte const> data) noexcept
@@ -761,7 +765,7 @@ namespace litl::vulkan
         }
 
         // Defer the change to the next draw command
-        commandBuffer->descriptorSetChanges.addChange(
+        commandBuffer->getDescriptorSetChangeTracker(bindType).addChange(
             bindingResource->binding,
             bindingResource->set,
             toVkDescriptorType(bindingResource->type),
@@ -954,7 +958,7 @@ namespace litl::vulkan
         }
 
         // Defer the change to the next draw command
-        commandBuffer->descriptorSetChanges.addChange(
+        commandBuffer->getDescriptorSetChangeTracker(bindType).addChange(
             bindingResource->binding,
             bindingResource->set,
             toVkDescriptorType(bindingResource->type),
@@ -995,7 +999,7 @@ namespace litl::vulkan
         }
 
         // Defer the change to the next draw command
-        commandBuffer->descriptorSetChanges.addChange(
+        commandBuffer->getDescriptorSetChangeTracker(bindType).addChange(
             bindingResource->binding,
             bindingResource->set,
             toVkDescriptorType(bindingResource->type),
@@ -1085,7 +1089,7 @@ namespace litl::vulkan
 
         LITL_ASSERT_MSG((graphicsPipeline != nullptr), "cmdDraw called without a bound Graphics Pipeline", );
 
-        commandBuffer->descriptorSetChanges.flushChanges(
+        commandBuffer->getDescriptorSetChangeTracker(PipelineBindType::Graphics).flushChanges(
             *vulkanContext,
             commandBuffer->vkCommandBuffer,
             graphicsPipeline->pipeline,
@@ -1113,7 +1117,7 @@ namespace litl::vulkan
 
         LITL_ASSERT_MSG((graphicsPipeline != nullptr), "cmdDrawIndexed called without a bound Graphics Pipeline", );
 
-        commandBuffer->descriptorSetChanges.flushChanges(
+        commandBuffer->getDescriptorSetChangeTracker(PipelineBindType::Graphics).flushChanges(
             *vulkanContext,
             commandBuffer->vkCommandBuffer,
             graphicsPipeline->pipeline,
