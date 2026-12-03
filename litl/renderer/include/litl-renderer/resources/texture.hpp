@@ -182,6 +182,19 @@ namespace litl
         uint32_t depth{ 1u };
     };
 
+    enum class TextureViewKind
+    {
+        Default,        // Full view (sampled view if one exists): all mips, all layers.
+        MipStorage      // One mip, all layers. Requires TextureUsageFlagBits::Storage
+    };
+
+    struct TextureBindingView
+    {
+        TextureViewKind kind{ TextureViewKind::Default };
+        uint32_t index{ 0u };                                           // Default: unused; MipStorage: mip
+        ImageLayoutType layout{ ImageLayoutType::ShaderReadOnly };      // Layout promise
+    };
+
     /// <summary>
     /// Series of reserved indices in the global texture table for common fallback textures.
     /// </summary>

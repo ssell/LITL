@@ -831,7 +831,49 @@ namespace litl::vulkan
         return RendererResult::Success;
     }
 
-    RendererResult cmdBindTexture(litl::RendererContext* context, CommandBufferHandle commandBufferHandle, TextureResourceHandle textureHandle, StringId textureId, bool isGraphics) noexcept
+    namespace
+    {
+        [[nodiscard]] VkImageView selectBindingView(TextureResource const& texture, TextureBindingView const& view) noexcept
+        {
+            switch (view.kind)
+            {
+            case TextureViewKind::Default:
+                
+                return texture.getSampledView();
+
+            case TextureViewKind::MipStorage:
+            {
+                if (texture.descriptor.mipLevels == 0u && view.index == 0u)
+                {
+                    return texture.vkImageView;
+                }
+                else if (view.index < texture.mipStorageViews.size())
+                {
+                    return texture.mipStorageViews[view.index];
+                }
+                else
+                {
+                    logError("cmdBindTexture invoked with TextureBindingView with kind = MipStorage whose .index exceeds the mipStorageViews count.");
+                    return VK_NULL_HANDLE;
+                }
+            }
+
+            default:
+                logError("Unhandled TextureViewKind ", static_cast<uint32_t>(view.kind));
+                return VK_NULL_HANDLE;
+            }
+        }
+    }
+
+    /*
+     * Note to self (remove after bloom is in), cmdBindTexture usage will resemble the following with bloom effect:
+     *
+     * renderer.cmdBindTexture(cb, bloomTex, ids::Source, { .layout = ImageLayoutType::General }, false);
+     * renderer.cmdBindTexture(cb, bloomTex, ids::Dest, { .kind = TextureViewKind::MipStorage, .index = n, .layout = ImageLayoutType::General }, false);
+     * renderer.cmdDispatch(cb, groupsFor(mipExtent(n), 8, 8));
+     */
+
+    RendererResult cmdBindTexture(litl::RendererContext* context, CommandBufferHandle commandBufferHandle, TextureResourceHandle textureHandle, StringId textureId, TextureBindingView view, bool isGraphics) noexcept
     {
         auto* vulkanContext = unwrap(context);
         auto* commandBuffer = unwrapCommandBuffer(context, commandBufferHandle);
@@ -862,16 +904,57 @@ namespace litl::vulkan
             return RendererResult::InvalidPipelineResourceKey;
         }
 
+        const VkDescriptorImageInfo descriptorImageInfo{
+                .sampler = VK_NULL_HANDLE,
+                .imageView = selectBindingView(*textureResource, view),
+                .imageLayout = toVkImageLayout(view.layout)
+        };
+
+        if (descriptorImageInfo.imageView == VK_NULL_HANDLE)
+        {
+            return RendererResult::InvalidTextureBindingView;
+        }
+
+        if (bindingResource->type == ShaderResourceType::SampledImage)
+        {
+            if (view.kind != TextureViewKind::Default)
+            {
+                logError("Invalid TextureViewKind of ", static_cast<uint32_t>(view.kind), " provided for texture resource of type SampledImage. Expected kind of Default.");
+                return RendererResult::InvalidTextureViewKind;
+            }
+            
+            if ((descriptorImageInfo.imageLayout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) && (descriptorImageInfo.imageLayout != VK_IMAGE_LAYOUT_GENERAL))
+            {
+                logError("Invalid image layout of ", static_cast<uint32_t>(descriptorImageInfo.imageLayout), " provided for texture resource of type SampledImage. Expected ShaderReadOnly or General.");
+                return RendererResult::InvalidTextureLayout;
+            }
+        }
+        else if (bindingResource->type == ShaderResourceType::StorageImage)
+        {
+            if ((view.kind == TextureViewKind::Default) && (textureResource->descriptor.mipLevels != 1u))
+            {
+                logError("Invalid TextureViewKind provided for texture resource of type StorageImage. Provided kind of Default, but when using Default the mip levels must be 1.");
+                return RendererResult::InvalidTextureViewKind;
+            }
+            else if (view.kind != TextureViewKind::MipStorage)
+            {
+                logError("Invalid TextureViewKind of ", static_cast<uint32_t>(view.kind), " provided for texture resource of type StorageImage.Expected kind of MipStorage(or Default if mip levels == 1).");
+                return RendererResult::InvalidTextureViewKind;
+            }
+
+            if ((descriptorImageInfo.imageLayout != VK_IMAGE_LAYOUT_GENERAL))
+            {
+                logError("Invalid image layout of ", static_cast<uint32_t>(descriptorImageInfo.imageLayout), " provided for texture resource of type StorageImage.Expected General.");
+                return RendererResult::InvalidTextureLayout;
+            }
+        }
+
         // Defer the change to the next draw command
         commandBuffer->descriptorSetChanges.addChange(
             bindingResource->binding,
             bindingResource->set,
             toVkDescriptorType(bindingResource->type),
-            VkDescriptorImageInfo{
-                .sampler = VK_NULL_HANDLE,
-                .imageView = textureResource->getSampledView(),
-                .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
-            });
+            descriptorImageInfo);            
 
         return RendererResult::Success;
     }

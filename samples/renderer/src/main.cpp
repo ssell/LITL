@@ -160,7 +160,7 @@ int main()
                     sample.renderer->cmdBindVertexBuffer(sample.commandBuffer, sample.vertexBuffer);
                     sample.renderer->cmdBindIndexBuffer(sample.commandBuffer, sample.indexBuffer);
                     sample.renderer->cmdBindSampler(sample.commandBuffer, sample.sampler, "_texture_sampler"_sid, true);
-                    sample.renderer->cmdBindTexture(sample.commandBuffer, sample.texture, "_texture"_sid, true);
+                    sample.renderer->cmdBindTexture(sample.commandBuffer, sample.texture, "_texture"_sid, TextureBindingView{}, true);
                     sample.renderer->cmdDraw(sample.commandBuffer, 3, 1, 0, 0);
 
                     endRender(sample);

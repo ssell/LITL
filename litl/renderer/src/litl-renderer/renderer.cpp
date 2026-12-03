@@ -306,10 +306,10 @@ namespace litl
         return m_pOps->getBufferDeviceAddress(m_pContext, buffer);
     }
 
-    RendererResult Renderer::cmdBindTexture(CommandBufferHandle commandBuffer, TextureResourceHandle texture, StringId textureId, bool isGraphics) const noexcept
+    RendererResult Renderer::cmdBindTexture(CommandBufferHandle commandBuffer, TextureResourceHandle texture, StringId textureId, TextureBindingView view, bool isGraphics) const noexcept
     {
         LITL_FATAL_ASSERT(valid());
-        return m_pOps->cmdBindTexture(m_pContext, commandBuffer, texture, textureId, isGraphics);
+        return m_pOps->cmdBindTexture(m_pContext, commandBuffer, texture, textureId, view, isGraphics);
     }
 
     RendererResult Renderer::cmdBindSampler(CommandBufferHandle commandBuffer, SamplerHandle sampler, StringId samplerId, bool isGraphics) const noexcept

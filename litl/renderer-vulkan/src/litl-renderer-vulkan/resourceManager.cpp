@@ -1327,6 +1327,10 @@ namespace litl::vulkan
             const auto hasDepth = dataFormatHasDepth(descriptor.format);
             const auto hasStencil = dataFormatHasStencil(descriptor.format);
 
+            // -----------------------------------------------------------------------------
+            // Layer Attachment Views
+            // -----------------------------------------------------------------------------
+
             if ((imageLayerCount > 1u) && (has_any(descriptor.usage, TextureUsageFlagBits::ColorAttachment | TextureUsageFlagBits::DepthStencilAttachment)))
             {
                 // Create an attachment view for each layer. This is needed to dynamically render into a specific layer, for example with shadow cascades.
@@ -1364,6 +1368,52 @@ namespace litl::vulkan
                     }
                 }
             }
+
+            // -----------------------------------------------------------------------------
+            // Mip Storage Views
+            // -----------------------------------------------------------------------------
+
+            if (has_any(descriptor.usage, TextureUsageFlagBits::Storage) && (descriptor.mipLevels > 1u))
+            {
+                // Create a view for each mip level. This is needed when we are writing to a specific mip level in a texture (example: bloom)
+                VkImageViewCreateInfo createMipStorageViewInfo{
+                    .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+                    .image = resource.vkImage,
+                    .viewType = (descriptor.isArray() || descriptor.isCubeMap) ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D,
+                    .format = resource.vkFormat,
+                    .components = { VK_COMPONENT_SWIZZLE_IDENTITY },
+                    .subresourceRange = VkImageSubresourceRange {
+                        .aspectMask = aspectMask,
+                        .baseMipLevel = 0u,
+                        .levelCount = 1u,
+                        .baseArrayLayer = 0u,
+                        .layerCount = 1u,
+                    }
+                };
+
+                resource.mipStorageViews.resize(descriptor.mipLevels);
+
+                for (uint32_t mipLevel = 0u; mipLevel < descriptor.mipLevels; ++mipLevel)
+                {
+                    createMipStorageViewInfo.subresourceRange.baseMipLevel = mipLevel;
+
+                    const VkResult createMipStorageViewResult = vkCreateImageView(
+                        context.device.vkDevice,
+                        &createMipStorageViewInfo,
+                        nullptr,
+                        &resource.mipStorageViews[mipLevel]);
+
+                    if (createMipStorageViewResult != VK_SUCCESS)
+                    {
+                        logError("Failed to create Vulkan image mip storage view for mip ", mipLevel, " with result ", createMipStorageViewResult);
+                        return false;
+                    }
+                }
+            }
+
+            // -----------------------------------------------------------------------------
+            // Sampled Image View
+            // -----------------------------------------------------------------------------
 
             if (hasDepth && hasStencil && has_any(descriptor.usage, TextureUsageFlagBits::Sampled))
             {
@@ -1422,6 +1472,16 @@ namespace litl::vulkan
             }
 
             resource.layerAttachmentViews.clear();
+
+            for (auto mipStorageView : resource.mipStorageViews)
+            {
+                if (mipStorageView != VK_NULL_HANDLE)
+                {
+                    vkDestroyImageView(context.device.vkDevice, mipStorageView, nullptr);
+                }
+            }
+
+            resource.mipStorageViews.clear();
 
             if (resource.vkImage != VK_NULL_HANDLE)
             {

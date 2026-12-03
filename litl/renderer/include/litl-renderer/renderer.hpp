@@ -84,7 +84,7 @@ namespace litl
         std::optional<uint64_t> (*getBufferDeviceAddress)(RendererContext*, BufferHandle);
 
         // texture commands and operations
-        RendererResult (*cmdBindTexture)(RendererContext*, CommandBufferHandle, TextureResourceHandle, StringId, bool);
+        RendererResult (*cmdBindTexture)(RendererContext*, CommandBufferHandle, TextureResourceHandle, StringId, TextureBindingView, bool);
         RendererResult (*cmdBindSampler)(RendererContext*, CommandBufferHandle, SamplerHandle, StringId, bool);
         RendererResult (*cmdTextureUpload)(RendererContext*, CommandBufferHandle, std::span<std::byte const>, std::span<TextureUploadRegion const>, TextureResourceHandle);
         RendererResult (*mapTexture)(RendererContext*, TextureResourceHandle, MappedTexture&);
@@ -394,7 +394,7 @@ namespace litl
         /// <param name="texture"></param>
         /// <param name="textureId"></param>
         /// <param name="isGraphics"></param>
-        RendererResult cmdBindTexture(CommandBufferHandle commandBuffer, TextureResourceHandle texture, StringId textureId, bool isGraphics) const noexcept;
+        RendererResult cmdBindTexture(CommandBufferHandle commandBuffer, TextureResourceHandle texture, StringId textureId, TextureBindingView view, bool isGraphics) const noexcept;
 
         /// <summary>
         /// Binds the sampler to the currently bound graphics or compute pipeline.

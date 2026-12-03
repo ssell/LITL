@@ -16,6 +16,10 @@ namespace litl
         InvalidSamplerHandle,
         InvalidShaderModuleHandle,
         InvalidTextureHandle,
+        InvalidTextureBindingView,
+        InvalidTextureViewKind,
+        InvalidTextureLayer,
+        InvalidTextureLayout,
 
         CommandBufferSubmissionFailed,
 
