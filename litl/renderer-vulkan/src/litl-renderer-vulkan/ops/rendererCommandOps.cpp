@@ -84,15 +84,19 @@ namespace litl::vulkan
         }
     };
 
-    BoundPipeline getBoundPipeline(RendererContext* vulkanContext, CommandBufferResource* commandBuffer, bool isGraphicsPipeline)
+    BoundPipeline getBoundPipeline(RendererContext* vulkanContext, CommandBufferResource* commandBuffer, PipelineBindType bindType)
     {
-        if (isGraphicsPipeline)
+        switch (bindType)
         {
-            return BoundPipeline { .graphics = vulkanContext->resources.getGraphicsPipeline(commandBuffer->boundGraphicsPipeline) };
-        }
-        else
-        {
+        case PipelineBindType::Graphics:
+            return BoundPipeline{ .graphics = vulkanContext->resources.getGraphicsPipeline(commandBuffer->boundGraphicsPipeline) };
+
+        case PipelineBindType::Compute:
             return BoundPipeline{ .compute = vulkanContext->resources.getComputePipeline(commandBuffer->boundComputePipeline) };
+
+        default:
+            logError("Unknown PipelineBindType of ", static_cast<uint32_t>(bindType), " provided to getBoundPipeline");
+            return {};
         }
     }
 
@@ -725,7 +729,7 @@ namespace litl::vulkan
         return RendererResult::Success;
     }
 
-    RendererResult cmdBindBuffer(litl::RendererContext* context, CommandBufferHandle commandBufferHandle, BufferHandle bufferHandle, StringId key, uint64_t offset, uint64_t range, bool isGraphics) noexcept
+    RendererResult cmdBindBuffer(litl::RendererContext* context, CommandBufferHandle commandBufferHandle, BufferHandle bufferHandle, StringId key, uint64_t offset, uint64_t range, PipelineBindType bindType) noexcept
     {
         auto* vulkanContext = unwrap(context);
         auto* commandBuffer = unwrapCommandBuffer(context, commandBufferHandle);
@@ -735,11 +739,11 @@ namespace litl::vulkan
             return RendererResult::InvalidCommandBufferHandle;
         }
 
-        auto boundPipeline = getBoundPipeline(vulkanContext, commandBuffer, isGraphics);
+        auto boundPipeline = getBoundPipeline(vulkanContext, commandBuffer, bindType);
 
         if (!boundPipeline.isValid())
         {
-            return (isGraphics ? RendererResult::NoBoundGraphicsPipeline : RendererResult::NoBoundComputePipeline);
+            return RendererResult::InvalidBoundPipelineForBindType;
         }
 
         auto* bufferResource = vulkanContext->resources.getBuffer(bufferHandle);
@@ -873,7 +877,7 @@ namespace litl::vulkan
      * renderer.cmdDispatch(cb, groupsFor(mipExtent(n), 8, 8));
      */
 
-    RendererResult cmdBindTexture(litl::RendererContext* context, CommandBufferHandle commandBufferHandle, TextureResourceHandle textureHandle, StringId textureId, TextureBindingView view, bool isGraphics) noexcept
+    RendererResult cmdBindTexture(litl::RendererContext* context, CommandBufferHandle commandBufferHandle, TextureResourceHandle textureHandle, StringId textureId, TextureBindingView view, PipelineBindType bindType) noexcept
     {
         auto* vulkanContext = unwrap(context);
         auto* commandBuffer = unwrapCommandBuffer(context, commandBufferHandle);
@@ -883,11 +887,11 @@ namespace litl::vulkan
             return RendererResult::InvalidCommandBufferHandle;
         }
 
-        auto boundPipeline = getBoundPipeline(vulkanContext, commandBuffer, isGraphics);
+        auto boundPipeline = getBoundPipeline(vulkanContext, commandBuffer, bindType);
 
         if (!boundPipeline.isValid())
         {
-            return (isGraphics ? RendererResult::NoBoundGraphicsPipeline : RendererResult::NoBoundComputePipeline);
+            return RendererResult::InvalidBoundPipelineForBindType;
         }
 
         auto* textureResource = vulkanContext->resources.getTexture(textureHandle);
@@ -959,7 +963,7 @@ namespace litl::vulkan
         return RendererResult::Success;
     }
 
-    RendererResult cmdBindSampler(litl::RendererContext* context, CommandBufferHandle commandBufferHandle, SamplerHandle samplerHandle, StringId samplerId, bool isGraphics) noexcept
+    RendererResult cmdBindSampler(litl::RendererContext* context, CommandBufferHandle commandBufferHandle, SamplerHandle samplerHandle, StringId samplerId, PipelineBindType bindType) noexcept
     {
         auto* vulkanContext = unwrap(context);
         auto* commandBuffer = unwrapCommandBuffer(context, commandBufferHandle);
@@ -969,11 +973,11 @@ namespace litl::vulkan
             return RendererResult::InvalidCommandBufferHandle;
         }
 
-        auto boundPipeline = getBoundPipeline(vulkanContext, commandBuffer, isGraphics);
+        auto boundPipeline = getBoundPipeline(vulkanContext, commandBuffer, bindType);
 
         if (!boundPipeline.isValid())
         {
-            return (isGraphics ? RendererResult::NoBoundGraphicsPipeline : RendererResult::NoBoundComputePipeline);
+            return RendererResult::InvalidBoundPipelineForBindType;
         }
 
         auto* samplerResource = vulkanContext->resources.getSampler(samplerHandle);

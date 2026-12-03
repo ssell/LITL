@@ -41,6 +41,7 @@ namespace litl
 
         NoBoundGraphicsPipeline,
         NoBoundComputePipeline,
+        InvalidBoundPipelineForBindType,
         InvalidPipelineResourceKey,
 
         InvalidPushConstantsSize

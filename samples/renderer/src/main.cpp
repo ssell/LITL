@@ -156,11 +156,11 @@ int main()
                 {
                     sample.renderer->cmdBindGraphicsPipeline(sample.commandBuffer, sample.graphicsPipeline);
                     sample.renderer->cmdPushConstants(sample.commandBuffer, ShaderStage::Fragment, generic_as_byte_span(&sample.pushConstants, sizeof(PushConstants)));
-                    sample.renderer->cmdBindBuffer(sample.commandBuffer, sample.cameraDataBuffers[sample.frameData.frameInFlightIndex], "_cameraData"_sid, true);
+                    sample.renderer->cmdBindBuffer(sample.commandBuffer, sample.cameraDataBuffers[sample.frameData.frameInFlightIndex], "_cameraData"_sid, PipelineBindType::Graphics);
                     sample.renderer->cmdBindVertexBuffer(sample.commandBuffer, sample.vertexBuffer);
                     sample.renderer->cmdBindIndexBuffer(sample.commandBuffer, sample.indexBuffer);
-                    sample.renderer->cmdBindSampler(sample.commandBuffer, sample.sampler, "_texture_sampler"_sid, true);
-                    sample.renderer->cmdBindTexture(sample.commandBuffer, sample.texture, "_texture"_sid, TextureBindingView{}, true);
+                    sample.renderer->cmdBindSampler(sample.commandBuffer, sample.sampler, "_texture_sampler"_sid, PipelineBindType::Graphics);
+                    sample.renderer->cmdBindTexture(sample.commandBuffer, sample.texture, "_texture"_sid, TextureBindingView{}, PipelineBindType::Graphics);
                     sample.renderer->cmdDraw(sample.commandBuffer, 3, 1, 0, 0);
 
                     endRender(sample);

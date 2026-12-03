@@ -38,6 +38,11 @@ namespace litl
         Graphics = 0,
         Compute = 1
     };
+
+    [[nodiscard]] constexpr uint32_t toIndex(PipelineBindType pbt) noexcept
+    {
+        return static_cast<uint32_t>(pbt);
+    }
 }
 
 #endif

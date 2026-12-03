@@ -258,17 +258,17 @@ namespace litl
         return m_pOps->cmdBindIndexBuffer(m_pContext, commandBuffer, buffer, indexType);
     }
 
-    RendererResult Renderer::cmdBindBuffer(CommandBufferHandle handle, BufferHandle buffer, StringId key, uint64_t offset, uint64_t range, bool isGraphics) const noexcept
+    RendererResult Renderer::cmdBindBuffer(CommandBufferHandle handle, BufferHandle buffer, StringId key, uint64_t offset, uint64_t range, PipelineBindType bindType) const noexcept
     {
         LITL_FATAL_ASSERT(valid());
-        return m_pOps->cmdBindBuffer(m_pContext, handle, buffer, key, offset, range, isGraphics);
+        return m_pOps->cmdBindBuffer(m_pContext, handle, buffer, key, offset, range, bindType);
     }
 
-    RendererResult Renderer::cmdBindBuffer(CommandBufferHandle handle, BufferHandle buffer, StringId key, bool isGraphics) const noexcept
+    RendererResult Renderer::cmdBindBuffer(CommandBufferHandle handle, BufferHandle buffer, StringId key, PipelineBindType bindType) const noexcept
     {
         LITL_FATAL_ASSERT(valid());
         // Note: ~0ull == VK_WHOLE_SIZE == 0xFFFF...FFFF
-        return cmdBindBuffer(handle, buffer, key, 0ull, ~0ull, isGraphics);
+        return cmdBindBuffer(handle, buffer, key, 0ull, ~0ull, bindType);
     }
 
     ScopedBufferUpload Renderer::cmdBeginBufferUpload(CommandBufferHandle commandBuffer) const noexcept
@@ -306,16 +306,16 @@ namespace litl
         return m_pOps->getBufferDeviceAddress(m_pContext, buffer);
     }
 
-    RendererResult Renderer::cmdBindTexture(CommandBufferHandle commandBuffer, TextureResourceHandle texture, StringId textureId, TextureBindingView view, bool isGraphics) const noexcept
+    RendererResult Renderer::cmdBindTexture(CommandBufferHandle commandBuffer, TextureResourceHandle texture, StringId textureId, TextureBindingView view, PipelineBindType bindType) const noexcept
     {
         LITL_FATAL_ASSERT(valid());
-        return m_pOps->cmdBindTexture(m_pContext, commandBuffer, texture, textureId, view, isGraphics);
+        return m_pOps->cmdBindTexture(m_pContext, commandBuffer, texture, textureId, view, bindType);
     }
 
-    RendererResult Renderer::cmdBindSampler(CommandBufferHandle commandBuffer, SamplerHandle sampler, StringId samplerId, bool isGraphics) const noexcept
+    RendererResult Renderer::cmdBindSampler(CommandBufferHandle commandBuffer, SamplerHandle sampler, StringId samplerId, PipelineBindType bindType) const noexcept
     {
         LITL_FATAL_ASSERT(valid());
-        return m_pOps->cmdBindSampler(m_pContext, commandBuffer, sampler, samplerId, isGraphics);
+        return m_pOps->cmdBindSampler(m_pContext, commandBuffer, sampler, samplerId, bindType);
     }
 
     RendererResult Renderer::cmdTextureUpload(CommandBufferHandle commandBuffer, std::span<std::byte const> source, TextureResourceHandle destTextureHandle) const noexcept

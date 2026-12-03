@@ -76,7 +76,7 @@ namespace litl
         RendererResult (*cmdBindVertexBuffer)(RendererContext*, CommandBufferHandle, BufferHandle, uint64_t, uint32_t);
         RendererResult (*cmdBindVertexBuffers)(RendererContext*, CommandBufferHandle, BufferHandle*, uint64_t*, uint32_t, uint32_t);
         RendererResult (*cmdBindIndexBuffer)(RendererContext*, CommandBufferHandle, BufferHandle, IndexType);
-        RendererResult (*cmdBindBuffer)(RendererContext*, CommandBufferHandle, BufferHandle, StringId, uint64_t, uint64_t, bool);
+        RendererResult (*cmdBindBuffer)(RendererContext*, CommandBufferHandle, BufferHandle, StringId, uint64_t, uint64_t, PipelineBindType);
         RendererResult (*cmdBufferUpload)(RendererContext*, CommandBufferHandle, std::span<std::byte const>, BufferHandle, uint64_t, uint64_t);
         RendererResult (*cmdBufferFlush)(RendererContext*, CommandBufferHandle);
         RendererResult (*mapBuffer)(RendererContext*, BufferHandle, MappedBuffer&);
@@ -84,8 +84,8 @@ namespace litl
         std::optional<uint64_t> (*getBufferDeviceAddress)(RendererContext*, BufferHandle);
 
         // texture commands and operations
-        RendererResult (*cmdBindTexture)(RendererContext*, CommandBufferHandle, TextureResourceHandle, StringId, TextureBindingView, bool);
-        RendererResult (*cmdBindSampler)(RendererContext*, CommandBufferHandle, SamplerHandle, StringId, bool);
+        RendererResult (*cmdBindTexture)(RendererContext*, CommandBufferHandle, TextureResourceHandle, StringId, TextureBindingView, PipelineBindType);
+        RendererResult (*cmdBindSampler)(RendererContext*, CommandBufferHandle, SamplerHandle, StringId, PipelineBindType);
         RendererResult (*cmdTextureUpload)(RendererContext*, CommandBufferHandle, std::span<std::byte const>, std::span<TextureUploadRegion const>, TextureResourceHandle);
         RendererResult (*mapTexture)(RendererContext*, TextureResourceHandle, MappedTexture&);
         RendererResult (*unmapTexture)(RendererContext*, TextureResourceHandle);
@@ -337,12 +337,12 @@ namespace litl
         /// Binds a generic buffer to the specified slot.
         /// There must be an active graphics pipeline already bound prior to calling this command.
         /// </summary>
-        RendererResult cmdBindBuffer(CommandBufferHandle handle, BufferHandle buffer, StringId key, uint64_t offset, uint64_t range, bool isGraphics) const noexcept;
+        RendererResult cmdBindBuffer(CommandBufferHandle handle, BufferHandle buffer, StringId key, uint64_t offset, uint64_t range, PipelineBindType bindType) const noexcept;
         
         /// <summary>
         /// Binds the buffer to the currently bound graphics or compute pipeline.
         /// </summary>
-        RendererResult cmdBindBuffer(CommandBufferHandle handle, BufferHandle buffer, StringId key, bool isGraphics) const noexcept;
+        RendererResult cmdBindBuffer(CommandBufferHandle handle, BufferHandle buffer, StringId key, PipelineBindType bindType) const noexcept;
         
         /// <summary>
         /// Utility for ensuring that a flush is called following buffer uploads.
@@ -390,20 +390,12 @@ namespace litl
         /// <summary>
         /// Binds the texture to the currently bound graphics or compute pipeline.
         /// </summary>
-        /// <param name="commandBuffer"></param>
-        /// <param name="texture"></param>
-        /// <param name="textureId"></param>
-        /// <param name="isGraphics"></param>
-        RendererResult cmdBindTexture(CommandBufferHandle commandBuffer, TextureResourceHandle texture, StringId textureId, TextureBindingView view, bool isGraphics) const noexcept;
+        RendererResult cmdBindTexture(CommandBufferHandle commandBuffer, TextureResourceHandle texture, StringId textureId, TextureBindingView view, PipelineBindType bindType) const noexcept;
 
         /// <summary>
         /// Binds the sampler to the currently bound graphics or compute pipeline.
         /// </summary>
-        /// <param name="commandBuffer"></param>
-        /// <param name="sampler"></param>
-        /// <param name="samplerId"></param>
-        /// <param name="isGraphics"></param>
-        RendererResult cmdBindSampler(CommandBufferHandle commandBuffer, SamplerHandle sampler, StringId samplerId, bool isGraphics) const noexcept;
+        RendererResult cmdBindSampler(CommandBufferHandle commandBuffer, SamplerHandle sampler, StringId samplerId, PipelineBindType bindType) const noexcept;
 
         /// <summary>
         /// Writes the provided data to the texture's mipmap level 0 and array layer index 0.
