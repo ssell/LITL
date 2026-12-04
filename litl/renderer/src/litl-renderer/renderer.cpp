@@ -190,6 +190,11 @@ namespace litl
         LITL_FATAL_ASSERT(valid());
         m_pOps->cmdPipelineBarrier(m_pContext, handle, command);
     }
+    void Renderer::cmdPipelineBarriers(CommandBufferHandle handle, std::span<PipelineBarrierCommand const> commands) const noexcept
+    {
+        LITL_FATAL_ASSERT(valid());
+        m_pOps->cmdPipelineBarriers(m_pContext, handle, commands);
+    }
 
     void Renderer::cmdClearImage(CommandBufferHandle handle, ClearImageCommand const& command) const noexcept
     {

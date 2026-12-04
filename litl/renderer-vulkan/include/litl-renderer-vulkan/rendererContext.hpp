@@ -245,7 +245,7 @@ namespace litl
         };
 
         /// <summary>
-        /// For syncinc.
+        /// For syncing.
         /// </summary>
         struct RenderInfo
         {
@@ -265,6 +265,14 @@ namespace litl
             std::vector<PerImageSyncInfo> imageSyncInfo;
         };
 
+        /// <summary>
+        /// Reusable containers for various operations.
+        /// </summary>
+        struct ScratchContainers
+        {
+            std::vector<VkImageMemoryBarrier2> memoryBarrierScratch;
+        };
+
         struct RendererContext
         {
             RendererConfiguration config{};
@@ -276,6 +284,7 @@ namespace litl
             ResourceManager resources{};
             TextureTable textureTable{};
             SamplerArray samplerArray{};
+            ScratchContainers scratch{};
 
             [[nodiscard]] PerFrameSyncInfo& getCurrFrameSyncInfo() noexcept;
             [[nodiscard]] PerFrameSyncInfo& getPrevFrameSyncInfo() noexcept;

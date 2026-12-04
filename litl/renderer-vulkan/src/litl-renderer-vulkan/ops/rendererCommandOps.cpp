@@ -339,6 +339,77 @@ namespace litl::vulkan
         vkCmdEndRendering(commandBuffer->vkCommandBuffer);
     }
 
+    namespace
+    {
+        [[nodiscard]] bool createVkImageMemoryBarrier2(RendererContext* vulkanContext, PipelineBarrierCommand const& command, VkImageMemoryBarrier2& barrier)
+        {
+            VkImage vkImage = VK_NULL_HANDLE;
+            VkImageSubresourceRange subresourceRange{};
+
+            if (command.texture.isValid())
+            {
+                auto* texture = vulkanContext->resources.getTexture(command.texture);
+
+                if (texture == nullptr)
+                {
+                    logError("Failed to issue cmdPipelineBarrier - failed to retrieve texture specified in command.");
+                    return false;
+                }
+
+                vkImage = texture->vkImage;
+                subresourceRange = texture->vkImageSubresourceRange;
+                subresourceRange.baseArrayLayer += command.layer;          // relative to the resource's base, same as stagingTexture.cpp:159
+                subresourceRange.layerCount = command.layerCount;
+
+                LITL_ASSERT((subresourceRange.baseArrayLayer + subresourceRange.layerCount) <= texture->vkImageSubresourceRange.layerCount, false);
+            }
+            else
+            {
+                // Default to the swapchain texture if no texture is specified.
+                if ((command.toLayout == ImageLayoutType::DepthStencil) || (command.toLayout == ImageLayoutType::DepthStencilReadOnly))
+                {
+                    auto* depthTexture = vulkanContext->resources.getTexture(vulkanContext->getCurrFrameSyncInfo().depthTexture);
+
+                    if (depthTexture == nullptr)
+                    {
+                        logError("Failed to issue cmdPipelineBarrier - failed to retrieve swapchain depth texture.");
+                        return false;
+                    }
+
+                    vkImage = depthTexture->vkImage;
+                    subresourceRange = depthTexture->vkImageSubresourceRange;
+
+                    LITL_ASSERT((subresourceRange.baseArrayLayer + subresourceRange.layerCount) <= depthTexture->vkImageSubresourceRange.layerCount, false);
+                }
+                else
+                {
+                    vkImage = vulkanContext->swapChain.vkSwapChainImages[vulkanContext->swapChain.swapChainImageIndex];
+                    subresourceRange = VkImageSubresourceRange{
+                        .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+                        .baseMipLevel = 0,
+                        .levelCount = 1,
+                        .baseArrayLayer = command.layer,
+                        .layerCount = command.layerCount
+                    };
+                }
+            }
+
+            barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
+            barrier.srcStageMask = toVkPipelineStageFlag(command.sourceStage);
+            barrier.srcAccessMask = toVkAccessFlag(command.sourceAccess);
+            barrier.dstStageMask = toVkPipelineStageFlag(command.destStage);
+            barrier.dstAccessMask = toVkAccessFlag(command.destAccess);
+            barrier.oldLayout = toVkImageLayout(command.fromLayout);
+            barrier.newLayout = toVkImageLayout(command.toLayout);
+            barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+            barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+            barrier.image = vkImage;
+            barrier.subresourceRange = subresourceRange;
+
+            return true;
+        }
+    }
+
     void cmdPipelineBarrier(litl::RendererContext* context, CommandBufferHandle handle, PipelineBarrierCommand const& command) noexcept
     {
         auto* vulkanContext = unwrap(context);
@@ -349,70 +420,13 @@ namespace litl::vulkan
             return;
         }
 
-        VkImage vkImage = VK_NULL_HANDLE;
-        VkImageSubresourceRange subresourceRange{};
-
-        if (command.texture.isValid())
+        VkImageMemoryBarrier2 barrier{};
+        
+        if (!createVkImageMemoryBarrier2(vulkanContext, command, barrier))
         {
-            auto* texture = vulkanContext->resources.getTexture(command.texture);
-
-            if (texture == nullptr)
-            {
-                logError("Failed to issue cmdPipelineBarrier - failed to retrieve texture specified in command.");
-                return;
-            }
-
-            vkImage = texture->vkImage;
-            subresourceRange = texture->vkImageSubresourceRange; 
-            subresourceRange.baseArrayLayer += command.layer;          // relative to the resource's base, same as stagingTexture.cpp:159
-            subresourceRange.layerCount = command.layerCount;
-
-            LITL_ASSERT((subresourceRange.baseArrayLayer + subresourceRange.layerCount) <= texture->vkImageSubresourceRange.layerCount, );
+            logError("Failed to create VkImageMemoryBarrier2");
+            return;
         }
-        else
-        {
-            // Default to the swapchain texture if no texture is specified.
-            if ((command.toLayout == ImageLayoutType::DepthStencil) || (command.toLayout == ImageLayoutType::DepthStencilReadOnly))
-            {
-                auto* depthTexture = vulkanContext->resources.getTexture(vulkanContext->getCurrFrameSyncInfo().depthTexture);
-
-                if (depthTexture == nullptr)
-                {
-                    logError("Failed to issue cmdPipelineBarrier - failed to retrieve swapchain depth texture.");
-                    return;
-                }
-
-                vkImage = depthTexture->vkImage;
-                subresourceRange = depthTexture->vkImageSubresourceRange;
-
-                LITL_ASSERT((subresourceRange.baseArrayLayer + subresourceRange.layerCount) <= depthTexture->vkImageSubresourceRange.layerCount, );
-            }
-            else
-            {
-                vkImage = vulkanContext->swapChain.vkSwapChainImages[vulkanContext->swapChain.swapChainImageIndex];
-                subresourceRange = VkImageSubresourceRange{
-                    .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-                    .baseMipLevel = 0,
-                    .levelCount = 1,
-                    .baseArrayLayer = command.layer,
-                    .layerCount = command.layerCount
-                };
-            }
-        }
-
-        const VkImageMemoryBarrier2 barrier{
-            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-            .srcStageMask = toVkPipelineStageFlag(command.sourceStage),
-            .srcAccessMask = toVkAccessFlag(command.sourceAccess),
-            .dstStageMask = toVkPipelineStageFlag(command.destStage),
-            .dstAccessMask = toVkAccessFlag(command.destAccess),
-            .oldLayout = toVkImageLayout(command.fromLayout),
-            .newLayout = toVkImageLayout(command.toLayout),
-            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-            .image = vkImage,
-            .subresourceRange = subresourceRange
-        };
 
         const VkDependencyInfo info{
             .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
@@ -421,6 +435,38 @@ namespace litl::vulkan
             .pImageMemoryBarriers = &barrier
         };
 
+        vkCmdPipelineBarrier2(commandBuffer->vkCommandBuffer, &info);
+    }
+
+    void cmdPipelineBarriers(litl::RendererContext* context, CommandBufferHandle handle, std::span<PipelineBarrierCommand const> commands) noexcept
+    {
+        auto* vulkanContext = unwrap(context);
+        auto* commandBuffer = unwrapCommandBuffer(context, handle);
+
+        if (!isValid(commandBuffer))
+        {
+            return;
+        }
+
+        vulkanContext->scratch.memoryBarrierScratch.clear();
+        vulkanContext->scratch.memoryBarrierScratch.resize(commands.size());
+
+        for (size_t i = 0ull; i < commands.size(); ++i)
+        {
+            if (!createVkImageMemoryBarrier2(vulkanContext, commands[i], vulkanContext->scratch.memoryBarrierScratch[i]))
+            {
+                logError("Failed to create VkImageMemoryBarrier2 at index ", i);
+                return;
+            }
+        }
+
+        const VkDependencyInfo info{
+            .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+            .dependencyFlags = {},
+            .imageMemoryBarrierCount = static_cast<uint32_t>(vulkanContext->scratch.memoryBarrierScratch.size()),
+            .pImageMemoryBarriers = vulkanContext->scratch.memoryBarrierScratch.data()
+        };
+        
         vkCmdPipelineBarrier2(commandBuffer->vkCommandBuffer, &info);
     }
 

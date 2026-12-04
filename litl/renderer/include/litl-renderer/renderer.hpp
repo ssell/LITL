@@ -62,6 +62,7 @@ namespace litl
         bool (*cmdBeginRender)(RendererContext*, CommandBufferHandle, BeginRenderCommand const&);
         void (*cmdEndRender)(RendererContext*, CommandBufferHandle);
         void (*cmdPipelineBarrier)(RendererContext*, CommandBufferHandle, PipelineBarrierCommand const&);
+        void (*cmdPipelineBarriers)(RendererContext*, CommandBufferHandle, std::span<PipelineBarrierCommand const>);
         void (*cmdClearImage)(RendererContext*, CommandBufferHandle, ClearImageCommand const&);
         void (*cmdSetViewportAndScissor)(RendererContext*, CommandBufferHandle, SetViewportAndScissorCommand const&);
         void (*cmdBindGraphicsPipeline)(RendererContext*, CommandBufferHandle, GraphicsPipelineHandle);
@@ -279,6 +280,11 @@ namespace litl
         ///     "Before you do Y, make sure X has finished and make sure the results of X are visible."
         /// </summary>
         void cmdPipelineBarrier(CommandBufferHandle handle, PipelineBarrierCommand const& command) const noexcept;
+
+        /// <summary>
+        /// Issues multiple pipeline barrier commands.
+        /// </summary>
+        void cmdPipelineBarriers(CommandBufferHandle handle, std::span<PipelineBarrierCommand const> commands) const noexcept;
         
         /// <summary>
         /// Issues a command to clear the specified image/texture.

@@ -86,12 +86,31 @@ namespace litl
         /// </summary>
         uint32_t layerCount = 1u;
 
+        /// <summary>
+        /// The first mip level to start the barrier on.
+        /// </summary>
+        uint32_t mipLevel{ 0u };
+
+        /// <summary>
+        /// The number of mips to barrier. Defaults to VK_REMAINING_MIP_LEVELS.
+        /// </summary>
+        uint32_t mipCount{ ~0u };
+
         [[nodiscard]] static PipelineBarrierCommand copyWithTexture(PipelineBarrierCommand const& barrier, TextureResourceHandle textureResource, uint32_t layer, uint32_t layerCount) noexcept
         {
             PipelineBarrierCommand copy = barrier;
             copy.texture = textureResource;
             copy.layer = layer;
             copy.layerCount = layerCount;
+
+            return copy;
+        }
+
+        [[nodiscard]] static PipelineBarrierCommand copyWithTexture(PipelineBarrierCommand const& barrier, TextureResourceHandle textureResource, uint32_t layer, uint32_t layerCount, uint32_t mipLevel, uint32_t mipCount) noexcept
+        {
+            PipelineBarrierCommand copy = copyWithTexture(barrier, textureResource, layer, layerCount);
+            copy.mipLevel = mipLevel;
+            copy.mipCount = mipCount;
 
             return copy;
         }
