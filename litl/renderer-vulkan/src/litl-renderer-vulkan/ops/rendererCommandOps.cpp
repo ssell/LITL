@@ -1155,6 +1155,16 @@ namespace litl::vulkan
             return;
         }
 
+        ComputePipelineResource* computePipeline = vulkanContext->resources.getComputePipeline(commandBuffer->boundComputePipeline);
+
+        LITL_ASSERT_MSG((computePipeline != nullptr), "cmdDispatch called without a bound Compute Pipeline", );
+
+        commandBuffer->getDescriptorSetChangeTracker(PipelineBindType::Compute).flushChanges(
+            *vulkanContext,
+            commandBuffer->vkCommandBuffer,
+            computePipeline->pipeline,
+            true);
+
         vkCmdDispatch(commandBuffer->vkCommandBuffer, groupCountX, groupCountY, groupCountZ);
     }
 }
