@@ -40,7 +40,7 @@ add_library(litl-renderer-vulkan STATIC
 	"src/litl-renderer-vulkan/rendererContext.cpp" 
 	"src/litl-renderer-vulkan/resources/utility/textureTable.cpp" 
 	"src/litl-renderer-vulkan/resources/utility/samplerArray.cpp" 
-	"src/litl-renderer-vulkan/platformSpecific.cpp")
+	"src/litl-renderer-vulkan/platformSpecific.cpp" )
 
 target_include_directories(litl-renderer-vulkan
 	PUBLIC
