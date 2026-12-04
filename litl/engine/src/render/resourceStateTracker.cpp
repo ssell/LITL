@@ -5,8 +5,6 @@ namespace litl
 {
     namespace
     {
-        static constexpr uint32_t AllRemainingMips{ ~0u };      // Same as VK_REMAINING_MIP_LEVELS
-
         // One use after merging every declaration of the same(texture, mip range) in a pass.
         struct ResolvedUse
         {

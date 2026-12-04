@@ -42,6 +42,10 @@ namespace litl
     {
     public:
 
+        static constexpr uint32_t AllRemainingMips = ~0u;       // Same as VK_REMAINING_MIP_LEVELS
+        static constexpr uint32_t MaxTrackedMips = 14u;         // Enough mips for a 4096x4096 image
+        static constexpr uint32_t MaxUsesPerPass = 16u;
+
         /// <summary>
         /// Starts tracking a texture. 
         /// Call this once, right after the texture is created. Every mip starts in initialLayout with no previous access, 
@@ -87,9 +91,6 @@ namespace litl
         void require(PipelineBindType pipelineType, std::span<RenderPassResourceUse const> uses, std::vector<PipelineBarrierCommand>& outBarriers) noexcept;
 
     private:
-
-        static constexpr uint32_t MaxTrackedMips = 14u;     // Enough mips for a 4096x4096 image
-        static constexpr uint32_t MaxUsesPerPass = 16u;
 
         /// <summary>
         /// State of a tracked resource. For textures this is tracked by mip (for bloom, etc.) but not by layer.
