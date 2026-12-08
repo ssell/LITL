@@ -80,6 +80,11 @@ namespace litl
         /// </summary>
         RendererDescriptorSetConfiguration descriptorSet{};
 
+        /// <summary>
+        /// Should synchronization validation layer be turned on?
+        /// </summary>
+        bool enableSyncValidation{ true };
+
         void sanitize() noexcept;
     };
 }

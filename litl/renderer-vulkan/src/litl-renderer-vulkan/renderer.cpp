@@ -58,13 +58,15 @@ namespace litl::vulkan
     // Required Features
     // -------------------------------------------------------------------------------------
 
+    static constexpr auto ValidationLayerKhronos = "VK_LAYER_KHRONOS_validation";
+
     /// <summary>
     /// Validation layers are intermediate layers mainly used for debug purposes.
     /// Vulkan by default does very little error checking. Validation layers are
     /// ways to implement layer checking, profiling, etc.
     /// </summary>
     static const std::array<const char*, 1> RequiredValidationLayers = {
-        "VK_LAYER_KHRONOS_validation"                       // All-in-one replacement of multiple older layers (such as VK_LAYER_LUNARG_standard_validation)
+        ValidationLayerKhronos                       // All-in-one replacement of multiple older layers (such as VK_LAYER_LUNARG_standard_validation)
     };
 
     /// <summary>
@@ -254,6 +256,27 @@ namespace litl::vulkan
         return true;
     }
 
+    static VKAPI_ATTR VkBool32 VKAPI_CALL vulkanDebugCallback(VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity, VkDebugUtilsMessageTypeFlagsEXT messageType, const VkDebugUtilsMessengerCallbackDataEXT* pCallbackData, void* pUserData)
+    {
+        if ((pCallbackData != nullptr) && (pCallbackData->pMessage != nullptr))
+        {
+            if ((messageSeverity & VkDebugUtilsMessageSeverityFlagBitsEXT::VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) != 0u)
+            {
+                logError("Vulkan Validation Error: ", pCallbackData->pMessage);
+            }
+            else if ((messageSeverity & VkDebugUtilsMessageSeverityFlagBitsEXT::VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT) != 0u)
+            {
+                logWarning("Vulkan Validation Warning: ", pCallbackData->pMessage);
+            }
+            else
+            {
+                logInfo("Vulkan Validation Info: ", pCallbackData->pMessage);
+            }
+        }
+
+        return VK_FALSE;
+    }
+
     /// <summary>
     /// Creates the Vulkan instance that we will use.
     /// </summary>
@@ -271,8 +294,37 @@ namespace litl::vulkan
         uint32_t platformExtensionsCount = 0u;
         const char* const* platformExtensions = getRequiredPlatformExtensions(platformExtensionsCount);
 
+        const VkLayerSettingEXT layerSettingsExt[] = {
+            // Enable synchronization validation to catch missing or wrong barriers, hazards, and memory access conflicts
+            {
+                .pLayerName = ValidationLayerKhronos,
+                .pSettingName = "validate_sync", 
+                .type = VK_LAYER_SETTING_TYPE_BOOL32_EXT, 
+                .valueCount = 1, 
+                .pValues = &context.config.enableSyncValidation 
+            }
+        };
+
+        const VkLayerSettingsCreateInfoEXT layerExtSettings{
+            .sType = VK_STRUCTURE_TYPE_LAYER_SETTINGS_CREATE_INFO_EXT,
+            .pNext = nullptr,
+            .settingCount = 1u,
+            .pSettings = layerSettingsExt
+        };
+
+        const VkDebugUtilsMessengerCreateInfoEXT debugMessengerCreateInfo{
+            .sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT,
+            .pNext = &layerExtSettings,
+            .flags = 0u,
+            .messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT,
+            .messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT,
+            .pfnUserCallback = vulkanDebugCallback,
+            .pUserData = nullptr
+        };
+
         VkInstanceCreateInfo createInfo{
             .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
+            .pNext = &debugMessengerCreateInfo,
             .pApplicationInfo = &appInfo,
             .enabledLayerCount = 0,
             .ppEnabledLayerNames = nullptr,
