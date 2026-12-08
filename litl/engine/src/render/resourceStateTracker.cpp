@@ -28,6 +28,7 @@ namespace litl
         };
 
         static constexpr std::array<AccessInfo, static_cast<uint32_t>(RenderResourceAccess::Count)> ResourceAccessInfoMap{
+            AccessInfo{ .layout = ImageLayoutType::Undefined, .access = ImageAccessFlag::None, .graphicsStage = PipelineStageFlag::None, .computeStage = PipelineStageFlag::None, .writes = false },
             AccessInfo{ .layout = ImageLayoutType::ShaderReadOnly, .access = ImageAccessFlag::ShaderSampledRead, .graphicsStage = PipelineStageFlag::FragmentShader, .computeStage = PipelineStageFlag::ComputeShader, .writes = false },
             AccessInfo{ .layout = ImageLayoutType::General, .access = ImageAccessFlag::ShaderStorageRead, .graphicsStage = PipelineStageFlag::FragmentShader, .computeStage = PipelineStageFlag::ComputeShader, .writes = false },
             AccessInfo{ .layout = ImageLayoutType::General, .access = ImageAccessFlag::ShaderStorageWrite, .graphicsStage = PipelineStageFlag::FragmentShader, .computeStage = PipelineStageFlag::ComputeShader, .writes = true },
