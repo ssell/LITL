@@ -4,7 +4,7 @@
 
 namespace litl
 {
-    void DepthOnlyPass::render(RenderPassContext const& context) noexcept
+    void DepthOnlyPass::process(RenderPassContext const& context) noexcept
     {
         for (const RenderView& renderView : context.renderViews)
         {

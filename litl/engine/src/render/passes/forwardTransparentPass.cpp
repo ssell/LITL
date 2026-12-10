@@ -5,7 +5,7 @@
 
 namespace litl
 {
-    void ForwardTransparentPass::render(RenderPassContext const& context) noexcept
+    void ForwardTransparentPass::process(RenderPassContext const& context) noexcept
     {
         for (const RenderView& renderView : context.renderViews)
         {

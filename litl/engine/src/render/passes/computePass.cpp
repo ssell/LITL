@@ -2,7 +2,7 @@
 
 namespace litl
 {
-    void ComputePass::render(RenderPassContext const& context) noexcept
+    void ComputePass::process(RenderPassContext const& context) noexcept
     {
         // ... todo ...
     }

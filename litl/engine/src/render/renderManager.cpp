@@ -15,12 +15,13 @@
 #include "litl-engine/render/resourceStateTracker.hpp"
 #include "litl-engine/render/renderPassContext.hpp"
 #include "litl-engine/render/renderView.hpp"
+#include "litl-engine/render/passes/passType.hpp"
 #include "litl-engine/render/passes/blitPass.hpp"
 #include "litl-engine/render/passes/depthOnlyPass.hpp"
 #include "litl-engine/render/passes/forwardOpaquePass.hpp"
 #include "litl-engine/render/passes/forwardTransparentPass.hpp"
 #include "litl-engine/render/passes/shadowPass.hpp"
-#include "litl-engine/render/passes/renderPassType.hpp"
+#include "litl-engine/render/passes/computePass.hpp"
 #include "litl-engine/lights/lightManager.hpp"
 #include "litl-engine/lights/shadows/shadowManager.hpp"
 #include "litl-engine/engineCallbacks.hpp"
@@ -118,7 +119,7 @@ namespace litl
         std::array<TextureHandle, static_cast<uint32_t>(TextureTableReservedIndices::ReservedIndicesCount)> defaultTextures;
 
         Renderer* renderer{ nullptr };
-        std::array<std::unique_ptr<RenderPass>, static_cast<uint32_t>(RenderPassType::Count)> renderPasses;
+        std::array<std::unique_ptr<PassBase>, static_cast<uint32_t>(PassType::Count)> passes;
         FrameData frameData{};
         PassData passData{};
         InstanceData instanceData{};
@@ -217,9 +218,9 @@ namespace litl
             // Normally empty by now: destroying the ObjectPool destroys every camera, which releases its targets.
             cameraTargets.destroy();
 
-            for (auto& renderPass : renderPasses)
+            for (auto& pass : passes)
             {
-                renderPass->destroy();
+                pass->destroy();
             }
 
             if (renderer != nullptr)
@@ -270,28 +271,29 @@ namespace litl
 
         void createRenderPasses(RenderManager* self, ServiceProvider& services) noexcept
         {
-            renderPasses[static_cast<uint32_t>(RenderPassType::Shadow)] = std::make_unique<ShadowPass>();
-            renderPasses[static_cast<uint32_t>(RenderPassType::DepthOnly)] = std::make_unique<DepthOnlyPass>();
-            renderPasses[static_cast<uint32_t>(RenderPassType::ForwardOpaque)] = std::make_unique<ForwardOpaquePass>();
-            renderPasses[static_cast<uint32_t>(RenderPassType::ForwardTransparent)] = std::make_unique<ForwardTransparentPass>();
-            renderPasses[static_cast<uint32_t>(RenderPassType::Blit)] = std::make_unique<BlitPass>();
+            passes[static_cast<uint32_t>(PassType::Shadow)] = std::make_unique<ShadowPass>();
+            passes[static_cast<uint32_t>(PassType::DepthOnly)] = std::make_unique<DepthOnlyPass>();
+            passes[static_cast<uint32_t>(PassType::ForwardOpaque)] = std::make_unique<ForwardOpaquePass>();
+            passes[static_cast<uint32_t>(PassType::ForwardTransparent)] = std::make_unique<ForwardTransparentPass>();
+            passes[static_cast<uint32_t>(PassType::Blit)] = std::make_unique<BlitPass>();
+            passes[static_cast<uint32_t>(PassType::Compute)] = std::make_unique<ComputePass>();
 
             // ... add others (ForwardTransparentPass, ShadowPass, PostProcessPass, DeferredPass, etc) ...
 
-            for (auto& renderPass : renderPasses)
+            for (auto& pass : passes)
             {
-                renderPass->setup(services, *self, *objectPool);
+                pass->setup(services, *self, *objectPool);
             }
         }
 
-        [[nodiscard]] RenderPass& getRenderPass(RenderPassType type) const noexcept
+        [[nodiscard]] PassBase& getPass(PassType type) const noexcept
         {
             const auto index = static_cast<uint32_t>(type);
 
-            LITL_FATAL_ASSERT(renderPasses.size() > index);
-            LITL_FATAL_ASSERT(renderPasses[index] != nullptr);
+            LITL_FATAL_ASSERT(passes.size() > index);
+            LITL_FATAL_ASSERT(passes[index] != nullptr);
 
-            return *renderPasses[index].get();
+            return *passes[index].get();
         }
 
         void createDefaultTexture(std::string_view name, color value, uint32_t textureSlot) noexcept
@@ -387,11 +389,11 @@ namespace litl
                     .renderViews = frameRenderViews
                 };
 
-                getRenderPass(RenderPassType::Shadow).render(renderPassContext);
-                getRenderPass(RenderPassType::DepthOnly).render(renderPassContext);
-                getRenderPass(RenderPassType::ForwardOpaque).render(renderPassContext);
-                getRenderPass(RenderPassType::ForwardTransparent).render(renderPassContext);
-                getRenderPass(RenderPassType::Blit).render(renderPassContext);
+                getPass(PassType::Shadow).process(renderPassContext);
+                getPass(PassType::DepthOnly).process(renderPassContext);
+                getPass(PassType::ForwardOpaque).process(renderPassContext);
+                getPass(PassType::ForwardTransparent).process(renderPassContext);
+                getPass(PassType::Blit).process(renderPassContext);
             }
             else
             {
@@ -906,12 +908,12 @@ namespace litl
 
         void setToneMap(ToneMapper tonemap) noexcept
         {
-            static_cast<BlitPass*>(&getRenderPass(RenderPassType::Blit))->setToneMapper(tonemap);
+            static_cast<BlitPass*>(&getPass(PassType::Blit))->setToneMapper(tonemap);
         }
 
         void setToneMapExposure(float exposure) noexcept
         {
-            static_cast<BlitPass*>(&getRenderPass(RenderPassType::Blit))->setToneMapExposure(exposure);
+            static_cast<BlitPass*>(&getPass(PassType::Blit))->setToneMapExposure(exposure);
         }
     };
 
@@ -1005,12 +1007,12 @@ namespace litl
 
     ToneMapper RenderManager::getToneMapper() const noexcept
     {
-        return static_cast<BlitPass*>(&m_pImpl->getRenderPass(RenderPassType::Blit))->getToneMapper();
+        return static_cast<BlitPass*>(&m_pImpl->getPass(PassType::Blit))->getToneMapper();
     }
 
     float RenderManager::getToneMapExposure() const noexcept
     {
-        return static_cast<BlitPass*>(&m_pImpl->getRenderPass(RenderPassType::Blit))->getToneMapExposure();
+        return static_cast<BlitPass*>(&m_pImpl->getPass(PassType::Blit))->getToneMapExposure();
     }
 
     void RenderManager::releaseCameraTargets(Authority<ObjectPool> auth, CameraHandle camera) noexcept

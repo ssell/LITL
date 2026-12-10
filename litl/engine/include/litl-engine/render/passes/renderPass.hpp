@@ -6,8 +6,8 @@
 #include <span>
 #include <vector>
 
+#include "litl-engine/render/passes/passBase.hpp"
 #include "litl-engine/render/renderableEntity.hpp"
-#include "litl-engine/render/renderPassContext.hpp"
 #include "litl-engine/render/passes/renderPassItem.hpp"
 #include "litl-renderer/commands/beginRenderCommand.hpp"
 #include "litl-renderer/commands/setViewportAndScissorCommand.hpp"
@@ -15,27 +15,17 @@
 
 namespace litl
 {
-    class ServiceProvider;
-    class RenderManager;
     class Renderer;
-    class ObjectPool;
     class Camera;
     class Texture;
     class RenderTexture;
 
-    class RenderPass
+    class RenderPass : public PassBase
     {
     public:
 
-        RenderPass(RenderPass const&) = delete;
-        RenderPass& operator=(RenderPass const&) = delete;
-
-        RenderPass() = default;
-        virtual ~RenderPass() = default;
-
-        virtual void setup(ServiceProvider& services, RenderManager& renderManager, ObjectPool& objectPool) noexcept;
-        virtual void destroy() noexcept;
-        virtual void render(RenderPassContext const& context) noexcept = 0;
+        virtual void setup(ServiceProvider& services, RenderManager& renderManager, ObjectPool& objectPool) noexcept override;
+        virtual void destroy() noexcept override;
 
     protected:
 

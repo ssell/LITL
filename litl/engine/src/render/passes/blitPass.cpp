@@ -93,7 +93,7 @@ namespace litl
         return m_tonemapExposure;
     }
 
-    void BlitPass::render(RenderPassContext const& context) noexcept
+    void BlitPass::process(RenderPassContext const& context) noexcept
     {
         // ---------------------------------------------------------------------------------
         // Barrier on each view's source RT

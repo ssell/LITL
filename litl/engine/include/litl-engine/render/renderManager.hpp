@@ -8,7 +8,6 @@
 #include "litl-core/services/serviceProvider.hpp"
 #include "litl-renderer/renderer.hpp"
 #include "litl-engine/render/renderAttachmentFormats.hpp"
-#include "litl-engine/render/renderPass.hpp"
 #include "litl-engine/objects/objectHandles.hpp"
 #include "litl-engine/render/tonemapping.hpp"
 

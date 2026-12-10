@@ -4,7 +4,7 @@
 
 namespace litl
 {
-    void ShadowPass::render(RenderPassContext const& context) noexcept
+    void ShadowPass::process(RenderPassContext const& context) noexcept
     {
         // Render into the shadow maps
         for (const RenderView& renderView : context.renderViews)

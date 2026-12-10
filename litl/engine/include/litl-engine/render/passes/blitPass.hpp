@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "litl-engine/assets/assetHandle.hpp"
-#include "litl-engine/render/renderPass.hpp"
+#include "litl-engine/render/passes/renderPass.hpp"
 #include "litl-engine/render/tonemapping.hpp"
 #include "litl-renderer/resources/handles.hpp"
 #include "litl-renderer/resources/shaderModuleTypes.hpp"
@@ -20,7 +20,7 @@ namespace litl
     public:
 
         void setup(ServiceProvider& services, RenderManager& renderManager, ObjectPool& objectPool) noexcept override;
-        void render(RenderPassContext const& context) noexcept override;
+        void process(RenderPassContext const& context) noexcept override;
         void setToneMapper(ToneMapper tonemapper) noexcept;
         void setToneMapExposure(float exposure) noexcept;
         [[nodiscard]] ToneMapper getToneMapper() const noexcept;

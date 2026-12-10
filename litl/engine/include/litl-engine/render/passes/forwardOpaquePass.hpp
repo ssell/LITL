@@ -1,7 +1,7 @@
 #ifndef LITL_ENGINE_RENDER_FORWARD_OPAQUE_RENDER_PASS_H__
 #define LITL_ENGINE_RENDER_FORWARD_OPAQUE_RENDER_PASS_H__
 
-#include "litl-engine/render/renderPass.hpp"
+#include "litl-engine/render/passes/renderPass.hpp"
 
 namespace litl
 {
@@ -12,7 +12,7 @@ namespace litl
     {
     public:
 
-        void render(RenderPassContext const& context) noexcept override;
+        void process(RenderPassContext const& context) noexcept override;
 
     private:
 

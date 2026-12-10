@@ -3,7 +3,7 @@
 #include "litl-core/assert.hpp"
 #include "litl-core/services/serviceProvider.hpp"
 #include "litl-renderer/renderer.hpp"
-#include "litl-engine/render/renderPass.hpp"
+#include "litl-engine/render/passes/renderPass.hpp"
 #include "litl-engine/render/renderManager.hpp"
 #include "litl-engine/objects/objectPool.hpp"
 

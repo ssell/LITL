@@ -1,15 +1,15 @@
 #ifndef LITL_ENGINE_RENDER_COMPUTE_PASS_H__
 #define LITL_ENGINE_RENDER_COMPUTE_PASS_H__
 
-#include "litl-engine/render/renderPass.hpp"
+#include "litl-engine/render/passes/passBase.hpp"
 
 namespace litl
 {
-    class ComputePass : public RenderPass
+    class ComputePass : public PassBase
     {
     public:
 
-        void render(RenderPassContext const& context) noexcept override;
+        void process(RenderPassContext const& context) noexcept override;
     };
 }
 
