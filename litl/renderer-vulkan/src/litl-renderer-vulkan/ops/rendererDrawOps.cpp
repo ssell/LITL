@@ -37,6 +37,9 @@ namespace litl::vulkan
         currFrameSync.stagingTextureArena->freeBuffers();
         currFrameSync.descriptorSetAllocator->resetTransient();
 
+        // The fence wait above means the GPU is done with this frame's texture table set, so it is safe to apply its pending slot writes.
+        vulkanContext->textureTable.flush(vulkanContext->renderInfo.frame.frameInFlightIndex);
+
         uint32_t swapChainImageIndex = 0;
 
         if (!acquireSwapChainIndex(*vulkanContext, frameSync, constants::millisecond_to_nanoseconds * 32, vulkanContext->renderInfo.frame.frameInFlightIndex, &swapChainImageIndex))
@@ -249,6 +252,10 @@ namespace litl::vulkan
             .signalSemaphoreInfoCount = 1,
             .pSignalSemaphoreInfos = &renderCompleteSemaphoreInfo
         };
+
+        // Apply slot writes made while this frame was being recorded (for example a texture created and sampled in the same frame).
+        // The set has been bound but not yet submitted, which UPDATE_AFTER_BIND allows.
+        vulkanContext->textureTable.flush(vulkanContext->renderInfo.frame.frameInFlightIndex);
 
         // Submit
         const VkResult submitResult = vkQueueSubmit2(vulkanContext->device.vkGraphicsQueue, 1, &submitInfo, frameSync.renderFence);

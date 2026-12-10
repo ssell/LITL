@@ -9,8 +9,10 @@
 #include "litl-core/containers/common.hpp"
 #include "litl-core/logging/logging.hpp"
 #include "litl-engine/engine.hpp"
+#include "litl-engine/render/cameraTargetRegistry.hpp"
 #include "litl-engine/render/renderManager.hpp"
 #include "litl-engine/render/renderStructs.hpp"
+#include "litl-engine/render/resourceStateTracker.hpp"
 #include "litl-engine/render/renderPassContext.hpp"
 #include "litl-engine/render/renderView.hpp"
 #include "litl-engine/render/passes/blitPass.hpp"
@@ -64,6 +66,16 @@ namespace litl
             uint32_t sourceIndex{ 0u };             // If a shadow view, then this is the ShadowManager index
             uint32_t priority{ 0u };
         };
+
+        /// <summary>
+        /// The rendering features a camera has enabled, which decide which intermediate targets it owns.
+        /// Nothing produces or consumes camera targets yet, so this is empty for now. It will read the deferred path (M1)
+        /// and the camera's PostProcessSettings (M2 onward).
+        /// </summary>
+        [[nodiscard]] CameraFeatureFlag getCameraFeatures([[maybe_unused]] Camera const& camera) noexcept
+        {
+            return CameraFeatureFlagBits::None;
+        }
     }
 
     struct RenderManager::Impl
@@ -113,6 +125,8 @@ namespace litl
         EntityWorldMatrices worldMatrices{};
         RenderPushConstants pushConstants{};
         RenderAttachmentFormats sceneAttachmentFormats{};
+        ResourceStateTracker resourceStateTracker{};
+        CameraTargetRegistry cameraTargets{};
 
         void setup(RenderManager* self, ServiceProvider& services) noexcept
         {
@@ -184,6 +198,7 @@ namespace litl
 
             createRenderPasses(self, services);
             createDefaultTextures();
+            cameraTargets.setup(*objectPool, resourceStateTracker);
 
             engineCallbacks->getWindowCallbacks()->registerWindowResizedCallback([this](ServiceProvider& services, Window const& window)
                 {
@@ -199,6 +214,9 @@ namespace litl
 
         void destroy() noexcept
         {
+            // Normally empty by now: destroying the ObjectPool destroys every camera, which releases its targets.
+            cameraTargets.destroy();
+
             for (auto& renderPass : renderPasses)
             {
                 renderPass->destroy();
@@ -359,6 +377,7 @@ namespace litl
             updateWorldMatrices(frameCommandBuffer);
             gatherPreparedViews(cullingBucket, framePreparedViews);
             writeViewData(frameCommandBuffer, framePreparedViews, frameRenderViews);
+            acquireCameraTargets(frameRenderViews, frameData.frameCount);
 
             if (!frameRenderViews.empty() && goodToGo())
             {
@@ -624,6 +643,39 @@ namespace litl
         }
 
         /// <summary>
+        /// Gives every camera view the intermediate targets its features need, sized to its render texture, and releases
+        /// targets of cameras that have stopped rendering. Targets are sized to the render texture, not the camera viewport:
+        /// passes render into the whole render texture and the viewport is only applied when compositing to the swapchain.
+        /// </summary>
+        void acquireCameraTargets(std::vector<RenderView>& renderViews, uint32_t frame) noexcept
+        {
+            for (auto& renderView : renderViews)
+            {
+                // DepthOnly cameras skip the post stack entirely, and shadow views have no camera.
+                if ((renderView.type != RenderViewType::Camera) || (renderView.renderTexture == nullptr))
+                {
+                    continue;
+                }
+
+                const Camera* camera = objectPool->getCamera(renderView.camera);
+
+                if (camera == nullptr)
+                {
+                    continue;
+                }
+
+                renderView.targets = cameraTargets.acquire(
+                    renderView.camera,
+                    renderView.renderTexture->getWidth(),
+                    renderView.renderTexture->getHeight(),
+                    getCameraFeatures(*camera),
+                    frame);
+            }
+
+            cameraTargets.releaseUnused(frame);
+        }
+
+        /// <summary>
         /// Gathers the RenderPerPassData and RenderInstanceData for each view and uploads it to the GPU.
         /// RenderViews are returned out which point to the appropriate location into each buffer for each view.
         /// Note that the ordering of the output RenderViews is draw order (based on camera priority if present).
@@ -743,7 +795,8 @@ namespace litl
                     .opaqueInstanceDataAddr = instanceDataAddr + (preparedView.opaque.instanceBase * sizeof(RenderInstanceData)),
                     .transparentInstanceDataAddr = instanceDataAddr + (preparedView.transparent.instanceBase * sizeof(RenderInstanceData)),
                     .type = preparedView.type,
-                    .priority = preparedView.priority
+                    .priority = preparedView.priority,
+                    .camera = (preparedView.camera != nullptr) ? preparedView.camera->getHandle() : CameraHandle{}
                 };
 
                 if ((preparedView.type == RenderViewType::Camera) || (preparedView.type == RenderViewType::DepthOnly))
@@ -958,5 +1011,20 @@ namespace litl
     float RenderManager::getToneMapExposure() const noexcept
     {
         return static_cast<BlitPass*>(&m_pImpl->getRenderPass(RenderPassType::Blit))->getToneMapExposure();
+    }
+
+    void RenderManager::releaseCameraTargets(Authority<ObjectPool> auth, CameraHandle camera) noexcept
+    {
+        m_pImpl->cameraTargets.release(camera);
+    }
+
+    void RenderManager::invalidateCameraHistory(CameraHandle camera) noexcept
+    {
+        m_pImpl->cameraTargets.invalidateHistory(camera);
+    }
+
+    uint64_t RenderManager::getCameraTargetResidentBytes() const noexcept
+    {
+        return m_pImpl->cameraTargets.residentBytes();
     }
 }

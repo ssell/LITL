@@ -594,7 +594,7 @@ namespace litl::vulkan
         // Bind the texture table on the first bind for the command buffer.
         if (prevPipeline == nullptr)
         {
-            const VkDescriptorSet textureTableDescriptorSet = vulkanContext->textureTable.getDescriptorSet();
+            const VkDescriptorSet textureTableDescriptorSet = vulkanContext->textureTable.getDescriptorSet(vulkanContext->renderInfo.frame.frameInFlightIndex);
 
             vkCmdBindDescriptorSets(
                 commandBuffer->vkCommandBuffer,
@@ -640,7 +640,7 @@ namespace litl::vulkan
         // Bind the texture table on the first bind for the command buffer.
         if (prevPipeline == nullptr)
         {
-            const VkDescriptorSet textureTableDescriptorSet = vulkanContext->textureTable.getDescriptorSet();
+            const VkDescriptorSet textureTableDescriptorSet = vulkanContext->textureTable.getDescriptorSet(vulkanContext->renderInfo.frame.frameInFlightIndex);
 
             vkCmdBindDescriptorSets(
                 commandBuffer->vkCommandBuffer,

@@ -1578,14 +1578,8 @@ namespace litl::vulkan
 
         if (resource != nullptr)
         {
-            if (resource->textureTableSlot != constants::uint32_null_index)
-            {
-                if (!m_pContext->textureTable.release(resource->textureTableSlot, handle, resource->descriptor.isArray(), resource->descriptor.isCubeMap))
-                {
-                    logError("Failed to release TextureResource from Vulkan texture table at slot ", resource->textureTableSlot);
-                }
-            }
-
+            // Normally already released by deferDestroyTexture. Still needed for immediate destruction (teardown, swapchain recreation).
+            releaseTextureTableSlot(*resource, handle);
             destroyTextureResources(*resource, *m_pContext);
 
             m_textureMap.erase(resource->id);
@@ -1600,7 +1594,33 @@ namespace litl::vulkan
             return;
         }
 
+        // Release the texture table slot now rather than when the image is destroyed. The table only rewrites each frame-in-flight
+        // set once that set is safe, so frames still in flight keep sampling the old image until they finish, and by the time the
+        // destruction queue frees the image (framesInFlight frames from now) every set has moved on to the fallback or a new owner.
+        TextureResource* resource = m_texturePool.get(handle);
+
+        if (resource != nullptr)
+        {
+            releaseTextureTableSlot(*resource, handle);
+        }
+
         m_pContext->getCurrFrameSyncInfo().destructionQueue->enqueue(handle);
+    }
+
+    void ResourceManager::releaseTextureTableSlot(TextureResource& resource, TextureResourceHandle handle) noexcept
+    {
+        if (resource.textureTableSlot == constants::uint32_null_index)
+        {
+            return;
+        }
+
+        // release() is a no-op when the slot has since been handed to another texture (e.g. a resize that kept the slot).
+        if (!m_pContext->textureTable.release(resource.textureTableSlot, handle, resource.descriptor.isArray(), resource.descriptor.isCubeMap))
+        {
+            logError("Failed to release TextureResource from Vulkan texture table at slot ", resource.textureTableSlot);
+        }
+
+        resource.textureTableSlot = constants::uint32_null_index;
     }
 
     void ResourceManager::onTextureReload(TextureResourceDescriptor const& descriptor) noexcept

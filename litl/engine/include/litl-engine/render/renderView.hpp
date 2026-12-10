@@ -11,10 +11,12 @@
 #include "litl-engine/objects/renderTexture.hpp"
 #include "litl-engine/lights/shadows/shadowView.hpp"
 #include "litl-engine/lights/shadows/shadowBiasSettings.hpp"
+#include "litl-engine/objects/objectHandles.hpp"
 
 namespace litl
 {
     class Camera;
+    struct CameraTargets;
 
     enum class RenderViewType : uint8_t
     {
@@ -55,6 +57,17 @@ namespace litl
         RenderViewType type{ RenderViewType::Camera };
         ShadowBiasSettings shadowBias{};
         uint32_t priority{ 0u };
+
+        /// <summary>
+        /// The camera this view renders from. Invalid for shadow views.
+        /// </summary>
+        CameraHandle camera{};
+
+        /// <summary>
+        /// The camera's intermediate targets for this frame (G-buffer, SSAO, bloom, TAA history, ...), or null if the camera has none.
+        /// Valid for this frame only; never keep it or its handles across frames.
+        /// </summary>
+        CameraTargets const* targets{ nullptr };
     };
 }
 

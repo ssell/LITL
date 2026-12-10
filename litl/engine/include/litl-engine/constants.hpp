@@ -36,6 +36,11 @@ namespace litl::constants
     /// Maximum number if views that can be culled in a single frame.
     /// </summary>
     constexpr uint32_t MaxCullViews = MaxSceneCameras + (MaxShadowCameras * MaxShadowCascades) + (MaxShadowedPointLights * 6u) + MaxShadowedSpotLights;
+
+    /// <summary>
+    /// Same as ResourceStateTracker::MaxTrackedMips. Checked with a static_assert in cameraTargetRegistry.cpp.
+    /// </summary>
+    static constexpr uint32_t MaxCameraTargetMips = 14u;
 }
 
 #endif

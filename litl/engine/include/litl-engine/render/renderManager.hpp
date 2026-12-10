@@ -80,6 +80,21 @@ namespace litl
         /// </summary>
         [[nodiscard]] float getToneMapExposure() const noexcept;
 
+        /// <summary>
+        /// Releases the camera's intermediate render targets. Called by the ObjectPool when the camera is destroyed.
+        /// </summary>
+        void releaseCameraTargets(Authority<ObjectPool> auth, CameraHandle camera) noexcept;
+
+        /// <summary>
+        /// Discards the camera's TAA history for its next frame. Call on a camera cut or teleport.
+        /// </summary>
+        void invalidateCameraHistory(CameraHandle camera) noexcept;
+
+        /// <summary>
+        /// Approximate GPU memory held by every camera's intermediate render targets.
+        /// </summary>
+        [[nodiscard]] uint64_t getCameraTargetResidentBytes() const noexcept;
+
     private:
 
         struct Impl;

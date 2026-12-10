@@ -83,6 +83,12 @@ namespace litl::vulkan
 
     private:
 
+        /// <summary>
+        /// Gives the texture's texture table slot back (the slot is set to the fallback texture in every frame-in-flight set as each becomes safe to write).
+        /// Does nothing if the texture has no slot. Clears the resource's slot so it can't be released twice.
+        /// </summary>
+        void releaseTextureTableSlot(TextureResource& resource, TextureResourceHandle handle) noexcept;
+
         RendererContext* m_pContext = nullptr;
 
         HandlePool<BufferResource, BufferTag> m_bufferPool;

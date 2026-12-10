@@ -199,6 +199,11 @@ namespace litl
 
         if (camera != nullptr)
         {
+            if (m_impl->renderManager != nullptr)
+            {
+                m_impl->renderManager->releaseCameraTargets({}, handle);
+            }
+
             camera->destroy({});
             m_impl->cameraPool.destroy(handle);
         }
