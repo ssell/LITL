@@ -84,6 +84,18 @@ A shadow view has no `RenderTexture`. Instead it sets `RenderView::depthTargetOv
 
 `writeViewData` stable-sorts the `RenderView`s by camera priority, lowest first. Shadow views have priority 0. Each pass then walks the whole list and filters by type, so pass order (not view order) decides what renders first: every shadow map is finished before any camera is drawn.
 
+### Camera targets
+
+Beyond its `RenderTexture` (scene color + depth), a `Camera` view may own **intermediate targets**: the G-buffer, velocity, half-res depth, SSAO, the bloom chain and the TAA history pair. They are listed in `CameraTargetId`, defined once in the `CameraTargetDescs` table (`litl-engine/render/cameraTargets.hpp`), and owned by the `CameraTargetRegistry` inside `RenderManager`.
+
+- **Which targets** a camera gets is decided by its `CameraFeatureFlag`s (`Deferred`, `ObjectMotion`, `Ssao`, `Bloom`, `Taa`) via `getTargetsForFeatures`. Disabling a feature releases its targets; a camera with no features owns none. Until the deferred path and post stack exist, every camera has no features, so the registry is inert.
+- **Size** follows the camera's render texture (not its viewport), shifted by each target's `extentShift` (half-res targets round up).
+- **Lifetime**: `RenderManager::onRender` calls `acquire` for each `Camera` view after `writeViewData` and sets `RenderView::targets`; `DepthOnly` and `Shadow` views get none. Targets of a camera that stops rendering are released after a grace period (60 frames). `ObjectPool::destroyCamera` releases them immediately.
+- **Resources**: each target is an engine `Texture` in the `ObjectPool`, in the texture table, and tracked by the `RenderManager`'s `ResourceStateTracker`. A resize goes through `Texture::resize`, which keeps the table slot but swaps the underlying resource, so the registry re-tracks it.
+- **TAA history**: `historyIndex` flips every frame the camera is acquired, and `historyValid` says whether the previous buffer holds last frame's result. It is false after creation, resize, a skipped frame, or `RenderManager::invalidateCameraHistory` (camera cuts).
+
+Passes read targets through `RenderView::targets` each frame and never keep the handles. Two `Camera` views sharing one render texture would share nothing here (each camera has its own targets, sized to the whole texture); that setup is not supported once the deferred path lands.
+
 ---
 
 ## Per-frame GPU data

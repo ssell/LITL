@@ -100,7 +100,7 @@ Global resources are built in a fixed order, because each depends on the one bef
 ```
 ResourceManager::buildEarly   → SamplerCache
 SamplerArray::build           → the 16 predefined samplers (via SamplerCache)
-TextureTable::build           → global bindless set layout + set (references the SamplerArray)
+TextureTable::build           → global bindless set layout + one set per frame in flight (references the SamplerArray)
 ResourceManager::buildLate    → PipelineLayoutCache (needs the TextureTable's set layout)
 ```
 
@@ -118,6 +118,7 @@ The renderer keeps `framesInFlight` slots (`RendererConfiguration` suggests 1–
 - **Staging arenas** (buffer + texture) — per-frame transfer scratch space.
 - **Descriptor set allocator** — pool used for transient descriptor allocations this frame.
 - **Destruction queue** — resources whose destruction was deferred while this slot was current.
+- **Texture table set** — this slot's copy of the bindless texture table (see [Bindless textures](#bindless-textures)).
 - **Depth texture** — the swapchain-sized depth attachment for this slot.
 
 The slot index cycles every frame: `slot = frameCount % framesInFlight`. With two slots, by the time we return to slot 0 again, the GPU has had two frames' worth of time to finish slot 0's previous work.
@@ -130,6 +131,7 @@ The most important invariant: **the fence wait happens for the slot you're about
 beginRender:
     wait on current slot's fence    <-- blocks until last use of this slot is done
     process current slot's destruction queue
+    flush pending texture table writes into the current slot's set
     free current slot's staging buffers/textures, reset its descriptor allocator
                                     <-- safe now: GPU is finished with them
     acquire swapchain image
@@ -156,7 +158,7 @@ Resources that have a logical "name" (textures, shader modules) get a secondary 
 
 `Renderer::destroyTexture` and `Renderer::destroyBuffer(handle, /* immediate */ false)` don't destroy immediately — the resource may still be referenced by command buffers in flight. Instead they enqueue it on the **current** slot's `DestructionQueue`. (`destroyBuffer(handle, true)` destroys on the spot; only use it when the buffer is known to be unreferenced by the GPU.) That queue is processed the next time the slot comes around in `beginRender`, after its fence wait, so with N frames in flight a resource released on frame F is destroyed at the start of frame F+N. Hot reload uses the same queue for replaced pipelines and shader modules. Because there is one queue per slot, no per-item frame counting is needed.
 
-A texture that occupies a texture-table slot releases it when destroyed; the slot is immediately rewritten to the fallback texture (see [Bindless textures](#bindless-textures)).
+A texture that occupies a texture-table slot releases it when destruction is *requested*, not when the image is finally destroyed. Releasing only queues the fallback write for each slot's copy of the table, and each copy is rewritten only once its slot's fence has signalled, so in-flight frames keep sampling the old (still alive) image. The slot can be handed out again straight away: a new owner's write is queued the same way and simply replaces the pending fallback write.
 
 ### Teardown
 
@@ -297,12 +299,35 @@ Explicitly bound per-pass/per-material textures follow the same separated patter
 
 ### The texture table
 
-`TextureTable` is a single, global, update-after-bind descriptor set: one runtime-sized array of sampled images at set 0, binding 0. Its capacity is the smaller of `RendererConfiguration::globalTexturePoolCapacity` (default 16384) and the device's update-after-bind sampled-image limit.
+`TextureTable` is the global, update-after-bind bindless table: runtime-sized arrays of sampled images at set 0 (one binding per sub-table: 2D, 2D array, cube). Its capacity is the smaller of `RendererConfiguration::globalTexturePoolCapacity` (default 16384) and the device's update-after-bind sampled-image limit.
 
-- A texture opts in with `TextureResourceDescriptor::residesInTextureTable = true` (typical for asset-loaded textures; runtime render targets usually don't). On creation the `ResourceManager` **acquires** a slot (free list first, then a bump head) and writes the image view into it.
+There is **one descriptor set per frame in flight**, all with the same layout and the same slot assignments. A pipeline bind uses `getDescriptorSet(frameInFlightIndex)`. Slot indices are global: the same index means the same texture in every copy, once the writes have reached it.
+
+- A texture opts in with `TextureResourceDescriptor::residesInTextureTable = true`. On creation the `ResourceManager` **acquires** a slot (free list first, then a bump head) and queues a write of its image view.
 - `Renderer::getTextureTableIndex(texture)` returns the slot, or the `uint32_t` null index if the texture isn't in the table. That index is what goes into material data.
-- On destruction the slot is **released** and immediately rewritten to point at the fallback (slot 0), so a stale index samples pink instead of a dead descriptor.
+- When destruction is requested the slot is **released** and a write of the fallback (pink) is queued, so a stale index samples pink instead of a dead descriptor.
 - The descriptors use `PARTIALLY_BOUND | UPDATE_AFTER_BIND`, so slots can be written while the set is bound and unused slots need not be valid.
+
+### Why one set per frame in flight
+
+Update-after-bind lets you write a descriptor while the set is bound, but not while a submitted command buffer that uses it may still be executing. With a single set, rewriting a slot (destroy, or `Texture::resize` swapping the image under a kept slot) while frame F−1 is still on the GPU is a race; validation does not reliably report it, it just samples the wrong image or a destroyed view.
+
+With a set per slot, a write only ever touches the copy owned by the frame being recorded, whose previous use is known to be finished.
+
+### Queued writes
+
+Every write (acquire, release, update) goes through `FrameBufferedSlotWrites<TextureResourceHandle>` (`litl-renderer/frameBufferedSlotWrites.hpp`). A write is recorded once for every set, coalesced per slot (last write wins; drain order is first-queued), and drained separately per set by `TextureTable::flush(frameInFlightIndex)`. The handle is resolved to a view at flush time; a handle whose resource is already gone falls back to pink.
+
+`flush` is called at two points, both for the current slot only:
+
+1. `beginRender`, right after the fence wait. This applies writes queued since the slot's last frame.
+2. `submitCommands`, just before `vkQueueSubmit2`. This applies writes queued during recording (textures created mid-frame). UPDATE_AFTER_BIND makes this legal even though the set is already bound in the command buffer.
+
+A write therefore reaches every copy within `framesInFlight` frames, and a copy is never written while its frame is in flight.
+
+### Resize keeps the slot
+
+`Texture::resize` creates a new resource with `textureTableIndexOverride` set to the old slot and defers destruction of the old resource. The new owner's write is queued to the same slot. When the old resource's deferred destroy later runs, `TextureTable::release` sees that the slot is no longer owned by the old handle and does nothing.
 
 ### Reserved slots
 
