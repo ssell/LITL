@@ -12,7 +12,6 @@ namespace litl
         ForwardOpaque = 2u,
         ForwardTransparent = 3u,
         Blit = 4u,
-        Compute = 5u,
         Count
     };
 }

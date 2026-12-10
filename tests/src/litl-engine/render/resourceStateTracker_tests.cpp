@@ -14,9 +14,9 @@ namespace litl::tests
             return TextureResourceHandle{ .index = index, .version = 1u };
         }
 
-        [[nodiscard]] RenderPassResourceUse use(TextureResourceHandle handle, RenderResourceAccess access, bool discard = false, uint32_t mip = 0u, uint32_t mipCount = 1u)
+        [[nodiscard]] PassResourceUse use(TextureResourceHandle handle, PassResourceAccess access, bool discard = false, uint32_t mip = 0u, uint32_t mipCount = 1u)
         {
-            return RenderPassResourceUse{
+            return PassResourceUse{
                 .texture = handle,
                 .access = access,
                 .mipLevel = mip,
@@ -26,17 +26,17 @@ namespace litl::tests
         }
 
         /// Runs require for a single use and returns the emitted barriers.
-        [[nodiscard]] std::vector<PipelineBarrierCommand> require(ResourceStateTracker& tracker, PipelineBindType kind, RenderPassResourceUse const& passUse)
+        [[nodiscard]] std::vector<PipelineBarrierCommand> require(ResourceStateTracker& tracker, PipelineBindType kind, PassResourceUse const& passUse)
         {
             std::vector<PipelineBarrierCommand> barriers;
-            tracker.require(kind, std::span<RenderPassResourceUse const>{ &passUse, 1u }, barriers);
+            tracker.require(kind, std::span<PassResourceUse const>{ &passUse, 1u }, barriers);
             return barriers;
         }
 
-        [[nodiscard]] std::vector<PipelineBarrierCommand> require(ResourceStateTracker& tracker, PipelineBindType kind, std::initializer_list<RenderPassResourceUse> passUses)
+        [[nodiscard]] std::vector<PipelineBarrierCommand> require(ResourceStateTracker& tracker, PipelineBindType kind, std::initializer_list<PassResourceUse> passUses)
         {
             std::vector<PipelineBarrierCommand> barriers;
-            tracker.require(kind, std::span<RenderPassResourceUse const>{ passUses.begin(), passUses.size() }, barriers);
+            tracker.require(kind, std::span<PassResourceUse const>{ passUses.begin(), passUses.size() }, barriers);
             return barriers;
         }
     }
@@ -73,7 +73,7 @@ namespace litl::tests
         REQUIRE(tracker.getLayout(tex, 0u) == ImageLayoutType::ShaderReadOnly);
 
         // Already in the right layout and never written: sampling needs no barrier.
-        const auto barriers = require(tracker, PipelineBindType::Compute, use(tex, RenderResourceAccess::Sampled));
+        const auto barriers = require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::Sampled));
 
         REQUIRE(barriers.empty() == true);
     } LITL_END_TEST_CASE
@@ -83,7 +83,7 @@ namespace litl::tests
         ResourceStateTracker tracker{};
         std::vector<PipelineBarrierCommand> barriers;
 
-        barriers = require(tracker, PipelineBindType::Graphics, use(texture(1u), RenderResourceAccess::Sampled));
+        barriers = require(tracker, PipelineBindType::Graphics, use(texture(1u), PassResourceAccess::Sampled));
 
         REQUIRE(barriers.empty() == true);
     } LITL_END_TEST_CASE
@@ -98,7 +98,7 @@ namespace litl::tests
         const auto tex = texture(1u);
         tracker.track(tex, 1u);
 
-        const auto barriers = require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::ColorAttachment, true));
+        const auto barriers = require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::ColorAttachment, true));
 
         REQUIRE(barriers.size() == 1u);
         REQUIRE(barriers[0].texture == tex);
@@ -119,8 +119,8 @@ namespace litl::tests
         const auto tex = texture(1u);
         tracker.track(tex, 1u);
 
-        (void)require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::ColorAttachment, true));
-        const auto barriers = require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::Sampled));
+        (void)require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::ColorAttachment, true));
+        const auto barriers = require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::Sampled));
 
         REQUIRE(barriers.size() == 1u);
         REQUIRE(barriers[0].fromLayout == ImageLayoutType::Color);
@@ -137,8 +137,8 @@ namespace litl::tests
         const auto tex = texture(1u);
         tracker.track(tex, 1u);
 
-        (void)require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::DepthAttachment, true));
-        const auto barriers = require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::DepthReadOnly));
+        (void)require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::DepthAttachment, true));
+        const auto barriers = require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::DepthReadOnly));
 
         REQUIRE(barriers.size() == 1u);
         REQUIRE(barriers[0].fromLayout == ImageLayoutType::DepthStencil);
@@ -155,7 +155,7 @@ namespace litl::tests
         const auto tex = texture(1u);
         tracker.track(tex, 1u);
 
-        const auto barriers = require(tracker, PipelineBindType::Compute, use(tex, RenderResourceAccess::StorageWrite, true));
+        const auto barriers = require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::StorageWrite, true));
 
         REQUIRE(barriers.size() == 1u);
         REQUIRE(barriers[0].toLayout == ImageLayoutType::General);
@@ -169,7 +169,7 @@ namespace litl::tests
         const auto tex = texture(1u);
         tracker.track(tex, 1u);
 
-        auto vertexSample = use(tex, RenderResourceAccess::Sampled, true);
+        auto vertexSample = use(tex, PassResourceAccess::Sampled, true);
         vertexSample.stage = PipelineStageFlagBits::VertexShader;
 
         const auto barriers = require(tracker, PipelineBindType::Graphics, vertexSample);
@@ -186,7 +186,7 @@ namespace litl::tests
 
         std::vector<PipelineBarrierCommand> barriers;
 
-        barriers = require(tracker, PipelineBindType::Compute, use(tex, RenderResourceAccess::ColorAttachment, true));
+        barriers = require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::ColorAttachment, true));
 
         REQUIRE(barriers.empty() == true);
         REQUIRE(tracker.getLayout(tex, 0u) == ImageLayoutType::Undefined);           // state untouched
@@ -202,9 +202,9 @@ namespace litl::tests
         const auto tex = texture(1u);
         tracker.track(tex, 1u);
 
-        (void)require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::ColorAttachment, true));
-        const auto first = require(tracker, PipelineBindType::Compute, use(tex, RenderResourceAccess::Sampled));
-        const auto second = require(tracker, PipelineBindType::Compute, use(tex, RenderResourceAccess::Sampled));
+        (void)require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::ColorAttachment, true));
+        const auto first = require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::Sampled));
+        const auto second = require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::Sampled));
 
         REQUIRE(first.size() == 1u);
         REQUIRE(second.empty() == true);
@@ -216,11 +216,11 @@ namespace litl::tests
         const auto tex = texture(1u);
         tracker.track(tex, 1u);
 
-        (void)require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::ColorAttachment, true));
-        (void)require(tracker, PipelineBindType::Compute, use(tex, RenderResourceAccess::Sampled));     // e.g. SSAO
-        (void)require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::Sampled));    // e.g. composite
+        (void)require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::ColorAttachment, true));
+        (void)require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::Sampled));     // e.g. SSAO
+        (void)require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::Sampled));    // e.g. composite
 
-        const auto barriers = require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::ColorAttachment, true));
+        const auto barriers = require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::ColorAttachment, true));
 
         REQUIRE(barriers.size() == 1u);
         REQUIRE(barriers[0].fromLayout == ImageLayoutType::Undefined);
@@ -235,8 +235,8 @@ namespace litl::tests
         const auto tex = texture(1u);
         tracker.track(tex, 1u);
 
-        (void)require(tracker, PipelineBindType::Compute, use(tex, RenderResourceAccess::StorageWrite, true));
-        const auto barriers = require(tracker, PipelineBindType::Compute, use(tex, RenderResourceAccess::StorageWrite));
+        (void)require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::StorageWrite, true));
+        const auto barriers = require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::StorageWrite));
 
         REQUIRE(barriers.size() == 1u);
         REQUIRE(barriers[0].fromLayout == ImageLayoutType::General);
@@ -252,8 +252,8 @@ namespace litl::tests
         const auto tex = texture(1u);
         tracker.track(tex, 1u);
 
-        (void)require(tracker, PipelineBindType::Compute, use(tex, RenderResourceAccess::StorageWrite, true));
-        const auto barriers = require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::ColorAttachment, true));
+        (void)require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::StorageWrite, true));
+        const auto barriers = require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::ColorAttachment, true));
 
         REQUIRE(barriers.size() == 1u);
         REQUIRE(barriers[0].fromLayout == ImageLayoutType::Undefined);              // contents discarded...
@@ -269,8 +269,8 @@ namespace litl::tests
 
         for (uint32_t frame = 0u; frame < 4u; ++frame)
         {
-            const auto write = require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::ColorAttachment, true));
-            const auto read = require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::Sampled));
+            const auto write = require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::ColorAttachment, true));
+            const auto read = require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::Sampled));
 
             REQUIRE(write.size() == 1u);
             REQUIRE(read.size() == 1u);
@@ -290,11 +290,11 @@ namespace litl::tests
         const auto tex = texture(1u);
         tracker.track(tex, 1u);
 
-        (void)require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::DepthAttachment, true));
+        (void)require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::DepthAttachment, true));
 
         const auto barriers = require(tracker, PipelineBindType::Graphics, {
-            use(tex, RenderResourceAccess::DepthReadOnly),
-            use(tex, RenderResourceAccess::Sampled)
+            use(tex, PassResourceAccess::DepthReadOnly),
+            use(tex, PassResourceAccess::Sampled)
             });
 
         REQUIRE(barriers.size() == 1u);
@@ -310,11 +310,11 @@ namespace litl::tests
         const auto tex = texture(1u);
         tracker.track(tex, 1u);
 
-        (void)require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::ColorAttachment, true));
+        (void)require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::ColorAttachment, true));
 
         const auto barriers = require(tracker, PipelineBindType::Compute, {
-            use(tex, RenderResourceAccess::Sampled),
-            use(tex, RenderResourceAccess::Sampled)
+            use(tex, PassResourceAccess::Sampled),
+            use(tex, PassResourceAccess::Sampled)
             });
 
         REQUIRE(barriers.size() == 1u);
@@ -326,11 +326,11 @@ namespace litl::tests
         const auto tex = texture(1u);
         tracker.track(tex, 1u);
 
-        (void)require(tracker, PipelineBindType::Compute, use(tex, RenderResourceAccess::StorageWrite, true));
+        (void)require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::StorageWrite, true));
 
         const auto barriers = require(tracker, PipelineBindType::Compute, {
-            use(tex, RenderResourceAccess::StorageWrite, true),
-            use(tex, RenderResourceAccess::StorageRead, false)
+            use(tex, PassResourceAccess::StorageWrite, true),
+            use(tex, PassResourceAccess::StorageRead, false)
             });
 
         REQUIRE(barriers.size() == 1u);
@@ -350,9 +350,9 @@ namespace litl::tests
         tracker.track(depth, 1u);
 
         const auto barriers = require(tracker, PipelineBindType::Graphics, {
-            use(gb0, RenderResourceAccess::ColorAttachment, true),
-            use(gb1, RenderResourceAccess::ColorAttachment, true),
-            use(depth, RenderResourceAccess::DepthAttachment, true)
+            use(gb0, PassResourceAccess::ColorAttachment, true),
+            use(gb1, PassResourceAccess::ColorAttachment, true),
+            use(depth, PassResourceAccess::DepthAttachment, true)
             });
 
         REQUIRE(barriers.size() == 3u);
@@ -374,13 +374,13 @@ namespace litl::tests
         tracker.track(tex, MipCount);
 
         // Bloom downsample: each dispatch reads mip n-1 and writes mip n.
-        (void)require(tracker, PipelineBindType::Compute, use(tex, RenderResourceAccess::StorageWrite, true, 0u));
+        (void)require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::StorageWrite, true, 0u));
 
         for (uint32_t mip = 1u; mip < MipCount; ++mip)
         {
             const auto barriers = require(tracker, PipelineBindType::Compute, {
-                use(tex, RenderResourceAccess::Sampled, false, mip - 1u),
-                use(tex, RenderResourceAccess::StorageWrite, true, mip)
+                use(tex, PassResourceAccess::Sampled, false, mip - 1u),
+                use(tex, PassResourceAccess::StorageWrite, true, mip)
                 });
 
             REQUIRE(barriers.size() == 2u);
@@ -404,10 +404,10 @@ namespace litl::tests
 
         for (uint32_t mip = 0u; mip < MipCount; ++mip)
         {
-            (void)require(tracker, PipelineBindType::Compute, use(tex, RenderResourceAccess::StorageWrite, true, mip));
+            (void)require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::StorageWrite, true, mip));
         }
 
-        const auto barriers = require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::Sampled, false, 0u, ResourceStateTracker::AllRemainingMips));
+        const auto barriers = require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::Sampled, false, 0u, ResourceStateTracker::AllRemainingMips));
 
         REQUIRE(barriers.size() == 1u);
         REQUIRE(barriers[0].mipLevel == 0u);
@@ -426,11 +426,11 @@ namespace litl::tests
 
         // Mips 0-1 written; mips 2-3 written and then already sampled.
         // The whole-chain read only needs a barrier for mips 0-1.
-        (void)require(tracker, PipelineBindType::Compute, use(tex, RenderResourceAccess::StorageWrite, true, 0u, 2u));
-        (void)require(tracker, PipelineBindType::Compute, use(tex, RenderResourceAccess::StorageWrite, true, 2u, 2u));
-        (void)require(tracker, PipelineBindType::Compute, use(tex, RenderResourceAccess::Sampled, false, 2u, 2u));
+        (void)require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::StorageWrite, true, 0u, 2u));
+        (void)require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::StorageWrite, true, 2u, 2u));
+        (void)require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::Sampled, false, 2u, 2u));
 
-        const auto barriers = require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::Sampled, false, 0u, ResourceStateTracker::AllRemainingMips));
+        const auto barriers = require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::Sampled, false, 0u, ResourceStateTracker::AllRemainingMips));
         
         REQUIRE(barriers.size() == 1u);
         REQUIRE(barriers[0].mipLevel == 0u);
@@ -448,10 +448,10 @@ namespace litl::tests
         tracker.track(tex, MipCount);
 
         // Both halves are written, but from different stages, so their barriers can't merge.
-        (void)require(tracker, PipelineBindType::Compute, use(tex, RenderResourceAccess::StorageWrite, true, 0u, 2u));
-        (void)require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::StorageWrite, true, 2u, 2u));   // fragment-stage storage write
+        (void)require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::StorageWrite, true, 0u, 2u));
+        (void)require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::StorageWrite, true, 2u, 2u));   // fragment-stage storage write
 
-        const auto barriers = require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::Sampled, false, 0u, ResourceStateTracker::AllRemainingMips));
+        const auto barriers = require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::Sampled, false, 0u, ResourceStateTracker::AllRemainingMips));
 
         REQUIRE(barriers.size() == 2u);
         REQUIRE(barriers[0].mipLevel == 0u);
@@ -472,12 +472,12 @@ namespace litl::tests
         const auto tex = texture(1u);
         tracker.track(tex, 1u);
 
-        (void)require(tracker, PipelineBindType::Compute, use(tex, RenderResourceAccess::StorageWrite, true));
+        (void)require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::StorageWrite, true));
         tracker.reset(tex);
 
         REQUIRE(tracker.getLayout(tex, 0u) == ImageLayoutType::Undefined);
 
-        const auto barriers = require(tracker, PipelineBindType::Compute, use(tex, RenderResourceAccess::StorageWrite));
+        const auto barriers = require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::StorageWrite));
 
         REQUIRE(barriers.size() == 1u);
         REQUIRE(barriers[0].fromLayout == ImageLayoutType::Undefined);
@@ -491,11 +491,11 @@ namespace litl::tests
         const auto tex = texture(1u);
         tracker.track(tex, 1u);
 
-        (void)require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::ColorAttachment, true));
-        (void)require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::Sampled));
+        (void)require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::ColorAttachment, true));
+        (void)require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::Sampled));
         tracker.reset(tex);
 
-        const auto barriers = require(tracker, PipelineBindType::Graphics, use(tex, RenderResourceAccess::ColorAttachment));
+        const auto barriers = require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::ColorAttachment));
 
         REQUIRE(barriers.size() == 1u);
         REQUIRE(barriers[0].fromLayout == ImageLayoutType::Undefined);

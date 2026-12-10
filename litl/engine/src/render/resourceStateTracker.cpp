@@ -27,7 +27,7 @@ namespace litl
             bool writes;
         };
 
-        static constexpr std::array<AccessInfo, static_cast<uint32_t>(RenderResourceAccess::Count)> ResourceAccessInfoMap{
+        static constexpr std::array<AccessInfo, static_cast<uint32_t>(PassResourceAccess::Count)> ResourceAccessInfoMap{
             AccessInfo{ .layout = ImageLayoutType::Undefined, .access = ImageAccessFlag::None, .graphicsStage = PipelineStageFlag::None, .computeStage = PipelineStageFlag::None, .writes = false },
             AccessInfo{ .layout = ImageLayoutType::ShaderReadOnly, .access = ImageAccessFlag::ShaderSampledRead, .graphicsStage = PipelineStageFlag::FragmentShader, .computeStage = PipelineStageFlag::ComputeShader, .writes = false },
             AccessInfo{ .layout = ImageLayoutType::General, .access = ImageAccessFlag::ShaderStorageRead, .graphicsStage = PipelineStageFlag::FragmentShader, .computeStage = PipelineStageFlag::ComputeShader, .writes = false },
@@ -38,7 +38,7 @@ namespace litl
             AccessInfo{ .layout = ImageLayoutType::DepthStencilReadOnly, .access = ImageAccessFlag::DepthStencilRead, .graphicsStage = PipelineStageFlag::EarlyFragmentTests | PipelineStageFlag::LateFragmentTests, .computeStage = PipelineStageFlag::None, .writes = false }
         };
 
-        static_assert(ResourceAccessInfoMap.size() == static_cast<size_t>(RenderResourceAccess::Count));
+        static_assert(ResourceAccessInfoMap.size() == static_cast<size_t>(PassResourceAccess::Count));
 
         constexpr ImageAccessFlag WriteAccessBits =
             ImageAccessFlagBits::ShaderWrite |
@@ -169,7 +169,7 @@ namespace litl
         return &find->second;
     }
 
-    void ResourceStateTracker::require(PipelineBindType pipelineType, std::span<RenderPassResourceUse const> uses, std::vector<PipelineBarrierCommand>& outBarriers) noexcept
+    void ResourceStateTracker::require(PipelineBindType pipelineType, std::span<PassResourceUse const> uses, std::vector<PipelineBarrierCommand>& outBarriers) noexcept
     {
         // ---------------------------------------------------------------------------------
         // Phase 1: Resolve each declared use and merge the duplicates within this pass.

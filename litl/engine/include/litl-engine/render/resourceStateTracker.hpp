@@ -1,34 +1,10 @@
 #ifndef LITL_ENGINE_RENDER_RESOURCE_STATE_TRACKER_H__
 #define LITL_ENGINE_RENDER_RESOURCE_STATE_TRACKER_H__
 
-#include "litl-renderer/renderer.hpp"
+#include "litl-engine/render/passes/passResourceUse.hpp"
 
 namespace litl
 {
-    enum class RenderResourceAccess : uint8_t
-    {
-        Unknown = 0u,
-        Sampled,                // ShaderReadOnly, ShaderSampledRead
-        StorageRead,            // General, ShaderStorageRead
-        StorageWrite,           // General, ShaderStorageWrite
-        StorageReadWrite,       // General, both
-        ColorAttachment,        // Color, ColorWrite (+ ColorRead when loading)
-        DepthAttachment,        // DepthStencil, DSRead | DSWrite
-        DepthReadOnly,          // DepthStencilReadOnly, DSRead
-        Count
-    };
-
-    struct RenderPassResourceUse
-    {
-        TextureResourceHandle texture{};
-        RenderResourceAccess access{};
-        PipelineStageFlag stage{};
-
-        uint32_t mipLevel{ 0u };
-        uint32_t mipCount{ 1u };
-        bool discard{ false };              // Contents not needed (fromLayout = Undefined)
-    };
-
     /// <summary>
     /// Tracks the layout and last access of each tracked texture, per mip, and works out the pipeline barriers a pass needs before it touches them.
     ///
@@ -88,7 +64,7 @@ namespace litl
         /// pipelineType selects the default stage for uses that do not set one. The caller records the result with cmdPipelineBarriers. 
         /// Nothing is sent to the renderer from here.
         /// </summary>
-        void require(PipelineBindType pipelineType, std::span<RenderPassResourceUse const> uses, std::vector<PipelineBarrierCommand>& outBarriers) noexcept;
+        void require(PipelineBindType pipelineType, std::span<PassResourceUse const> uses, std::vector<PipelineBarrierCommand>& outBarriers) noexcept;
 
     private:
 

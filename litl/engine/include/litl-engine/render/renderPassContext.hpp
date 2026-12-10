@@ -5,6 +5,7 @@
 
 #include "litl-engine/render/renderStructs.hpp"
 #include "litl-engine/render/renderView.hpp"
+#include "litl-engine/render/resourceStateTracker.hpp"
 #include "litl-renderer/resources/commandBuffer.hpp"
 
 namespace litl
@@ -13,6 +14,7 @@ namespace litl
     {
         CommandBufferHandle commandBufferHandle{};
         RenderPushConstants pushConstants{};
+        ResourceStateTracker* resourceStateTracker{ nullptr };
         std::span<RenderView const> renderViews{};
     };
 }

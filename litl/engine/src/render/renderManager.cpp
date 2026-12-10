@@ -276,7 +276,6 @@ namespace litl
             passes[static_cast<uint32_t>(PassType::ForwardOpaque)] = std::make_unique<ForwardOpaquePass>();
             passes[static_cast<uint32_t>(PassType::ForwardTransparent)] = std::make_unique<ForwardTransparentPass>();
             passes[static_cast<uint32_t>(PassType::Blit)] = std::make_unique<BlitPass>();
-            passes[static_cast<uint32_t>(PassType::Compute)] = std::make_unique<ComputePass>();
 
             // ... add others (ForwardTransparentPass, ShadowPass, PostProcessPass, DeferredPass, etc) ...
 
