@@ -1,0 +1,103 @@
+#include "tests.hpp"
+#include "litl-engine/render/cameraTargets.hpp"
+#include "litl-engine/constants.hpp"
+
+namespace litl::tests
+{
+    LITL_TEST_CASE("Target Extent", "[engine::render::cameraTargets]")
+    {
+        REQUIRE(getCameraTargetExtent(1920u, 0u) == 1920u);
+        REQUIRE(getCameraTargetExtent(1920u, 1u) == 960u);
+        REQUIRE(getCameraTargetExtent(1081u, 1u) == 541u);      // Rounds up, so a half-res target covers every full-res pixel
+        REQUIRE(getCameraTargetExtent(1081u, 2u) == 271u);
+        REQUIRE(getCameraTargetExtent(1u, 1u) == 1u);
+        REQUIRE(getCameraTargetExtent(0u, 0u) == 1u);           // Never zero
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Full Mip Chain Length", "[engine::render::cameraTargets]")
+    {
+        REQUIRE(getFullMipChainLength(1u, 1u) == 1u);
+        REQUIRE(getFullMipChainLength(2u, 1u) == 2u);
+        REQUIRE(getFullMipChainLength(1920u, 1080u) == 11u);
+        REQUIRE(getFullMipChainLength(4096u, 4096u) == 13u);
+        REQUIRE(getFullMipChainLength(0u, 0u) == 1u);
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Target Mip Count", "[engine::render::cameraTargets]")
+    {
+        const CameraTargetDescriptor single{ .mipCount = 1u };
+        const CameraTargetDescriptor six{ .mipCount = 6u };
+        const CameraTargetDescriptor full{ .mipCount = 0u };
+
+        REQUIRE(getCameraTargetMipCount(single, 960u, 540u) == 1u);
+        REQUIRE(getCameraTargetMipCount(six, 960u, 540u) == 6u);
+        REQUIRE(getCameraTargetMipCount(six, 8u, 8u) == 4u);                    // Clamped to what the extent supports
+        REQUIRE(getCameraTargetMipCount(full, 960u, 540u) == 10u);
+        REQUIRE(getCameraTargetMipCount(full, 1u << 20u, 1u) == constants::MaxCameraTargetMips);
+    } LITL_END_TEST_CASE
+
+        LITL_TEST_CASE("Targets For Features", "[engine::render::cameraTargets]")
+    {
+        REQUIRE(getTargetsForFeatures(CameraFeatureFlagBits::None) == 0u);
+
+        const CameraTargetMask deferred = getTargetsForFeatures(CameraFeatureFlagBits::Deferred);
+        REQUIRE(deferred == (toTargetMask(CameraTargetId::GBuffer0) | toTargetMask(CameraTargetId::GBuffer1) | toTargetMask(CameraTargetId::GBuffer2) | toTargetMask(CameraTargetId::GBuffer3)));
+
+        const CameraTargetMask taa = getTargetsForFeatures(CameraFeatureFlagBits::Taa);
+        REQUIRE(taa == (toTargetMask(CameraTargetId::TaaHistory0) | toTargetMask(CameraTargetId::TaaHistory1)));
+
+        const CameraTargetMask all = getTargetsForFeatures(
+            CameraFeatureFlagBits::Deferred | CameraFeatureFlagBits::ObjectMotion | CameraFeatureFlagBits::Ssao | CameraFeatureFlagBits::Bloom | CameraFeatureFlagBits::Taa);
+
+        REQUIRE(all == ((1u << CameraTargetCount) - 1u));        // Every target belongs to some feature
+    } LITL_END_TEST_CASE
+
+        LITL_TEST_CASE("Target Descriptions", "[engine::render::cameraTargets]")
+    {
+        for (const auto& desc : getAllCameraTargetDescriptors())
+        {
+            REQUIRE(desc.format != DataFormat::Undefined);
+            REQUIRE(!desc.name.empty());
+            REQUIRE(has_any(desc.usage, TextureUsageFlagBits::Sampled));
+            REQUIRE(!has_any(desc.usage, TextureUsageFlagBits::TransferDest));      // Would give the Texture a CPU-side pixel copy
+
+            // sRGB formats can't be storage images.
+            if (has_any(desc.usage, TextureUsageFlagBits::Storage))
+            {
+                REQUIRE(!dataFormatIsSRGB(desc.format));
+            }
+        }
+
+        REQUIRE(getCameraTargetDescriptor(CameraTargetId::TaaHistory0).persistent);
+        REQUIRE(getCameraTargetDescriptor(CameraTargetId::TaaHistory1).persistent);
+        REQUIRE(!getCameraTargetDescriptor(CameraTargetId::GBuffer0).persistent);
+    } LITL_END_TEST_CASE
+
+        LITL_TEST_CASE("Estimated Bytes", "[engine::render::cameraTargets]")
+    {
+        const CameraTargetDescriptor fullRgba8{ .format = DataFormat::RGBA8_UNorm };
+        REQUIRE(estimateCameraTargetBytes(fullRgba8, 1920u, 1080u) == (1920ull * 1080ull * 4ull));
+
+        const CameraTargetDescriptor halfR8{ .format = DataFormat::R8_UNorm, .extentShift = 1u };
+        REQUIRE(estimateCameraTargetBytes(halfR8, 1920u, 1080u) == (960ull * 540ull));
+
+        // 4x4 RGBA16F with a full chain: 4x4 + 2x2 + 1x1 texels at 8 bytes.
+        const CameraTargetDescriptor chain{ .format = DataFormat::RGBA16_SFloat, .mipCount = 0u };
+        REQUIRE(estimateCameraTargetBytes(chain, 4u, 4u) == ((16ull + 4ull + 1ull) * 8ull));
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("History Buffers", "[engine::render::cameraTargets]")
+    {
+        CameraTargets targets{};
+        targets.textures[static_cast<uint32_t>(CameraTargetId::TaaHistory0)] = TextureHandle{ .index = 1u, .version = 1u };
+        targets.textures[static_cast<uint32_t>(CameraTargetId::TaaHistory1)] = TextureHandle{ .index = 2u, .version = 1u };
+
+        targets.historyIndex = 0u;
+        REQUIRE(targets.getHistoryCurrent().index == 1u);
+        REQUIRE(targets.getHistoryPrevious().index == 2u);
+
+        targets.historyIndex = 1u;
+        REQUIRE(targets.getHistoryCurrent().index == 2u);
+        REQUIRE(targets.getHistoryPrevious().index == 1u);
+    } LITL_END_TEST_CASE
+}
