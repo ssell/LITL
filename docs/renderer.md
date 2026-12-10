@@ -335,7 +335,7 @@ A write therefore reaches every copy within `framesInFlight` frames, and a copy 
 
 ### The sampler array
 
-`SamplerArray` holds the 16 `SamplerPredefines` (`LinearRepeat`, `LinearClamp`, `LinearRepeatAniso`, `LinearClampAniso`, `NearestRepeat`, `NearestClamp`, …, with the remainder reserved), created through `SamplerCache` from `SamplerPredefinedDescriptors` and written to set 0, binding 1.
+`SamplerArray` holds the 16 `SamplerPredefines` (`LinearRepeat`, `LinearClamp`, `LinearRepeatAniso`, `LinearClampAniso`, `NearestRepeat`, `NearestClamp`, …, with the remainder reserved), created through `SamplerCache` from `SamplerPredefinedDescriptors` and written to set 0, binding 3.
 
 ### Packed texture + sampler index
 

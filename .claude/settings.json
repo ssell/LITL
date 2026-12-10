@@ -1,12 +1,7 @@
 {
   "permissions": {
     "defaultMode": "plan",
-    "deny": [
-      "Edit",
-      "Write",
-      "MultiEdit",
-      "NotebookEdit"
-    ],
+    "deny": [],
     "autoMemoryEnabled": false
   }
 }
