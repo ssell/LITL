@@ -1,0 +1,115 @@
+#include <algorithm>
+
+#include "litl-engine/render/cameraTargets.hpp"
+#include "litl-engine/constants.hpp"
+
+namespace litl
+{
+    namespace
+    {
+        constexpr TextureUsageFlag AttachmentUsage = TextureUsageFlagBits::ColorAttachment | TextureUsageFlagBits::Sampled;
+        constexpr TextureUsageFlag StorageUsage = TextureUsageFlagBits::Storage | TextureUsageFlagBits::Sampled;
+
+        /// <summary>
+        /// The definition of every camera target, indexed by CameraTargetId.
+        ///
+        /// Notes on formats:
+        ///     * GBuffer1 would ideally be RG16_UNorm, which is not yet a DataFormat. RG16_SFloat holds an octahedral normal in [-1, 1] well enough.
+        ///     * SsaoRaw/SsaoBlurred (R8_UNorm) as storage images need shaderStorageImageExtendedFormats.
+        /// </summary>
+        static constexpr std::array<CameraTargetDescriptor, CameraTargetCount> CameraTargetDescriptors{
+            CameraTargetDescriptor{ .name = "GBuffer0",    .format = DataFormat::RGBA8_SRGB,       .usage = AttachmentUsage },
+            CameraTargetDescriptor{ .name = "GBuffer1",    .format = DataFormat::RG16_SFloat,      .usage = AttachmentUsage },
+            CameraTargetDescriptor{ .name = "GBuffer2",    .format = DataFormat::RGBA8_UNorm,      .usage = AttachmentUsage },
+            CameraTargetDescriptor{ .name = "GBuffer3",    .format = DataFormat::R11G11B10_UFloat, .usage = AttachmentUsage },
+            CameraTargetDescriptor{ .name = "Velocity",    .format = DataFormat::RG16_SFloat,      .usage = AttachmentUsage },
+            CameraTargetDescriptor{ .name = "HalfDepth",   .format = DataFormat::R32_SFloat,       .usage = StorageUsage, .extentShift = 1u },
+            CameraTargetDescriptor{ .name = "SsaoRaw",     .format = DataFormat::R8_UNorm,         .usage = StorageUsage, .extentShift = 1u },
+            CameraTargetDescriptor{ .name = "SsaoBlurred", .format = DataFormat::R8_UNorm,         .usage = StorageUsage, .extentShift = 1u },
+            CameraTargetDescriptor{ .name = "BloomChain",  .format = DataFormat::RGBA16_SFloat,    .usage = StorageUsage, .extentShift = 1u, .mipCount = 6u },
+            CameraTargetDescriptor{ .name = "TaaHistory0", .format = DataFormat::RGBA16_SFloat,    .usage = StorageUsage, .persistent = true },
+            CameraTargetDescriptor{ .name = "TaaHistory1", .format = DataFormat::RGBA16_SFloat,    .usage = StorageUsage, .persistent = true }
+        };
+    }
+
+    std::array<CameraTargetDescriptor, CameraTargetCount> const& getAllCameraTargetDescriptors() noexcept
+    {
+        return CameraTargetDescriptors;
+    }
+
+    CameraTargetDescriptor const& getCameraTargetDescriptor(CameraTargetId id) noexcept
+    {
+        return CameraTargetDescriptors[static_cast<uint32_t>(id)];
+    }
+    
+    CameraTargetMask getTargetsForFeatures(CameraFeatureFlag features) noexcept
+    {
+        CameraTargetMask mask{ 0u };
+
+        if (has_any(features, CameraFeatureFlagBits::Deferred))
+        {
+            mask |= toTargetMask(CameraTargetId::GBuffer0) | toTargetMask(CameraTargetId::GBuffer1) | toTargetMask(CameraTargetId::GBuffer2) | toTargetMask(CameraTargetId::GBuffer3);
+        }
+
+        if (has_any(features, CameraFeatureFlagBits::ObjectMotion))
+        {
+            mask |= toTargetMask(CameraTargetId::Velocity);
+        }
+
+        if (has_any(features, CameraFeatureFlagBits::Ssao))
+        {
+            mask |= toTargetMask(CameraTargetId::HalfDepth) | toTargetMask(CameraTargetId::SsaoRaw) | toTargetMask(CameraTargetId::SsaoBlurred);
+        }
+
+        if (has_any(features, CameraFeatureFlagBits::Bloom))
+        {
+            mask |= toTargetMask(CameraTargetId::BloomChain);
+        }
+
+        if (has_any(features, CameraFeatureFlagBits::Taa))
+        {
+            mask |= toTargetMask(CameraTargetId::TaaHistory0) | toTargetMask(CameraTargetId::TaaHistory1);
+        }
+
+        return mask;
+    }
+
+    uint32_t getCameraTargetExtent(uint32_t fullExtent, uint8_t extentShift) noexcept
+    {
+        const uint32_t rounding = (1u << extentShift) - 1u;
+        return std::max(1u, (fullExtent + rounding) >> extentShift);
+    }
+    
+    uint32_t getFullMipChainLength(uint32_t width, uint32_t height) noexcept
+    {
+        return static_cast<uint32_t>(std::bit_width(std::max({ width, height, 1u })));
+    }
+
+    uint32_t getCameraTargetMipCount(CameraTargetDescriptor const& desc, uint32_t width, uint32_t height) noexcept
+    {
+        const uint32_t fullChain = getFullMipChainLength(width, height);
+        const uint32_t requested = (desc.mipCount == 0u) ? fullChain : desc.mipCount;
+
+        return std::min({ requested, fullChain, constants::MaxCameraTargetMips });
+    }
+
+    uint64_t estimateCameraTargetBytes(CameraTargetDescriptor const& desc, uint32_t cameraWidth, uint32_t cameraHeight) noexcept
+    {
+        uint32_t width = getCameraTargetExtent(cameraWidth, desc.extentShift);
+        uint32_t height = getCameraTargetExtent(cameraHeight, desc.extentShift);
+
+        const uint32_t mipCount = getCameraTargetMipCount(desc, width, height);
+        const uint64_t texelBytes = dataFormatSize(desc.format);
+
+        uint64_t bytes{ 0ull };
+
+        for (uint32_t mip = 0u; mip < mipCount; ++mip)
+        {
+            bytes += static_cast<uint64_t>(width) * static_cast<uint64_t>(height) * texelBytes;
+            width = std::max(1u, width >> 1u);
+            height = std::max(1u, height >> 1u);
+        }
+
+        return bytes;
+    }
+}
