@@ -11,6 +11,9 @@ namespace litl::vulkan
     bool TextureTable::build(RendererContext& context) noexcept
     {
         m_pContext = &context;
+        m_setCount = m_pContext->renderInfo.frame.framesInFlight;
+
+        LITL_ASSERT_MSG((m_setCount > 0u) && (m_setCount <= constants::MaxFramesInFlight), "Invalid frames in flight count for Vulkan TextureTable", false);
 
         getSubTable(TextureSubTableType::Texture2D).capacity = m_pContext->device.texture2DTableCapacity;
         getSubTable(TextureSubTableType::Texture2DArray).capacity = m_pContext->device.texture2DArrayTableCapacity;
@@ -20,6 +23,7 @@ namespace litl::vulkan
         {
             subtable.freeCount = subtable.capacity;
             subtable.slotOwners.resize(subtable.capacity, {});
+            subtable.pendingWrites.setup(m_setCount, subtable.capacity);
         }
 
         m_subtables[0].head = static_cast<uint32_t>(TextureTableReservedIndices::ReservedIndicesCount);
@@ -27,7 +31,7 @@ namespace litl::vulkan
 
         if (!buildDescriptorPool() ||
             !buildDescriptorSetLayout() ||
-            !buildDescriptorSet() ||
+            !buildDescriptorSets() ||
             !buildPipelineLayout())
         {
             return false;
@@ -38,29 +42,30 @@ namespace litl::vulkan
 
     bool TextureTable::buildDescriptorPool() noexcept
     {
+        // One full copy of the table per frame in flight.
         const std::array<VkDescriptorPoolSize, 4> descriptorPoolSizes = {
             VkDescriptorPoolSize{
                 .type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
-                .descriptorCount = getSubTable(TextureSubTableType::Texture2D).capacity
+                .descriptorCount = getSubTable(TextureSubTableType::Texture2D).capacity * m_setCount
             },
             VkDescriptorPoolSize{
                 .type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
-                .descriptorCount = getSubTable(TextureSubTableType::Texture2DArray).capacity
+                .descriptorCount = getSubTable(TextureSubTableType::Texture2DArray).capacity * m_setCount
             },
             VkDescriptorPoolSize{
                 .type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
-                .descriptorCount = getSubTable(TextureSubTableType::Texture2DCubeArray).capacity
+                .descriptorCount = getSubTable(TextureSubTableType::Texture2DCubeArray).capacity * m_setCount
             },
             VkDescriptorPoolSize{
                 .type = VK_DESCRIPTOR_TYPE_SAMPLER,
-                .descriptorCount = static_cast<uint32_t>(SamplerPredefines::PredefinedSamplerCount)
+                .descriptorCount = static_cast<uint32_t>(SamplerPredefines::PredefinedSamplerCount) * m_setCount
             }
         };
 
         const VkDescriptorPoolCreateInfo createDescriptorPoolInfo{
             .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
             .flags = VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT,
-            .maxSets = 1u,                                                              // Only one object being allocated from this pool
+            .maxSets = m_setCount,                                                      // One set per frame in flight
             .poolSizeCount = static_cast<uint32_t>(descriptorPoolSizes.size()), 
             .pPoolSizes = descriptorPoolSizes.data()
         };
@@ -146,21 +151,25 @@ namespace litl::vulkan
         return true;
     }
 
-    bool TextureTable::buildDescriptorSet() noexcept
+    bool TextureTable::buildDescriptorSets() noexcept
     {
+        std::array<VkDescriptorSetLayout, constants::MaxFramesInFlight> layouts{};
+        layouts.fill(m_vkDescriptorSetLayout);
+
         const VkDescriptorSetAllocateInfo createInfo{
             .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
             .descriptorPool = m_vkDescriptorPool,
-            .descriptorSetCount = 1u,
-            .pSetLayouts = &m_vkDescriptorSetLayout
+            .descriptorSetCount = m_setCount,
+            .pSetLayouts = layouts.data()
         };
 
-        m_vkDescriptorSet = VK_NULL_HANDLE;
-        const VkResult result = vkAllocateDescriptorSets(m_pContext->device.vkDevice, &createInfo, &m_vkDescriptorSet);
+        m_vkDescriptorSets.fill(VK_NULL_HANDLE);
+        const VkResult result = vkAllocateDescriptorSets(m_pContext->device.vkDevice, &createInfo, m_vkDescriptorSets.data());
 
         if (result != VK_SUCCESS)
         {
-            logError("Failed to create VkDescriptorSet for Vulkan TextureTable with result ", result);
+            logError("Failed to create VkDescriptorSets for Vulkan TextureTable with result ", result);
+            m_vkDescriptorSets.fill(VK_NULL_HANDLE);
             return false;
         }
 
@@ -204,7 +213,12 @@ namespace litl::vulkan
             subtable.freeSlots.clear();
             subtable.head = 0u;
             subtable.freeCount = 0u;
+            subtable.fallbackHandle = {};
+            subtable.pendingWrites.clear();
         }
+
+        m_vkDescriptorSets.fill(VK_NULL_HANDLE);         // Freed along with the pool below.
+        m_setCount = 0u;
 
         if (m_pContext == nullptr)
         {
@@ -243,7 +257,8 @@ namespace litl::vulkan
             return slot;
         }
 
-        auto& subtable = getSubTable(getSubTableType(isArray, isCube));
+        const TextureSubTableType subtableType = getSubTableType(isArray, isCube);
+        auto& subtable = getSubTable(subtableType);
 
         if (subtable.freeCount == 0u)
         {
@@ -267,9 +282,9 @@ namespace litl::vulkan
         subtable.freeCount--;
         subtable.slotOwners[slot] = handle;
 
-        if (!writeSlot(slot, m_pContext->resources.getTexture(handle)))
+        if (!queueWrite(subtableType, slot, handle))
         {
-            // Failed to write into the slot. Undo the slot allocation and return a null index.
+            // Failed to queue a write into the slot. Undo the slot allocation and return a null index.
             subtable.freeCount++;
             subtable.freeSlots.push_back(slot);
             subtable.slotOwners[slot] = {};
@@ -280,37 +295,93 @@ namespace litl::vulkan
         return slot;
     }
 
-    bool TextureTable::writeSlot(uint32_t slot, TextureResource* texture) noexcept
+    bool TextureTable::queueWrite(TextureSubTableType type, uint32_t slot, TextureResourceHandle handle) noexcept
     {
-        if (texture == nullptr)
+        // Validate now so callers still get an immediate failure for a bad handle. The image view itself is resolved at flush time,
+        // so a pending write always uses whatever the handle refers to when its set is written.
+        if (m_pContext->resources.getTexture(handle) == nullptr)
         {
             return false;
         }
 
-        const VkDescriptorImageInfo imageInfo{
-            .sampler = VK_NULL_HANDLE,              // We have a separate sampler array and not a combined texture+sampler array.
-            .imageView = texture->getSampledView(),
-            .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
-        };
-
-        const VkWriteDescriptorSet write{
-            .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-            .dstSet = m_vkDescriptorSet,
-            .dstBinding = static_cast<uint32_t>(getSubTableType(texture->descriptor.isArray(), texture->descriptor.isCubeMap)),
-            .dstArrayElement = slot,
-            .descriptorCount = 1u,
-            .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
-            .pImageInfo = &imageInfo
-        };
-
-        vkUpdateDescriptorSets(m_pContext->device.vkDevice, 1u, &write, 0u, nullptr);
+        getSubTable(type).pendingWrites.queue(slot, handle);
 
         return true;
     }
 
+    void TextureTable::flush(uint32_t frameInFlightIndex) noexcept
+    {
+        if ((m_pContext == nullptr) || (frameInFlightIndex >= m_setCount))
+        {
+            return;
+        }
+
+        const VkDescriptorSet dstSet = m_vkDescriptorSets[frameInFlightIndex];
+
+        uint32_t pendingCount = 0u;
+
+        for (auto& subtable : m_subtables)
+        {
+            pendingCount += subtable.pendingWrites.pendingCount(frameInFlightIndex);
+        }
+
+        if (pendingCount == 0u)
+        {
+            return;
+        }
+
+        m_imageInfoScratch.clear();
+        m_writeScratch.clear();
+        m_imageInfoScratch.reserve(pendingCount);      // Must not reallocate while writes point into it
+        m_writeScratch.reserve(pendingCount);
+
+        for (uint32_t subtableIndex = 0u; subtableIndex < static_cast<uint32_t>(TextureSubTableType::Count); ++subtableIndex)
+        {
+            auto& subtable = m_subtables[subtableIndex];
+
+            subtable.pendingWrites.drain(frameInFlightIndex, [&](uint32_t slot, TextureResourceHandle const& handle)
+                {
+                    TextureResource* texture = m_pContext->resources.getTexture(handle);
+
+                    if (texture == nullptr)
+                    {
+                        // The texture was destroyed before this set got its write. Use the fallback instead, if there is one.
+                        texture = m_pContext->resources.getTexture(subtable.fallbackHandle);
+                    }
+
+                    if (texture == nullptr)
+                    {
+                        return;
+                    }
+
+                    m_imageInfoScratch.push_back(VkDescriptorImageInfo{
+                        .sampler = VK_NULL_HANDLE,              // We have a separate sampler array and not a combined texture+sampler array.
+                        .imageView = texture->getSampledView(),
+                        .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+                    });
+
+                    m_writeScratch.push_back(VkWriteDescriptorSet{
+                        .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+                        .dstSet = dstSet,
+                        .dstBinding = subtableIndex,            // Binding index matches TextureSubTableType
+                        .dstArrayElement = slot,
+                        .descriptorCount = 1u,
+                        .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
+                        .pImageInfo = &m_imageInfoScratch.back()
+                    });
+                });
+        }
+
+        if (!m_writeScratch.empty())
+        {
+            vkUpdateDescriptorSets(m_pContext->device.vkDevice, static_cast<uint32_t>(m_writeScratch.size()), m_writeScratch.data(), 0u, nullptr);
+        }
+    }
+
     bool TextureTable::release(uint32_t slot, TextureResourceHandle handle, bool isArray, bool isCube) noexcept
     {
-        auto& subtable = getSubTable(getSubTableType(isArray, isCube));
+        const TextureSubTableType subtableType = getSubTableType(isArray, isCube);
+        auto& subtable = getSubTable(subtableType);
 
         if (slot >= subtable.capacity)
         {
@@ -333,7 +404,7 @@ namespace litl::vulkan
         subtable.freeSlots.push_back(slot);
         subtable.freeCount++;
 
-        if (subtable.fallbackHandle.isValid() && !writeSlot(slot, m_pContext->resources.getTexture(subtable.fallbackHandle)))
+        if (subtable.fallbackHandle.isValid() && !queueWrite(subtableType, slot, subtable.fallbackHandle))
         {
             logWarning("Failed to set released texture table slot ", slot, " to fallback texture handle.");
         }
@@ -355,7 +426,8 @@ namespace litl::vulkan
             return false;
         }
 
-        auto& subtable = getSubTable(getSubTableType(isArray, isCube));
+        const TextureSubTableType subtableType = getSubTableType(isArray, isCube);
+        auto& subtable = getSubTable(subtableType);
 
         if (slot >= subtable.capacity)
         {
@@ -384,7 +456,7 @@ namespace litl::vulkan
             }
         }
 
-        if (!writeSlot(slot, m_pContext->resources.getTexture(handle)))
+        if (!queueWrite(subtableType, slot, handle))
         {
             if (!updatedExistingSlot)
             {
@@ -409,9 +481,10 @@ namespace litl::vulkan
         return true;
     }
 
-    VkDescriptorSet TextureTable::getDescriptorSet() const noexcept
+    VkDescriptorSet TextureTable::getDescriptorSet(uint32_t frameInFlightIndex) const noexcept
     {
-        return m_vkDescriptorSet;
+        LITL_ASSERT_MSG(frameInFlightIndex < m_setCount, "Frame in flight index out of range for Vulkan TextureTable", VK_NULL_HANDLE);
+        return m_vkDescriptorSets[frameInFlightIndex];
     }
 
     VkDescriptorSetLayout TextureTable::getDescriptorSetLayout() const noexcept
