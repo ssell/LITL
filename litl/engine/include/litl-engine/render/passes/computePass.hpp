@@ -3,6 +3,7 @@
 
 #include <string_view>
 
+#include "litl-core/containers/common.hpp"
 #include "litl-engine/render/passes/passBase.hpp"
 #include "litl-engine/render/passes/passResourceUse.hpp"
 #include "litl-engine/render/cameraTargets.hpp"

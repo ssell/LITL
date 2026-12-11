@@ -35,14 +35,15 @@ namespace litl::import
             // Slang's capability inference over-approximates: referencing Texture2D from a fragment entry point pulls in the union of the type's method requirements (spvImageQuery, spvImageGatherExtended, spvSparseResidency, spvMinLod) 
             // plus fragment-stage atoms (spvDerivativeControl, spvFragmentFullyCoveredEXT), regardless of which methods are actually called. SPV_GOOGLE_user_type comes from reflection decorations on resource declarations. 
             // None of these appear as OpCapability in the emitted module — verified with spirv-dis. Declared here only to silence warning 41012.
-            const std::array<slang::CompilerOptionEntry, 7> compilerOptions{
+            const std::array<slang::CompilerOptionEntry, 8> compilerOptions{
                 slang::CompilerOptionEntry {.name = slang::CompilerOptionName::Capability, .value = slang::CompilerOptionValue {.intValue0 = global->findCapability("spvImageQuery") } },
                 slang::CompilerOptionEntry {.name = slang::CompilerOptionName::Capability, .value = slang::CompilerOptionValue {.intValue0 = global->findCapability("spvImageGatherExtended") } },
                 slang::CompilerOptionEntry {.name = slang::CompilerOptionName::Capability, .value = slang::CompilerOptionValue {.intValue0 = global->findCapability("spvSparseResidency") } },
                 slang::CompilerOptionEntry {.name = slang::CompilerOptionName::Capability, .value = slang::CompilerOptionValue {.intValue0 = global->findCapability("spvMinLod") } },
                 slang::CompilerOptionEntry {.name = slang::CompilerOptionName::Capability, .value = slang::CompilerOptionValue {.intValue0 = global->findCapability("spvDerivativeControl") } },
                 slang::CompilerOptionEntry {.name = slang::CompilerOptionName::Capability, .value = slang::CompilerOptionValue {.intValue0 = global->findCapability("spvFragmentFullyCoveredEXT") } },
-                slang::CompilerOptionEntry {.name = slang::CompilerOptionName::Capability, .value = slang::CompilerOptionValue {.intValue0 = global->findCapability("SPV_GOOGLE_user_type") } }
+                slang::CompilerOptionEntry {.name = slang::CompilerOptionName::Capability, .value = slang::CompilerOptionValue {.intValue0 = global->findCapability("SPV_GOOGLE_user_type") } },
+                slang::CompilerOptionEntry {.name = slang::CompilerOptionName::VulkanUseEntryPointName, .value = slang::CompilerOptionValue {.intValue0 = 1 }}              // Do not rename entry points if there is only one (default renames to "main" if only one)
             };
 
             const slang::TargetDesc targetDesc{

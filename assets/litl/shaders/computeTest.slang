@@ -1,15 +1,15 @@
 // Test compute shader for v0.5 development that tints the input/output texture red.
 
-import common;
-import compute;
+import litl.common;
+import litl.compute;
 
-struct ComputeProperties
+struct TestComputeProperties
 {
     uint2 outputSize;
 };
 
 [[vk::binding(0, BindSetPerObject)]] RWTexture2D<float4> g_Output;
-[[vk::push_constant]] ConstantBuffer<ComputePushConstants<ComputeProperties>> _pc;
+[[vk::push_constant]] ConstantBuffer<ComputePushConstants<TestComputeProperties>> _pc;
 
 [shader("compute")]
 [numthreads(8, 8, 1)]
