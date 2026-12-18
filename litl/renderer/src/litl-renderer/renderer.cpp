@@ -220,12 +220,12 @@ namespace litl
         m_pOps->cmdBindComputePipeline(m_pContext, handle, computePipelineHandle);
     }
 
-    RendererResult Renderer::cmdPushConstants(CommandBufferHandle handle, ShaderStage shaderStage, std::span<std::byte const> data) const noexcept
+    RendererResult Renderer::cmdPushConstants(CommandBufferHandle handle, ShaderStage shaderStage, std::span<std::byte const> data, PipelineBindType bindType) const noexcept
     {
         LITL_FATAL_ASSERT(valid());
         if (data.size() <= m_maxPushConstantSize)
         {
-            return m_pOps->cmdPushConstants(m_pContext, handle, shaderStage, data);
+            return m_pOps->cmdPushConstants(m_pContext, handle, shaderStage, data, bindType);
         }
         else
         {

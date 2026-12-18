@@ -75,7 +75,7 @@ namespace litl
         /// </summary>
         [[nodiscard]] CameraFeatureFlag getCameraFeatures([[maybe_unused]] Camera const& camera) noexcept
         {
-            return CameraFeatureFlagBits::None;
+            return camera.getFeatures();
         }
     }
 

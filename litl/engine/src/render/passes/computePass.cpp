@@ -37,7 +37,7 @@ namespace litl
 
         m_shaderAssetHandle = m_pAssetManager->getShaderHandle(m_shaderPath);
 
-        if (m_shaderAssetHandle.isValid())
+        if (!m_shaderAssetHandle.isValid())
         {
             logError("ComputePass provided invalid shader asset path of '", m_shaderPath, "'");
         }
@@ -101,6 +101,32 @@ namespace litl
         }
 
         m_pRenderer->cmdDispatch(commandBuffer, divideRoundUp(width, m_groupSizeX), divideRoundUp(height, m_groupSizeY), 1u);
+    }
+
+    bool ComputePass::bindTexture(CommandBufferHandle commandBuffer, TextureResourceHandle texture, StringId shaderName, TextureBindingView view) const noexcept
+    {
+        const RendererResult result = m_pRenderer->cmdBindTexture(commandBuffer, texture, shaderName, view, PipelineBindType::Compute);
+
+        if (result != RendererResult::Success)
+        {
+            logError("ComputePass '", m_shaderPath, "' failed to bind a texture (RendererResult ", static_cast<uint32_t>(result), "). Does the name match the shader declaration?");
+            return false;
+        }
+
+        return true;
+    }
+
+    bool ComputePass::pushConstantBytes(CommandBufferHandle commandBuffer, std::span<std::byte const> data) const noexcept
+    {
+        const RendererResult result = m_pRenderer->cmdPushConstants(commandBuffer, ShaderStage::All, data, PipelineBindType::Compute);
+
+        if (result != RendererResult::Success)
+        {
+            logError("ComputePass '", m_shaderPath, "' failed to push constants (RendererResult ", static_cast<uint32_t>(result), ")");
+            return false;
+        }
+
+        return true;
     }
 
     TextureResourceHandle ComputePass::resolveTextureResource(TextureHandle handle) const noexcept

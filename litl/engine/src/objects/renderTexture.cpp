@@ -68,13 +68,23 @@ namespace litl
 
         if (m_descriptor.colorComponent)
         {
+            const DataFormat colorFormat = (m_descriptor.colorFormat != DataFormat::Undefined) ? m_descriptor.colorFormat : renderFormats.color;
+            TextureUsageFlag colorUsage = TextureUsageFlagBits::ColorAttachment | TextureUsageFlagBits::Sampled;
+
+            // Compute post-processing reads and writes the scene color in place, so it must also be a storage image.
+            // sRGB formats can never be storage images, and BGRA8 storage support is optional, so leave those as attachment-only.
+            if (!dataFormatIsSRGB(colorFormat) && (colorFormat != DataFormat::BGRA8_Unorm))
+            {
+                colorUsage |= TextureUsageFlagBits::Storage;
+            }
+
             TextureDescriptor colorDescriptor{
                 .objectInfo = ObjectDescriptor {
                     .name = std::format("{}_RT_Color_{}", m_descriptor.objectInfo.name, rtId),
                 },
                 .textureInfo = TextureResourceDescriptor {
-                    .format = (m_descriptor.colorFormat != DataFormat::Undefined) ? m_descriptor.colorFormat : renderFormats.color,
-                    .usage = TextureUsageFlagBits::ColorAttachment | TextureUsageFlagBits::Sampled,
+                    .format = colorFormat,
+                    .usage = colorUsage,
                     .residesInTextureTable = m_descriptor.colorComponentInTextureTable
                 }
             };
@@ -242,4 +252,4 @@ namespace litl
 
         return true;
     }
-}
+}

@@ -355,4 +355,19 @@ namespace litl
     {
         return m_tanFovYHalf;
     }
+
+    void Camera::enableFeature(CameraFeatureFlagBits feature) noexcept
+    {
+        m_cameraFeatures |= feature;
+    }
+
+    void Camera::disableFeature(CameraFeatureFlag feature) noexcept
+    {
+        m_cameraFeatures &= ~feature;
+    }
+
+    CameraFeatureFlag Camera::getFeatures() const noexcept
+    {
+        return m_cameraFeatures;
+    }
 }

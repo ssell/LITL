@@ -339,7 +339,7 @@ namespace litl
             if (pushedMaterialPropertiesAddr != materialPropertiesAddr)
             {
                 pushConstants.materialPropertiesAddr = materialPropertiesAddr;
-                m_pRenderer->cmdPushConstants(commandBufferHandle, ShaderStage::All, generic_as_byte_span(&pushConstants, sizeof(RenderPushConstants)));
+                m_pRenderer->cmdPushConstants(commandBufferHandle, ShaderStage::All, generic_as_byte_span(&pushConstants, sizeof(RenderPushConstants)), PipelineBindType::Graphics);
                 pushedMaterialPropertiesAddr = materialPropertiesAddr;
             }
 

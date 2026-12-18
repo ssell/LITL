@@ -67,7 +67,7 @@ namespace litl
         void (*cmdSetViewportAndScissor)(RendererContext*, CommandBufferHandle, SetViewportAndScissorCommand const&);
         void (*cmdBindGraphicsPipeline)(RendererContext*, CommandBufferHandle, GraphicsPipelineHandle);
         void (*cmdBindComputePipeline)(RendererContext*, CommandBufferHandle, ComputePipelineHandle);
-        RendererResult (*cmdPushConstants)(RendererContext*, CommandBufferHandle, ShaderStage, std::span<std::byte const>);
+        RendererResult (*cmdPushConstants)(RendererContext*, CommandBufferHandle, ShaderStage, std::span<std::byte const>, PipelineBindType);
         void (*cmdDraw)(RendererContext*, CommandBufferHandle, uint32_t, uint32_t, uint32_t, uint32_t);
         void (*cmdDrawIndexed)(RendererContext*, CommandBufferHandle, uint32_t, uint32_t, uint32_t, int32_t, uint32_t);
         void (*cmdSetDepthBias)(RendererContext*, CommandBufferHandle, float, float, float);
@@ -310,9 +310,9 @@ namespace litl
         /// Submits the push constant data to the specified shader stage(s).
         /// Push constants are a small buffer of data typically limited to 128 or 256 bytes.
         /// 
-        /// Note: a valid pipeline must first be bound.
+        /// Note: a valid pipeline must first be bound for the given bind type. The values are pushed with that pipeline's layout.
         /// </summary>
-        RendererResult cmdPushConstants(CommandBufferHandle handle, ShaderStage shaderStage, std::span<std::byte const> data) const noexcept;
+        RendererResult cmdPushConstants(CommandBufferHandle handle, ShaderStage shaderStage, std::span<std::byte const> data, PipelineBindType bindType) const noexcept;
         
         /// <summary>
         /// Issues a command to draw primitives.

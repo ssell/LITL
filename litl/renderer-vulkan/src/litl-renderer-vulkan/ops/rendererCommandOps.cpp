@@ -139,6 +139,12 @@ namespace litl::vulkan
             commandBuffer->getDescriptorSetChangeTracker(PipelineBindType::Compute).reset();
         }
 
+        // A new recording starts with nothing bound on the GPU side. Forget the handles bound in the previous recording,
+        // otherwise cmdBind*Pipeline early-outs on a matching handle and the pipeline (and texture table) never gets bound.
+        // Done here rather than in cmdEnd so a recording that never reached cmdEnd can't leak its state either.
+        commandBuffer->boundGraphicsPipeline = {};
+        commandBuffer->boundComputePipeline = {};
+
         return (vkBeginCommandBuffer(commandBuffer->vkCommandBuffer, &info) == VK_SUCCESS);
     }
 
@@ -149,11 +155,6 @@ namespace litl::vulkan
         if (!isValid(commandBuffer))
         {
             return false;
-        }
-
-        if (commandBuffer->boundGraphicsPipeline.isValid())
-        {
-            commandBuffer->boundGraphicsPipeline = {};
         }
 
         return vkEndCommandBuffer(commandBuffer->vkCommandBuffer) == VK_SUCCESS;
@@ -654,7 +655,7 @@ namespace litl::vulkan
         }
     }
 
-    RendererResult cmdPushConstants(litl::RendererContext* context, CommandBufferHandle handle, ShaderStage shaderStage, std::span<std::byte const> data) noexcept
+    RendererResult cmdPushConstants(litl::RendererContext* context, CommandBufferHandle handle, ShaderStage shaderStage, std::span<std::byte const> data, PipelineBindType bindType) noexcept
     {
         if (data.size() > constants::MaxPushConstantSize)
         {
@@ -669,16 +670,18 @@ namespace litl::vulkan
             return RendererResult::InvalidCommandBufferHandle;
         }
 
-        auto* graphicsPipelineResource = vulkanContext->resources.getGraphicsPipeline(commandBuffer->boundGraphicsPipeline);
+        // Push with the layout of the pipeline that will consume the values. Every layout shares the same push constant range,
+        // so in Vulkan terms any of them would do, but validation tracks the push against the layout it was recorded with.
+        const BoundPipeline boundPipeline = getBoundPipeline(vulkanContext, commandBuffer, bindType);
 
-        if (graphicsPipelineResource == nullptr)     /* todo check compute pipeline */
+        if (!boundPipeline.isValid())
         {
-            return RendererResult::NoBoundGraphicsPipeline;
+            return (bindType == PipelineBindType::Compute) ? RendererResult::NoBoundComputePipeline : RendererResult::NoBoundGraphicsPipeline;
         }
 
         vkCmdPushConstants(
             commandBuffer->vkCommandBuffer,
-            graphicsPipelineResource->pipeline.vkPipelineLayout,
+            boundPipeline.getPipelineLayout(),
             toVkShaderStageFlags(shaderStage),
             0,
             static_cast<uint32_t>(data.size()),
@@ -897,7 +900,8 @@ namespace litl::vulkan
 
             case TextureViewKind::MipStorage:
             {
-                if (texture.descriptor.mipLevels == 0u && view.index == 0u)
+                // Per-mip storage views only exist for multi-mip storage textures. A single-mip texture uses its default view.
+                if (texture.mipStorageViews.empty() && (view.index == 0u))
                 {
                     return texture.vkImageView;
                 }
@@ -985,10 +989,14 @@ namespace litl::vulkan
         }
         else if (bindingResource->type == ShaderResourceType::StorageImage)
         {
-            if ((view.kind == TextureViewKind::Default) && (textureResource->descriptor.mipLevels != 1u))
+            if (view.kind == TextureViewKind::Default)
             {
-                logError("Invalid TextureViewKind provided for texture resource of type StorageImage. Provided kind of Default, but when using Default the mip levels must be 1.");
-                return RendererResult::InvalidTextureViewKind;
+                // A storage view must cover exactly one mip, so Default is only valid for single-mip textures.
+                if (textureResource->descriptor.mipLevels > 1u)
+                {
+                    logError("Invalid TextureViewKind provided for texture resource of type StorageImage. Provided kind of Default, but when using Default the mip levels must be 1.");
+                    return RendererResult::InvalidTextureViewKind;
+                }
             }
             else if (view.kind != TextureViewKind::MipStorage)
             {
@@ -1209,7 +1217,7 @@ namespace litl::vulkan
             *vulkanContext,
             commandBuffer->vkCommandBuffer,
             computePipeline->pipeline,
-            true);
+            false);         // isGraphics = false: push descriptors and sets go to the compute bind point
 
         vkCmdDispatch(commandBuffer->vkCommandBuffer, groupCountX, groupCountY, groupCountZ);
     }

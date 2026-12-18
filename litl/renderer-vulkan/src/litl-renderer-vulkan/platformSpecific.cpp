@@ -37,10 +37,11 @@ namespace litl::vulkan
         return true;
     }
 
-    constexpr uint32_t WindowsRequiredExtensionsCount = 2u;
+    constexpr uint32_t WindowsRequiredExtensionsCount = 3u;
     constexpr const char* const WindowsRequiredExtensions[WindowsRequiredExtensionsCount]{
         VK_KHR_SURFACE_EXTENSION_NAME,
-        VK_KHR_WIN32_SURFACE_EXTENSION_NAME
+        VK_KHR_WIN32_SURFACE_EXTENSION_NAME,
+        "VK_EXT_debug_utils"
     };
 
     const char* const* getRequiredPlatformExtensions(uint32_t& extensionsCount) noexcept

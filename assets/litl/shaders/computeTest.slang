@@ -21,5 +21,5 @@ void computeMain(uint3 id: SV_DispatchThreadID)
     }
 
     const float4 color = g_Output[id.xy];
-    g_Output[id.xy] = float4(color.rgb * float3(1.0f, 0.8f, 0.8f), color.a);
+    g_Output[id.xy] = float4(color.rgb * float3(1.0f, 0.0f, 0.0f), color.a);
 }

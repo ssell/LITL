@@ -68,17 +68,28 @@ namespace litl
         /// </summary>
         [[nodiscard]] TextureResourceHandle resolveTextureResource(TextureHandle handle) const noexcept;
 
+        /// <summary>
+        /// Pushes the constants for the bound compute pipeline. Returns false (and logs) on failure.
+        /// </summary>
         template<typename T>
-        void pushConstants(CommandBufferHandle commandBuffer, T const& data) const noexcept
+        bool pushConstants(CommandBufferHandle commandBuffer, T const& data) const noexcept
         {
             static_assert(sizeof(T) <= constants::MaxPushConstantSize, "Compute pass push constants exceed the shared 128 byte range.");
-            m_pRenderer->cmdPushConstants(commandBuffer, ShaderStage::All, generic_as_byte_span(&data, sizeof(T)));
+            return pushConstantBytes(commandBuffer, generic_as_byte_span(&data, sizeof(T)));
         }
+
+        /// <summary>
+        /// Binds a texture to the bound compute pipeline under the name it is declared with in the shader.
+        /// Returns false (and logs) on failure, for example when the name doesn't match the shader declaration.
+        /// </summary>
+        bool bindTexture(CommandBufferHandle commandBuffer, TextureResourceHandle texture, StringId shaderName, TextureBindingView view) const noexcept;
 
         Renderer const* m_pRenderer{ nullptr };
         ObjectPool* m_pObjectPool{ nullptr };
 
     private:
+
+        bool pushConstantBytes(CommandBufferHandle commandBuffer, std::span<std::byte const> data) const noexcept;
 
         /// <summary>
         /// Creates the compute pipeline if it does not yet exist.

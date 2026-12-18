@@ -7,6 +7,7 @@
 #include "litl-ecs/entity/entity.hpp"
 #include "litl-engine/objects/objectDescriptor.hpp"
 #include "litl-engine/objects/objectHandles.hpp"
+#include "litl-engine/render/cameraTargets.hpp"
 
 namespace litl
 {
@@ -422,9 +423,30 @@ namespace litl
         /// <returns></returns>
         [[nodiscard]] vec3 getForward() const noexcept;
 
+        /// <summary>
+        /// 
+        /// </summary>
         [[nodiscard]] float getTanFovXHalf() const noexcept;
 
+        /// <summary>
+        /// 
+        /// </summary>
         [[nodiscard]] float getTanFovYHalf() const noexcept;
+
+        /// <summary>
+        /// Enables the specified feature on the camera.
+        /// </summary>
+        void enableFeature(CameraFeatureFlagBits feature) noexcept;
+
+        /// <summary>
+        /// Disables the specified feature on the camera if it is enabled.
+        /// </summary>
+        void disableFeature(CameraFeatureFlag feature) noexcept;
+
+        /// <summary>
+        /// Returns all enabled features on this camera.
+        /// </summary>
+        [[nodiscard]] CameraFeatureFlag getFeatures() const noexcept;
 
     private:
 
@@ -526,6 +548,11 @@ namespace litl
         /// tan²(fovY/2), used for shadow spheres.
         /// </summary>
         float m_tanFovYHalf{ 0.0f };
+
+        /// <summary>
+        /// Optional features enabled for this camera.
+        /// </summary>
+        CameraFeatureFlag m_cameraFeatures{ CameraFeatureFlagBits::None };
     };
 }
 
