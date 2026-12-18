@@ -33,6 +33,7 @@ namespace litl::vulkan
             !supportedFeatures.features.depthClamp ||
             !supportedFeatures.features.depthBiasClamp ||
             !supportedFeatures.features.samplerAnisotropy ||
+            !supportedFeatures.features.shaderStorageImageExtendedFormats || 
             !supportedFeatures.features.shaderSampledImageArrayDynamicIndexing || 
             !supportedFeatures.features.shaderInt64 ||
             !supportedFeatures.features.textureCompressionBC)
@@ -97,6 +98,7 @@ namespace litl::vulkan
                 .depthBiasClamp = VK_TRUE,                                  // Enables bias for depth clamping. Used in shadow maps.
                 .samplerAnisotropy = VK_TRUE,                               // Enables the use of anisotropic filtering in samplers.
                 .textureCompressionBC = VK_TRUE,                            // Enable Block Compression (BC) texture formats. We make use of BC4, BC5, BC6H, and BC7.
+                .shaderStorageImageExtendedFormats = VK_TRUE,               // Enable for R8_UNorm storage images (SSAO)
                 .shaderSampledImageArrayDynamicIndexing = VK_TRUE,          // Enable sampling of dynamic image arrays (like our global texture array).
                 .shaderInt64 = VK_TRUE                                      // Add support for 64-bit signed and unsigned integers. Needed for BDA addresses.
             }
