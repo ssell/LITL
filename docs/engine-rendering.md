@@ -12,7 +12,7 @@ Rendering is split across a handful of services and one ECS system:
 - **`ShadowManager`** — decides which shadow maps exist this frame, allocates layers for them in a shared pool texture, fits a light-space projection for each, and uploads the per-camera data the shaders sample with.
 - **`CullingSystem`** (`PreRender`) — frustum-culls renderables once for every view: each camera and each shadow map.
 - **`RenderManager`** — turns the culled results into `RenderView`s, uploads the per-view data, and runs the render passes in a fixed order.
-- **`RenderPass`** subclasses — `ShadowPass`, `DepthOnlyPass`, `ForwardOpaquePass`, `ForwardTransparentPass`, and `BlitPass`. Each picks the views it cares about and draws them.
+- **Passes** (`PassBase`) — the graphics `RenderPass` subclasses `ShadowPass`, `DepthOnlyPass`, `ForwardOpaquePass`, `ForwardTransparentPass`, and `BlitPass`, plus `ComputePass` subclasses for per-camera compute work. Each picks the views it cares about and processes them.
 
 The governing idea: **everything that varies per frame is decided on the CPU before `Render` starts, and reaches the GPU as flat structs behind buffer device addresses.** Shaders get one push-constant block of addresses and never see an engine type.
 
@@ -39,7 +39,8 @@ Render
     RenderManager::onRender
         sort      → per-view entity lists (opaque by material/mesh, transparent back-to-front)
         upload    → PerFrameData, world matrices, PerPassData[], InstanceData[]
-        passes    → Shadow → DepthOnly → ForwardOpaque → ForwardTransparent → Blit
+        targets   → acquire each camera view's CameraTargets
+        passes    → Shadow → DepthOnly → ForwardOpaque → ForwardTransparent → TestCompute → Blit
 ```
 
 The order inside the `PreRender` pre-group matters:
@@ -125,7 +126,9 @@ Every one of these buffers is a persistent-mapped, frame-buffered (`GpuBuffering
 
 ### What a pass does
 
-Every pass derives from `RenderPass` and implements `render(RenderPassContext)`. The base class provides the shared steps:
+Every pass derives from `PassBase` (`setup`, `destroy`, `process(RenderPassContext)`), and `RenderManager` calls `process` on each in a fixed order. There are two families: graphics `RenderPass`es, which draw entities, and `ComputePass`es, which dispatch per camera view (see [Compute passes](#compute-passes)).
+
+Graphics passes derive from `RenderPass`, which provides the shared steps:
 
 1. **`barrierAndBeginRender`** — resolve the view's color and depth attachments, emit the layout barriers, and begin dynamic rendering.
 2. **`compileRenderList`** — walk the view's sorted entities and merge consecutive entries with the same mesh, material, and index range into one `RenderPassItem` with an instance count. Because opaque entities are sorted by material then mesh, this turns most of a scene into instanced draws.
@@ -146,9 +149,29 @@ Push constants survive pipeline binds because every pipeline layout shares the s
 | `DepthOnlyPass` | `DepthOnly` | `DepthOnly` | depth: camera RT | clear / store | Opaque entities only. |
 | `ForwardOpaquePass` | `Camera` | `Color` | color + depth: camera RT | clear / color store, depth don't-care | Opaque and masked entities. Lit by `lit.slang`. |
 | `ForwardTransparentPass` | `Camera` | `Color` | color + depth: camera RT | load / color store, depth don't-care | Transparent entities, sorted back to front. |
+| `ComputeTestPass` | `Camera` with `Bloom` | none (compute) | scene color as a storage image | read / write in place | Temporary v0.5 smoke test that tints scene color. Remove before release. |
 | `BlitPass` | every view with a color or depth source | its own pipeline | swapchain color | clear / store | Exposure, tone mapping, and sRGB encode for color; a linearized-depth visualization for depth-only views. Uses each camera's viewport. |
 
 When there are no views at all, `RenderManager` skips the passes and just clears the swapchain.
+
+### Compute passes
+
+`ComputePass` runs one compute shader per qualifying camera view. A derived pass passes its shader path, entry point and required `CameraFeatureFlag`s to the constructor; the base owns the pipeline and the per-view loop:
+
+1. **`wantsView`** — by default, `Camera` views whose `CameraTargets` include every required feature. Override to filter further.
+2. **`declareResources`** — returns a span of `PassResourceUse { texture, access, stage, mip range, discard }`. The `RenderManager`'s `ResourceStateTracker` diffs these against each mip's last known state and the base emits the resulting barriers in one batch.
+3. **Bind the pipeline**, then **`recordView`** — the derived pass binds its resources, pushes constants and dispatches.
+
+Helpers for `recordView`:
+
+- `bindTexture(cb, texture, "name"_sid, view)` binds to the compute bind point. The name must match the shader's declaration; failures are logged.
+- `pushConstants(cb, ComputePushConstants<T>{ ... })` pushes the frame/pass addresses plus the pass's own arguments (`T`, matched by `ComputePushConstants<PassArgs>` in `compute.slang`). The whole block must fit the shared 128-byte range.
+- `dispatch2D(cb, width, height)` rounds up to whole groups using the shader's reflected `[numthreads]`. The shader still bounds-checks `SV_DispatchThreadID`.
+- `resolveTextureResource(TextureHandle)` turns a camera target into the renderer handle the tracker and binds need.
+
+The pipeline is created lazily on the first frame the shader asset is loaded, so a pass silently skips frames until then.
+
+**Scene color is not tracked.** The tracker only knows the per-camera targets. The graphics passes move the render texture's color between layouts with fixed preset barriers, so a compute pass that touches scene color issues its own barriers and must hand it back in the `Color` layout, which is what `BlitPass`'s `Color → ShaderReadOnly` barrier expects. `ComputeTestPass` is the reference. This needs settling before the deferred lighting pass writes scene color from compute.
 
 ### Material variants
 

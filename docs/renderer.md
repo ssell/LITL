@@ -39,7 +39,7 @@ while (!window->shouldClose())
         auto cb = renderer->cmdBeginFrame();
 
         renderer->cmdPipelineBarrier(cb, PipelineBarrierUndefinedToColor);
-        renderer->cmdBeginRender(cb, BeginRenderCommand{                    // also binds the global texture table at set 0
+        renderer->cmdBeginRender(cb, BeginRenderCommand{                    // the texture table (set 0) is bound by the first pipeline bind
             .color = { .clearColor = color(0.05f, 0.05f, 0.075f, 1.0f) }
         });
         renderer->cmdSetViewportAndScissor(cb, /* normalized full-screen */);
@@ -200,12 +200,12 @@ The result feeds `getOrCreatePipelineLayout`, which hits `PipelineLayoutCache` t
 
 `DescriptorSetIndex` defines the per-set frequency tiers. Each higher index is also more volatile: disturbing set N forces every set above it to be rebound.
 
-- **Set 0 — PerFrame**: in the Vulkan 1.4 path, this is the **global bindless texture table** (binding 0, runtime `Texture2D[]`) and the **predefined sampler array** (binding 1, `SamplerState[16]`). Classic per-frame data (camera, time, frame uniforms) is supplied through BDA instead. See [Bindless textures](#bindless-textures).
+- **Set 0 — PerFrame**: in the Vulkan 1.4 path, this is the **global bindless texture table**: runtime-sized sampled-image arrays at bindings 0–2 (`Texture2D[]`, `Texture2DArray[]`, `TextureCubeArray[]`) and the **predefined sampler array** at binding 3 (`SamplerState[16]`). Classic per-frame data (camera, time, frame uniforms) is supplied through BDA instead. See [Bindless textures](#bindless-textures).
 - **Set 1 — PerPass**: pass-specific shadow maps, environment data
 - **Set 2 — PerMaterial**: material textures and parameters
-- **Set 3 — PerObject**: per-draw indices (push descriptor)
+- **Set 3 — PerObject**: per-draw (or per-dispatch) bindings, such as object indices and compute storage images (push descriptor)
 
-Set 0 is bound once per render pass by `cmdBeginRender`. Sets 1–2 are bound via `vkCmdBindDescriptorSets` after pool allocation. Set 3 uses `vkCmdPushDescriptorSet`. Vulkan allows only one push set per pipeline layout — set 3 carries the flag, the others don't.
+Set 0 is bound by the first `cmdBindGraphicsPipeline` / `cmdBindComputePipeline` of a recording, once per bind point, with the current frame-in-flight's copy of the table. Sets 1–2 are bound via `vkCmdBindDescriptorSets` after pool allocation. Set 3 uses `vkCmdPushDescriptorSet`. Vulkan allows only one push set per pipeline layout — set 3 carries the flag, the others don't.
 
 Every pipeline layout must have exactly `DescriptorSetMaxCount` (4) set layouts. The limit is deliberate: other potential backends (e.g. WebGPU) cap out at 4.
 
@@ -215,7 +215,27 @@ The merger validates each `(slot, entry-point)` pair: the entry point must exist
 
 ### Set 0 validation
 
-When building a pipeline layout, the `PipelineLayoutCache` never creates a set layout for set 0 from reflection. It substitutes the texture table's global set layout. If the shader declares anything at set 0, it must match the global layout: binding 0 a runtime-sized `SampledImage` array, binding 1 a `Sampler` array of exactly 16. A mismatch is logged and pipeline-layout creation fails. A shader that declares nothing at set 0 passes through.
+When building a pipeline layout, the `PipelineLayoutCache` never creates a set layout for set 0 from reflection. It substitutes the texture table's global set layout. If the shader declares anything at set 0, it must match the global layout: bindings 0–2 runtime-sized `SampledImage` arrays, binding 3 a `Sampler` array of exactly 16. A mismatch is logged and pipeline-layout creation fails. A shader that declares nothing at set 0 passes through.
+
+### Compute pipelines
+
+`createComputePipeline(ComputePipelineDescriptor)` takes one shader module and a compute entry point; the layout comes from reflection through the same `PipelineLayoutCache` path as graphics. Recording looks like graphics without the render scope:
+
+```cpp
+renderer->cmdBindComputePipeline(cb, pipeline);                                          // first bind also binds set 0 at the compute bind point
+renderer->cmdBindTexture(cb, target, "g_Output"_sid,
+    TextureBindingView{ .kind = TextureViewKind::MipStorage, .index = 0u, .layout = ImageLayoutType::General },
+    PipelineBindType::Compute);
+renderer->cmdPushConstants(cb, ShaderStage::All, bytes, PipelineBindType::Compute);
+renderer->cmdDispatch(cb, groupsX, groupsY, 1u);                                         // flushes the compute tracker, then dispatches
+```
+
+- **Graphics and compute state are kept apart.** Each `CommandBufferResource` has a bound handle and a `DescriptorSetChangeTracker` per `PipelineBindType`. `cmdBindBuffer` / `cmdBindTexture` / `cmdBindSampler` / `cmdPushConstants` take the bind type, so they resolve names and layouts against the right pipeline. `cmdDispatch` flushes only the compute tracker, to the compute bind point.
+- **Binding names are shader variable names.** The `StringId` passed to `cmdBind*` must match the declaration in the `.slang` (`"g_Output"_sid` for `RWTexture2D<float4> g_Output`). A mismatch returns `InvalidPipelineResourceKey`, so check the `RendererResult`.
+- **Push constants** share the single fixed range every layout has (`{ VK_SHADER_STAGE_ALL, 0, 128 }`), so the layouts are push-constant compatible. They are still pushed with the layout of the pipeline for the given bind type, which is what validation checks against.
+- **Group size** comes from reflection (`EntryPointReflection::computeInfo`, the shader's `[numthreads]`). Round the dispatch up to whole groups and bounds-check `SV_DispatchThreadID` in the shader.
+- **Bound state resets at `cmdBegin`.** Both bound-pipeline handles are cleared when a recording starts, so the first bind of each recording always reaches Vulkan (and binds set 0) even when the same pipeline was bound last time this command buffer was used.
+- Barriers around a dispatch are the caller's job, through `cmdPipelineBarrier(s)` with the `ComputeShader` stage and `ShaderStorageRead` / `ShaderStorageWrite` access.
 
 ---
 
@@ -278,7 +298,26 @@ UNDEFINED  →  TRANSFER_DST_OPTIMAL     (preparing to upload)
 TRANSFER_DST_OPTIMAL  →  SHADER_READ_ONLY_OPTIMAL    (after upload, before sampling)
 ```
 
-`StagingTexture::copyIntoDestination` handles both transitions around a `vkCmdCopyBufferToImage2`, one copy per upload region. Once a texture is in `SHADER_READ_ONLY_OPTIMAL`, it stays there for its lifetime — no per-frame transitions.
+`StagingTexture::copyIntoDestination` handles both transitions around a `vkCmdCopyBufferToImage2`, one copy per upload region. Once an uploaded texture is in `SHADER_READ_ONLY_OPTIMAL`, it stays there for its lifetime — no per-frame transitions.
+
+Render targets and storage images are different: they move between attachment, `GENERAL` and `SHADER_READ_ONLY_OPTIMAL` every frame, and the renderer schedules none of those barriers itself. The engine's passes issue them, either from fixed presets (`pipelineBarrierCommand.hpp`) or through its `ResourceStateTracker`.
+
+### Storage images
+
+A texture becomes usable as a storage image (`RWTexture2D` in Slang) with `TextureUsageFlagBits::Storage`. Storage images are always bound in the `GENERAL` layout, and a storage view covers exactly one mip:
+
+- `TextureBindingView{ .kind = MipStorage, .index = mip }` selects one mip. Textures with `Storage` usage and more than one mip get a per-mip view for each level (bloom's downsample chain writes them one at a time). A single-mip texture has no per-mip views; `MipStorage` with index 0 uses its default view.
+- `TextureViewKind::Default` is accepted for a storage binding only when the texture has one mip.
+- Storage images are bound through set 3, the push-descriptor set, like other per-dispatch bindings.
+
+Format rules:
+
+- `_SRGB` formats can never be storage images. Write linear values to a `UNorm` or float format instead.
+- `RGBA16_SFloat` and `RGBA8_UNorm` are always supported.
+- Formats such as `R8_UNorm`, `RG16_SFloat` and `R11G11B10_UFloat` need `shaderStorageImageExtendedFormats`, which is in the required device features.
+- `BGRA8` storage support is optional, so treat it as unsupported.
+
+Camera render textures add `Storage` to their color target whenever the format allows it, so post-processing can read and write scene color in place.
 
 ### Separate textures and samplers in shaders
 
@@ -353,15 +392,15 @@ For stable bindings (PerFrame, PerPass, PerMaterial), the cost of writing a desc
 
 ### The change tracker
 
-`DescriptorSetChangeTracker` lives on each `CommandBufferResource`. Its job is to defer the actual Vulkan binding work — `vkCmdBindDescriptorSets`, `vkCmdPushDescriptorSet`, `vkUpdateDescriptorSets`, descriptor set allocations — to the moment of draw.
+`DescriptorSetChangeTracker` lives on each `CommandBufferResource`, one per `PipelineBindType` (graphics and compute). Its job is to defer the actual Vulkan binding work — `vkCmdBindDescriptorSets`, `vkCmdPushDescriptorSet`, `vkUpdateDescriptorSets`, descriptor set allocations — to the moment of draw.
 
 Three mental hooks:
 
 1. **`addChange(set, binding, type, info)`** — called by `cmdBindBuffer` / `cmdBindTexture` / `cmdBindSampler` when the user binds a named resource. The tracker keeps a *current state* per set: if a binding number already exists in that set, replace it; otherwise append. Mark the set dirty.
 
-2. **`onPipelineLayoutChange(prev, curr)`** — called by `cmdBindGraphicsPipeline`. Compares the two pipelines' per-set layouts via handle equality. Finds the first set where they diverge, dirties everything from there up. Pending writes survive — they describe *what should be in the set*, not which pipeline they were authored against.
+2. **`onPipelineLayoutChange(prev, curr)`** — called by `cmdBindGraphicsPipeline` / `cmdBindComputePipeline` on their own bind point's tracker. Compares the two pipelines' per-set layouts via handle equality. Finds the first set where they diverge, dirties everything from there up. Pending writes survive — they describe *what should be in the set*, not which pipeline they were authored against.
 
-3. **`flushChanges(...)`** — called by `cmdDraw`. For each dirty set: if it's the push set, build writes and `vkCmdPushDescriptorSet`; otherwise allocate, update, bind. Pending state is not cleared — same writes can be re-emitted on the next dirty-set cycle without re-binding source resources.
+3. **`flushChanges(...)`** — called by `cmdDraw` / `cmdDrawIndexed` (graphics bind point) and `cmdDispatch` (compute bind point). For each dirty set: if it's the push set, build writes and `vkCmdPushDescriptorSet`; otherwise allocate, update, bind. Pending state is not cleared — same writes can be re-emitted on the next dirty-set cycle without re-binding source resources.
 
 ### Pipeline-switch dirty cascade
 
@@ -371,7 +410,7 @@ The cascade matters because reflection-derived layouts dedupe via `PipelineLayou
 
 ### Frame-start reset
 
-`resetTransient` on the descriptor allocator is paired with `tracker.reset()` on the command buffer. Both happen at frame start, after the fence wait. The allocator wipes all sets from the pool; the tracker wipes pending state and dirty bits. Without both, the tracker would think sets are bound that no longer exist.
+`resetTransient` on the descriptor allocator is paired with `reset()` on both of the command buffer's trackers. Both happen at frame start: the allocator after the fence wait, the trackers (and the bound-pipeline handles) in `cmdBegin`. The allocator wipes all sets from the pool; the trackers wipe pending state and dirty bits. Without both, a tracker would think sets are bound that no longer exist.
 
 ---
 
@@ -422,7 +461,7 @@ The "in-place update" trick preserves handle stability — user code holding `Sh
 - Set 0: reserved for the global texture table + sampler array. Per-frame data goes through BDA.
 - Set 1: anything that's constant for an entire pass.
 - Set 2: anything that's constant for a material instance.
-- Set 3: anything that changes per draw (object indices, etc.). Push descriptor — keep tiny.
+- Set 3: anything that changes per draw or dispatch (object indices, compute storage images, etc.). Push descriptor — keep tiny.
 
 Putting per-pass data in set 2 works mechanically but defeats the cache-hit pattern in the pipeline-switch cascade. Putting anything other than the global arrays in set 0 fails pipeline-layout creation.
 
@@ -505,7 +544,7 @@ pushConstants.dataAddress = mapped.BufferDeviceAddress;   // or renderer->getBuf
 // Push the address through push constants. The shader dereferences:
 //   struct PushConstants { MyData *data; };
 //   _pc.data->field
-renderer->cmdPushConstants(cb, ShaderStage::Fragment, generic_as_byte_span(&pushConstants, sizeof(PushConstants)));
+renderer->cmdPushConstants(cb, ShaderStage::Fragment, generic_as_byte_span(&pushConstants, sizeof(PushConstants)), PipelineBindType::Graphics);
 ```
 
 ### A draw call with allocated + push descriptors
@@ -531,9 +570,10 @@ Inventory of things the renderer doesn't do yet, for context on the gaps:
 
 - **GPU mipmap generation** — multi-mip textures are supported, but mips must be generated CPU-side (as the importer does) and uploaded via regions; there's no blit-based generation.
 - **Cube maps** — descriptor and image-creation paths support them, but nothing in the engine creates one yet.
-- **Compute pipelines** — descriptors and command ops exist, but `createComputePipeline` is a `todo` and returns an invalid handle. The global texture table is also only bound for graphics.
-- **Indirect draw** — `vkCmdDrawIndirect` not exposed.
-- **Multi-pass / rendergraph** — single-pass only; no automatic barrier scheduling.
+- **Indirect draw and dispatch** — `vkCmdDrawIndirect` / `vkCmdDispatchIndirect` not exposed.
+- **GPU timestamps** — no query pools; pass costs can't be measured on the GPU yet.
+- **Rendergraph** — the renderer schedules no barriers. The engine's `ResourceStateTracker` derives them for per-camera targets; everything else (scene color, shadow pool, swapchain) uses fixed preset barriers.
+- **Async compute** — compute is recorded into the frame's graphics command buffer and runs on the graphics queue.
 - **MSAA / multisample resolve** — `MultisampleState` exists but the swapchain is single-sample.
 - **Texture hot reload** — `onTextureReload` is stubbed.
 - **PSO content cache** — `vkCmdCreateGraphicsPipelines` always uses the on-disk `VkPipelineCache`, but no descriptor-content dedup.
