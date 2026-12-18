@@ -41,7 +41,7 @@ public struct ShadowInputs
     public float viewDepth;
 };
 
-public float calcDirectionalLightShadowCascadeIndex(in ShadowInputs shadow)
+public uint calcDirectionalLightShadowCascadeIndex(in ShadowInputs shadow)
 {
     uint cidx = 0;
 

@@ -512,7 +512,7 @@ namespace litl::vulkan
             .pNext = nullptr,
             .flags = 0u,
             .stage = shaderStages[0],
-            .layout = resource.pipeline.vkPipelineLayout,
+            .layout = vkPipelineLayout,
             .basePipelineHandle = VK_NULL_HANDLE,
             .basePipelineIndex = -1
         };
