@@ -212,7 +212,7 @@ namespace litl::samples
         auto assets = services.get<AssetManager>();
         auto lights = services.get<LightManager>();
 
-        cameraBootstrap(commands, objectPool, sceneView, assets, true);
+        cameraBootstrap(commands, objectPool, sceneView, assets, false);
         lightingBootstrap(commands, lights);
         sponzaBootstrap(commands, assets);
         //transparentCubeBootstrap(commands, assets);
