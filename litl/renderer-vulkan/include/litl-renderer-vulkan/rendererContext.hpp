@@ -14,6 +14,7 @@
 #include "litl-renderer-vulkan/resources/utility/destructionQueue.hpp"
 #include "litl-renderer-vulkan/resources/utility/textureTable.hpp"
 #include "litl-renderer-vulkan/resources/utility/samplerArray.hpp"
+#include "litl-renderer-vulkan/resources/utility/timestampQueryPool.hpp"
 
 namespace litl
 {
@@ -131,6 +132,16 @@ namespace litl
             float maxAnisotropy = 16.0f;
 
             /// <summary>
+            /// Nanoseconds per timestamp tick (VkPhysicalDeviceLimits::timestampPeriod).
+            /// </summary>
+            float timestampPeriod = 1.0f;
+
+            /// <summary>
+            /// Meaningful bits in a graphics queue timestamp (VkQueueFamilyProperties::timestampValidBits). 0 means timestamps are not supported.
+            /// </summary>
+            uint32_t timestampValidBits = 0u;
+
+            /// <summary>
             /// Returns the maximum runtime array capacity that can be used for UAB (Update After Binding) descriptor sets.
             /// </summary>
             /// <param name="type"></param>
@@ -223,6 +234,12 @@ namespace litl
             /// The swapchain depth texture for each frame.
             /// </summary>
             TextureResourceHandle depthTexture;
+
+            /// <summary>
+            /// GPU timestamp queries recorded into this frame's command buffer.
+            /// Note: this is stored in an unique_ptr since PerFrameSyncInfo is itself stored in a vector.
+            /// </summary>
+            std::unique_ptr<TimestampQueryPool> timestampQueries;
         };
 
         /// <summary>
@@ -263,6 +280,12 @@ namespace litl
             /// Indexed by the swapchain image index.
             /// </summary>
             std::vector<PerImageSyncInfo> imageSyncInfo;
+
+            /// <summary>
+            /// The most recently read back GPU timings, and the frame they were recorded on (see getGpuTimings).
+            /// </summary>
+            std::vector<GpuScopeTiming> gpuTimings;
+            uint32_t gpuTimingsFrameCount{ 0u };
         };
 
         /// <summary>

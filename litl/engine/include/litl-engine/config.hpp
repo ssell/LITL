@@ -43,6 +43,12 @@ namespace litl
         /// </summary>
         ToneMappingConfiguration tonemapping{};
 
+        /// <summary>
+        /// How often, in seconds, to log the average GPU time of each render pass. 0 disables the log.
+        /// The timings themselves are always available from Renderer::getGpuTimings.
+        /// </summary>
+        float gpuTimingLogIntervalSeconds{ 0.0f };
+
         void sanitize() noexcept;
     };
 

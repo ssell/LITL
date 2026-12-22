@@ -23,6 +23,12 @@ namespace litl
             logWarning("Engine settings 'taskThreadCount' is outside of acceptable range of [", EngineConfiguration::MinTaskThreadCount, ", ", EngineConfiguration::MaxTaskThreadCount, "]. Clamping.");
             taskThreadCount = clamp(taskThreadCount, EngineConfiguration::MinTaskThreadCount, EngineConfiguration::MaxTaskThreadCount);
         }
+
+        if (gpuTimingLogIntervalSeconds < 0.0f)
+        {
+            logWarning("Engine settings 'gpuTimingLogIntervalSeconds' is negative. Disabling the GPU timing log.");
+            gpuTimingLogIntervalSeconds = 0.0f;
+        }
     }
 
     void Configuration::sanitize() noexcept

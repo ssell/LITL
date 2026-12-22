@@ -624,6 +624,26 @@ namespace litl::vulkan
         context.device.graphicsQueueIndex = queueFamilies.getGraphicsIndex();
         context.device.presentQueueIndex = queueFamilies.getPresentIndex();
 
+        // Timestamp support: the tick length is per device, the number of meaningful bits is per queue family.
+        {
+            VkPhysicalDeviceProperties deviceProperties{};
+            vkGetPhysicalDeviceProperties(context.device.vkPhysicalDevice, &deviceProperties);
+
+            uint32_t queueFamilyCount = 0u;
+            vkGetPhysicalDeviceQueueFamilyProperties(context.device.vkPhysicalDevice, &queueFamilyCount, nullptr);
+
+            std::vector<VkQueueFamilyProperties> queueFamilyProperties(queueFamilyCount);
+            vkGetPhysicalDeviceQueueFamilyProperties(context.device.vkPhysicalDevice, &queueFamilyCount, queueFamilyProperties.data());
+
+            context.device.timestampPeriod = deviceProperties.limits.timestampPeriod;
+            context.device.timestampValidBits = (context.device.graphicsQueueIndex < queueFamilyCount) ? queueFamilyProperties[context.device.graphicsQueueIndex].timestampValidBits : 0u;
+
+            if (context.device.timestampValidBits == 0u)
+            {
+                logWarning("The graphics queue does not support timestamps. GPU timings will be unavailable.");
+            }
+        }
+
         std::vector<VkDeviceQueueCreateInfo> queueCreateInfos;
         std::set<uint32_t> uniqueQueueFamilies = { context.device.graphicsQueueIndex, context.device.presentQueueIndex };
         float queuePriorities[1] = { 1.0f };
@@ -917,6 +937,14 @@ namespace litl::vulkan
 
             frameSyncInfo.descriptorSetAllocator = std::make_unique<DescriptorSetAllocator>();
             frameSyncInfo.descriptorSetAllocator->build(context, context.config.descriptorSet.setsPerPool, sizes);
+
+            // Per-Frame GPU Timestamps
+            frameSyncInfo.timestampQueries = std::make_unique<TimestampQueryPool>();
+
+            if (!frameSyncInfo.timestampQueries->build(context, context.config.maxGpuTimestampScopes))
+            {
+                return false;
+            }
         }
 
         return true;
@@ -1112,6 +1140,11 @@ namespace litl::vulkan
             frameInfo.stagingBufferArena->destroy();
             frameInfo.stagingTextureArena->destroy();
             frameInfo.descriptorSetAllocator->destroy();
+
+            if (frameInfo.timestampQueries != nullptr)
+            {
+                frameInfo.timestampQueries->destroy();
+            }
         }
 
         context.renderInfo.frameSyncInfo.clear();

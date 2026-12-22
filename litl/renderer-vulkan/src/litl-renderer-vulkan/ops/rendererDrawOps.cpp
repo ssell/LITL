@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <vector>
 
 #include "litl-renderer-vulkan/renderer.hpp"
@@ -39,6 +40,9 @@ namespace litl::vulkan
 
         // The fence wait above means the GPU is done with this frame's texture table set, so it is safe to apply its pending slot writes.
         vulkanContext->textureTable.flush(vulkanContext->renderInfo.frame.frameInFlightIndex);
+
+        // ... and that this slot's timestamps from framesInFlight frames ago are written, so they can be read without stalling.
+        (void)currFrameSync.timestampQueries->readBack(vulkanContext->renderInfo.gpuTimings, vulkanContext->renderInfo.gpuTimingsFrameCount);
 
         uint32_t swapChainImageIndex = 0;
 
@@ -263,6 +267,13 @@ namespace litl::vulkan
         if (submitResult != VK_SUCCESS)
         {
             logError("Vulkan Renderer: vkQueueSubmit failed with result ", submitResult);
+            return;
+        }
+
+        // The frame's timestamp queries live in the frame's own command buffer. Only once that is submitted are they worth reading back.
+        if (std::ranges::find(commands, frameSync.commandBuffer) != commands.end())
+        {
+            frameSync.timestampQueries->markSubmitted(vulkanContext->renderInfo.frame.frameCount);
         }
     }
 

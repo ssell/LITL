@@ -1,5 +1,6 @@
 #include <array>
 #include <chrono>
+#include <format>
 #include <memory>
 #include <ranges>
 #include <span>
@@ -77,6 +78,95 @@ namespace litl
         {
             return camera.getFeatures();
         }
+
+        /// <summary>
+        /// Averages the GPU timestamp scopes over an interval and logs them as one line.
+        /// </summary>
+        class GpuTimingLog
+        {
+        public:
+
+            void setup(float intervalSeconds) noexcept
+            {
+                m_intervalSeconds = intervalSeconds;
+            }
+
+            /// <summary>
+            /// Adds a frame's timings (if they are new) and logs once the interval has elapsed.
+            /// </summary>
+            void update(GpuTimings const& timings, float dt) noexcept
+            {
+                if (m_intervalSeconds <= 0.0f)
+                {
+                    return;
+                }
+
+                if (!timings.scopes.empty() && (timings.frameCount != m_lastFrameCount))
+                {
+                    m_lastFrameCount = timings.frameCount;
+                    m_sampleFrames += 1u;
+
+                    for (const auto& scope : timings.scopes)
+                    {
+                        accumulate(scope);
+                    }
+                }
+
+                m_elapsedSeconds += dt;
+
+                if ((m_elapsedSeconds >= m_intervalSeconds) && (m_sampleFrames > 0u))
+                {
+                    log();
+                    m_entries.clear();
+                    m_sampleFrames = 0u;
+                    m_elapsedSeconds = 0.0f;
+                }
+            }
+
+        private:
+
+            struct Entry
+            {
+                std::string_view name{};
+                uint32_t depth{ 0u };
+                double totalMilliseconds{ 0.0 };
+                uint32_t samples{ 0u };
+            };
+
+            void accumulate(GpuScopeTiming const& scope) noexcept
+            {
+                for (auto& entry : m_entries)
+                {
+                    if ((entry.name == scope.name) && (entry.depth == scope.depth))
+                    {
+                        entry.totalMilliseconds += scope.milliseconds;
+                        entry.samples += 1u;
+                        return;
+                    }
+                }
+
+                m_entries.push_back(Entry{ .name = scope.name, .depth = scope.depth, .totalMilliseconds = scope.milliseconds, .samples = 1u });
+            }
+
+            void log() const noexcept
+            {
+                std::string line = std::format("GPU ms (average of {} frames):", m_sampleFrames);
+
+                for (const auto& entry : m_entries)
+                {
+                    // A scope that did not run every frame is averaged over the frames it ran in.
+                    line += std::format(" {}{} {:.3f}", (entry.depth > 0u) ? "| " : "", entry.name, entry.totalMilliseconds / static_cast<double>(entry.samples));
+                }
+
+                logInfo(line);
+            }
+
+            std::vector<Entry> m_entries;
+            float m_intervalSeconds{ 0.0f };
+            float m_elapsedSeconds{ 0.0f };
+            uint32_t m_sampleFrames{ 0u };
+            uint32_t m_lastFrameCount{ ~0u };
+        };
     }
 
     struct RenderManager::Impl
@@ -128,6 +218,7 @@ namespace litl
         RenderAttachmentFormats sceneAttachmentFormats{};
         ResourceStateTracker resourceStateTracker{};
         CameraTargetRegistry cameraTargets{};
+        GpuTimingLog gpuTimingLog{};
 
         void setup(RenderManager* self, ServiceProvider& services) noexcept
         {
@@ -211,6 +302,8 @@ namespace litl
 
             setToneMap(config->engine.tonemapping.tonemapper);
             setToneMapExposure(config->engine.tonemapping.exposure);
+
+            gpuTimingLog.setup(config->engine.gpuTimingLogIntervalSeconds);
         }
 
         void destroy() noexcept
@@ -296,6 +389,16 @@ namespace litl
             return *passes[index].get();
         }
 
+        /// <summary>
+        /// Runs one pass inside a GPU timestamp scope named after it.
+        /// </summary>
+        void processPass(PassType type, RenderPassContext const& context) noexcept
+        {
+            renderer->cmdBeginGpuScope(context.commandBufferHandle, getPassName(type));
+            getPass(type).process(context);
+            renderer->cmdEndGpuScope(context.commandBufferHandle);
+        }
+
         void createDefaultTexture(std::string_view name, color value, uint32_t textureSlot) noexcept
         {
             const TextureDescriptor textureDesc{
@@ -373,6 +476,11 @@ namespace litl
             const auto frameData = renderer->getFrameData();
             auto frameCommandBuffer = renderer->cmdBeginFrame();
 
+            // Timings from framesInFlight frames ago, read back by beginRender.
+            gpuTimingLog.update(renderer->getGpuTimings(), dt);
+
+            renderer->cmdBeginGpuScope(frameCommandBuffer, "Frame");
+
             sortVisibleEntities(cullingBucket);
             updatePerFrameData(frameCommandBuffer, dt);
             updateLightData();
@@ -390,12 +498,12 @@ namespace litl
                     .renderViews = frameRenderViews
                 };
 
-                getPass(PassType::Shadow).process(renderPassContext);
-                getPass(PassType::DepthOnly).process(renderPassContext);
-                getPass(PassType::ForwardOpaque).process(renderPassContext);
-                getPass(PassType::ForwardTransparent).process(renderPassContext);
-                getPass(PassType::TestCompute).process(renderPassContext);
-                getPass(PassType::Blit).process(renderPassContext);
+                processPass(PassType::Shadow, renderPassContext);
+                processPass(PassType::DepthOnly, renderPassContext);
+                processPass(PassType::ForwardOpaque, renderPassContext);
+                processPass(PassType::ForwardTransparent, renderPassContext);
+                processPass(PassType::TestCompute, renderPassContext);
+                processPass(PassType::Blit, renderPassContext);
             }
             else
             {
@@ -409,6 +517,7 @@ namespace litl
             }
 
             renderer->cmdPipelineBarrier(frameCommandBuffer, PipelineBarrierColorToPresent);
+            renderer->cmdEndGpuScope(frameCommandBuffer);      // Frame
             renderer->cmdEnd(frameCommandBuffer);
             renderer->submitCommands(frameCommandBuffer);
             renderer->endRender();

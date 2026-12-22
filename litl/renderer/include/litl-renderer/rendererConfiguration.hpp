@@ -85,6 +85,12 @@ namespace litl
         /// </summary>
         bool enableSyncValidation{ true };
 
+        /// <summary>
+        /// Maximum number of GPU timestamp scopes (cmdBeginGpuScope / cmdEndGpuScope pairs) per frame. 0 disables GPU timestamps.
+        /// Scopes past this are dropped with a warning.
+        /// </summary>
+        uint32_t maxGpuTimestampScopes{ 64u };
+
         void sanitize() noexcept;
     };
 }

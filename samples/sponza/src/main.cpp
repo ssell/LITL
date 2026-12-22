@@ -8,7 +8,7 @@ namespace litl::samples
     [[nodiscard]] Configuration buildConfig() noexcept
     {
         return Configuration{
-            .engine = EngineConfiguration { .tonemapping = DefaultToneMapACES },
+            .engine = EngineConfiguration { .tonemapping = DefaultToneMapACES, .gpuTimingLogIntervalSeconds = 5.0f },
             .platform = PlatformConfiguration {
                 .window = WindowConfiguration {
                     .title = "LITL - Sponza Sample"

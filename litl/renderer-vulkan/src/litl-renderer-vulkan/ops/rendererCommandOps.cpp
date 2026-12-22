@@ -106,14 +106,54 @@ namespace litl::vulkan
 
     CommandBufferHandle cmdBeginFrame(litl::RendererContext* context) noexcept
     {
-        auto commandBufferHandle = unwrap(context)->getCurrFrameSyncInfo().commandBuffer;
+        auto& frameSync = unwrap(context)->getCurrFrameSyncInfo();
+        auto commandBufferHandle = frameSync.commandBuffer;
 
         if (!cmdBegin(context, commandBufferHandle))
         {
             return {};  // return invalid handle (.isValid() == false)
         }
 
+        // Timestamp queries must be reset before they are written. Done first thing in the frame, outside of any rendering.
+        auto* commandBuffer = unwrapCommandBuffer(context, commandBufferHandle);
+        frameSync.timestampQueries->cmdReset(commandBuffer->vkCommandBuffer);
+
         return commandBufferHandle;
+    }
+
+    void cmdBeginGpuScope(litl::RendererContext* context, CommandBufferHandle handle, std::string_view name) noexcept
+    {
+        auto& frameSync = unwrap(context)->getCurrFrameSyncInfo();
+
+        // The queries are reset and read back with the frame's own command buffer, so scopes are only recorded there.
+        if (handle != frameSync.commandBuffer)
+        {
+            return;
+        }
+
+        auto* commandBuffer = unwrapCommandBuffer(context, handle);
+
+        if (isValid(commandBuffer))
+        {
+            frameSync.timestampQueries->cmdBeginScope(commandBuffer->vkCommandBuffer, name);
+        }
+    }
+
+    void cmdEndGpuScope(litl::RendererContext* context, CommandBufferHandle handle) noexcept
+    {
+        auto& frameSync = unwrap(context)->getCurrFrameSyncInfo();
+
+        if (handle != frameSync.commandBuffer)
+        {
+            return;
+        }
+
+        auto* commandBuffer = unwrapCommandBuffer(context, handle);
+
+        if (isValid(commandBuffer))
+        {
+            frameSync.timestampQueries->cmdEndScope(commandBuffer->vkCommandBuffer);
+        }
     }
 
     bool cmdBegin(litl::RendererContext* context, CommandBufferHandle handle) noexcept

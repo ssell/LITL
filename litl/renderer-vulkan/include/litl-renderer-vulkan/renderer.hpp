@@ -73,6 +73,8 @@ namespace litl::vulkan
     [[nodiscard]] RendererResult cmdTextureUpload(litl::RendererContext* context, CommandBufferHandle commandBufferHandle, std::span<std::byte const> source, std::span<TextureUploadRegion const> regions, TextureResourceHandle destTextureHandle) noexcept;
     void cmdSetDepthBias(litl::RendererContext* context, CommandBufferHandle commandBufferHandle, float constantFactor, float biasClamp, float biasSlope) noexcept;
     void cmdDispatch(litl::RendererContext* context, CommandBufferHandle commandBufferHandle, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ) noexcept;
+    void cmdBeginGpuScope(litl::RendererContext* context, CommandBufferHandle commandBufferHandle, std::string_view name) noexcept;
+    void cmdEndGpuScope(litl::RendererContext* context, CommandBufferHandle commandBufferHandle) noexcept;
 
     // -------------------------------------------------------------------------------------
     // rendererDrawOps.cpp
@@ -91,6 +93,7 @@ namespace litl::vulkan
     [[nodiscard]] DataFormat getSwapchainDepthFormat(litl::RendererContext* context) noexcept;
     [[nodiscard]] SwapChainDimensions getSwapchainDimensions(litl::RendererContext* context) noexcept;
     [[nodiscard]] FrameData getFrameData(litl::RendererContext* context) noexcept;
+    [[nodiscard]] GpuTimings getGpuTimings(litl::RendererContext* context) noexcept;
     [[nodiscard]] uint32_t getMaxPushConstantSize(litl::RendererContext* context) noexcept;
     void halt(litl::RendererContext* context) noexcept;
 
@@ -143,6 +146,8 @@ namespace litl::vulkan
         .cmdDrawIndexed = &cmdDrawIndexed,
         .cmdSetDepthBias = &cmdSetDepthBias,
         .cmdDispatch = &cmdDispatch,
+        .cmdBeginGpuScope = &cmdBeginGpuScope,
+        .cmdEndGpuScope = &cmdEndGpuScope,
         .cmdBindVertexBuffer = &cmdBindVertexBuffer,
         .cmdBindVertexBuffers = &cmdBindVertexBuffers,
         .cmdBindIndexBuffer = &cmdBindIndexBuffer,
@@ -171,6 +176,7 @@ namespace litl::vulkan
         .getSwapchainDepthFormat = &getSwapchainDepthFormat,
         .getSwapchainDimensions = &getSwapchainDimensions,
         .getFrameData = &getFrameData,
+        .getGpuTimings = &getGpuTimings,
         .getMaxPushConstantSize = &getMaxPushConstantSize,
         .halt = &halt
     };

@@ -365,6 +365,18 @@ namespace litl
         return m_pOps->cmdDispatch(m_pContext, commandBuffer, groupCountX, groupCountY, groupCountZ);
     }
 
+    void Renderer::cmdBeginGpuScope(CommandBufferHandle commandBuffer, std::string_view name) const noexcept
+    {
+        LITL_FATAL_ASSERT(valid());
+        m_pOps->cmdBeginGpuScope(m_pContext, commandBuffer, name);
+    }
+
+    void Renderer::cmdEndGpuScope(CommandBufferHandle commandBuffer) const noexcept
+    {
+        LITL_FATAL_ASSERT(valid());
+        m_pOps->cmdEndGpuScope(m_pContext, commandBuffer);
+    }
+
     // ---------------------------------------------------------------------------------
     // Drawing
     // ---------------------------------------------------------------------------------
@@ -429,6 +441,12 @@ namespace litl
     {
         LITL_FATAL_ASSERT(valid());
         return m_pOps->getFrameData(m_pContext);
+    }
+
+    GpuTimings Renderer::getGpuTimings() const noexcept
+    {
+        LITL_FATAL_ASSERT(valid());
+        return m_pOps->getGpuTimings(m_pContext);
     }
 
     ShaderStage Renderer::getGraphicsPipelinePushConstantStages(GraphicsPipelineHandle handle) const noexcept

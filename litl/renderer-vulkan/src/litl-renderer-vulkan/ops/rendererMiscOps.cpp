@@ -32,6 +32,16 @@ namespace litl::vulkan
         return vulkanContext->renderInfo.frame;
     }
 
+    GpuTimings getGpuTimings(litl::RendererContext* context) noexcept
+    {
+        auto* vulkanContext = unwrap(context);
+
+        return GpuTimings{
+            .frameCount = vulkanContext->renderInfo.gpuTimingsFrameCount,
+            .scopes = vulkanContext->renderInfo.gpuTimings
+        };
+    }
+
     uint32_t getMaxPushConstantSize(litl::RendererContext* context) noexcept
     {
         auto* vulkanContext = unwrap(context);

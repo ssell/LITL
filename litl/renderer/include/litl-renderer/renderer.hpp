@@ -10,6 +10,7 @@
 #include "litl-renderer/result.hpp"
 #include "litl-renderer/rendererConfiguration.hpp"
 #include "litl-renderer/frameData.hpp"
+#include "litl-renderer/gpuTimestampScopes.hpp"
 #include "litl-renderer/resources.hpp"
 #include "litl-renderer/commands.hpp"
 #include "litl-renderer/scopedBufferUpload.hpp"
@@ -72,6 +73,8 @@ namespace litl
         void (*cmdDrawIndexed)(RendererContext*, CommandBufferHandle, uint32_t, uint32_t, uint32_t, int32_t, uint32_t);
         void (*cmdSetDepthBias)(RendererContext*, CommandBufferHandle, float, float, float);
         void (*cmdDispatch)(RendererContext*, CommandBufferHandle, uint32_t, uint32_t, uint32_t);
+        void (*cmdBeginGpuScope)(RendererContext*, CommandBufferHandle, std::string_view);
+        void (*cmdEndGpuScope)(RendererContext*, CommandBufferHandle);
 
         // buffer commands and operations
         RendererResult (*cmdBindVertexBuffer)(RendererContext*, CommandBufferHandle, BufferHandle, uint64_t, uint32_t);
@@ -106,6 +109,7 @@ namespace litl
         DataFormat (*getSwapchainDepthFormat)(RendererContext*);
         SwapChainDimensions (*getSwapchainDimensions)(RendererContext*);
         FrameData (*getFrameData)(RendererContext*);
+        GpuTimings (*getGpuTimings)(RendererContext*);
         uint32_t (*getMaxPushConstantSize)(RendererContext*);
         void (*halt)(RendererContext*);
     };
@@ -444,6 +448,18 @@ namespace litl
         /// </summary>
         void cmdDispatch(CommandBufferHandle commandBuffer, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ) const noexcept;
 
+        /// <summary>
+        /// Opens a named GPU timestamp scope. Scopes nest, and each must be closed by cmdEndGpuScope in the same frame.
+        /// The name must outlive the renderer (use a string literal). Only recorded on the frame command buffer (cmdBeginFrame); ignored otherwise.
+        /// Results arrive framesInFlight frames later through getGpuTimings.
+        /// </summary>
+        void cmdBeginGpuScope(CommandBufferHandle commandBuffer, std::string_view name) const noexcept;
+
+        /// <summary>
+        /// Closes the innermost open GPU timestamp scope.
+        /// </summary>
+        void cmdEndGpuScope(CommandBufferHandle commandBuffer) const noexcept;
+
         // ---------------------------------------------------------------------------------
         // Drawing
         // ---------------------------------------------------------------------------------
@@ -509,6 +525,12 @@ namespace litl
         /// Returns information about the current frame such as count and index.
         /// </summary>
         [[nodiscard]] FrameData getFrameData() const noexcept;
+
+        /// <summary>
+        /// Returns the GPU timestamp scopes of the most recent frame whose results are available (framesInFlight frames ago).
+        /// The span is valid until the next beginRender. Empty if timestamps are unsupported or disabled (RendererConfiguration::maxGpuTimestampScopes == 0).
+        /// </summary>
+        [[nodiscard]] GpuTimings getGpuTimings() const noexcept;
 
         /// <summary>
         /// Returns the shader stages that use push constants for the specified graphics pipeline.
