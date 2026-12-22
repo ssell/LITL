@@ -503,7 +503,7 @@ namespace litl
                 processPass(PassType::DepthOnly, renderPassContext);
                 processPass(PassType::ForwardOpaque, renderPassContext);
                 processPass(PassType::ForwardTransparent, renderPassContext);
-                processPass(PassType::TestCompute, renderPassContext);
+                //processPass(PassType::TestCompute, renderPassContext);
                 processPass(PassType::Blit, renderPassContext);
             }
             else
