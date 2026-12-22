@@ -155,7 +155,7 @@ int main()
                 if (beginRender(sample))
                 {
                     sample.renderer->cmdBindGraphicsPipeline(sample.commandBuffer, sample.graphicsPipeline);
-                    sample.renderer->cmdPushConstants(sample.commandBuffer, ShaderStage::Fragment, generic_as_byte_span(&sample.pushConstants, sizeof(PushConstants)), PipelineBindType::Graphics);
+                    sample.renderer->cmdPushConstants(sample.commandBuffer, ShaderStage::All, generic_as_byte_span(&sample.pushConstants, sizeof(PushConstants)), PipelineBindType::Graphics);
                     sample.renderer->cmdBindBuffer(sample.commandBuffer, sample.cameraDataBuffers[sample.frameData.frameInFlightIndex], "_cameraData"_sid, PipelineBindType::Graphics);
                     sample.renderer->cmdBindVertexBuffer(sample.commandBuffer, sample.vertexBuffer);
                     sample.renderer->cmdBindIndexBuffer(sample.commandBuffer, sample.indexBuffer);
@@ -327,7 +327,7 @@ bool beginRender(SampleRenderState& sample) noexcept
 {
     const BeginRenderCommand beginRenderCommand{
         .colorAttachmentType = RenderAttachmentType::Swapchain,
-        .colorAttachment = ColorAttachmentDescriptor { .clearColor = color(0.035f, 0.035f, 0.05f, 1.0f) },
+        .colorAttachments = { ColorAttachmentDescriptor { .clearColor = color(0.035f, 0.035f, 0.05f, 1.0f) } },
         .depthAttachmentType = RenderAttachmentType::None
     };
 
