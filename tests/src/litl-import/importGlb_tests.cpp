@@ -1,4 +1,7 @@
 #include <array>
+#include <cstring>
+#include <format>
+#include <string>
 #include <variant>
 
 #include "tests.hpp"
@@ -8,6 +11,60 @@
 
 namespace litl::tests
 {
+    namespace
+    {
+        void appendU32(std::vector<std::byte>& bytes, uint32_t value)
+        {
+            const auto* valueBytes = reinterpret_cast<std::byte const*>(&value);
+            bytes.insert(bytes.end(), valueBytes, valueBytes + sizeof(value));
+        }
+
+        /// <summary>
+        /// Wraps the JSON and binary chunks in a GLB container.
+        /// </summary>
+        [[nodiscard]] std::vector<std::byte> buildGlb(std::string json, std::vector<std::byte> bin)
+        {
+            // Chunks must be 4-byte aligned.
+            json.resize((json.size() + 3ull) & ~3ull, ' ');
+            bin.resize((bin.size() + 3ull) & ~3ull, std::byte{ 0 });
+
+            std::vector<std::byte> glb;
+            appendU32(glb, 0x46546C67u);        // "glTF"
+            appendU32(glb, 2u);
+            appendU32(glb, static_cast<uint32_t>(12ull + 8ull + json.size() + 8ull + bin.size()));
+
+            appendU32(glb, static_cast<uint32_t>(json.size()));
+            appendU32(glb, 0x4E4F534Au);        // "JSON"
+            glb.insert(glb.end(), reinterpret_cast<std::byte const*>(json.data()), reinterpret_cast<std::byte const*>(json.data()) + json.size());
+
+            appendU32(glb, static_cast<uint32_t>(bin.size()));
+            appendU32(glb, 0x004E4942u);        // "BIN"
+            glb.insert(glb.end(), bin.begin(), bin.end());
+
+            return glb;
+        }
+
+        [[nodiscard]] import::MaterialIntermediateData const* getMaterial(import::ImportedData& data, uint32_t index)
+        {
+            auto* result = data.items[index].getDataPtr<import::MaterialImportResult>();
+            return (result != nullptr) ? result->intermediateMaterial.get() : nullptr;
+        }
+
+        template<typename T>
+        [[nodiscard]] T getPropertyValue(import::MaterialIntermediateData const* material, std::string_view name, T fallback)
+        {
+            const auto property = material->getProperty(name);
+
+            if (!property.has_value())
+            {
+                return fallback;
+            }
+
+            auto const* value = std::get_if<T>(&property.value().value);
+            return (value != nullptr) ? *value : fallback;
+        }
+    }
+
     /**
      * The test_cube.glb used in these tests has the following features:
      * 
@@ -210,5 +267,83 @@ namespace litl::tests
         REQUIRE(submeshes[0].materialSlot == 0u);
         REQUIRE(submeshes[0].bounds.min == vec3{ -1.0f, -1.0f, -1.0f });
         REQUIRE(submeshes[0].bounds.max == vec3{ 1.0f, 1.0f, 1.0f });
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Import GLB Emissive", "[import::glb]")
+    {
+        const auto png = File(std::string_view{ "assets/textures/test_png.png" }).readAllBytes();
+        REQUIRE(png.has_value() == true);
+
+        // The textures are in the opposite order of the images: image 0 is the emissive map (texture 1), and image 1 is the normal map (texture 0).
+        const std::string json = std::format(R"({{
+            "asset": {{ "version": "2.0" }},
+            "extensionsUsed": ["KHR_materials_emissive_strength"],
+            "buffers": [{{ "byteLength": {0} }}],
+            "bufferViews": [{{ "buffer": 0, "byteLength": {0} }}],
+            "images": [
+                {{ "name": "glow", "bufferView": 0, "mimeType": "image/png" }},
+                {{ "name": "bump", "bufferView": 0, "mimeType": "image/png" }}
+            ],
+            "textures": [{{ "source": 1 }}, {{ "source": 0 }}],
+            "materials": [
+                {{ "name": "mapped", "normalTexture": {{ "index": 0 }}, "emissiveTexture": {{ "index": 1 }}, "emissiveFactor": [1.0, 0.5, 0.25], "extensions": {{ "KHR_materials_emissive_strength": {{ "emissiveStrength": 40.0 }} }} }},
+                {{ "name": "factorOnly", "emissiveFactor": [0.0, 1.0, 0.0] }},
+                {{ "name": "none" }}
+            ]
+        }})", png->size());
+
+        const auto glb = buildGlb(json, std::vector<std::byte>(png->begin(), png->end()));
+
+        import::ImportService importer{};
+        import::ImportedData data{};
+        const import::Result result = importer.importForMemory(import::ImportSourceType::ModelGlb, "assets/models/emissive.glb", glb, {}, {}, data, true);
+
+        REQUIRE(result.success == true);
+        REQUIRE(data.items.size() == 6);        // model, 2 textures, 3 materials
+
+        // The emissive map is color data and the normal map is not, regardless of the texture order.
+        auto* emissiveTexture = data.items[1].getDataPtr<import::TextureImportResult>();
+        auto* normalTexture = data.items[2].getDataPtr<import::TextureImportResult>();
+        REQUIRE(emissiveTexture != nullptr);
+        REQUIRE(normalTexture != nullptr);
+        REQUIRE(emissiveTexture->intermediateTexture->getDataDescriptor().transfer == TransferFunction::SRGB);
+        REQUIRE(normalTexture->intermediateTexture->getDataDescriptor().transfer == TransferFunction::Linear);
+
+        // Map, factor, and strength
+        auto const* mapped = getMaterial(data, 3u);
+        REQUIRE(mapped != nullptr);
+        REQUIRE(getPropertyValue<color>(mapped, "emissiveColor", colors::White) == color{ 1.0f, 0.5f, 0.25f, 1.0f });
+        REQUIRE(fequals(getPropertyValue<float>(mapped, "emissiveStrength", -1.0f), 40.0f));
+        REQUIRE(!mapped->getProperty("emissiveMap").has_value());           // Linked by the engine
+
+        auto* model = data.items[0].getDataPtr<import::ModelImportResult>();
+        REQUIRE(model != nullptr);
+
+        uint32_t emissiveLinks = 0u;
+
+        for (const auto& link : model->textureLinks)
+        {
+            if (link.propertyName == "emissiveMap")
+            {
+                ++emissiveLinks;
+                REQUIRE(link.materialItemIndex == 3u);
+                REQUIRE(link.textureItemIndex == 1u);
+                REQUIRE(link.textureChannel == TextureChannel::All);
+            }
+        }
+
+        REQUIRE(emissiveLinks == 1u);
+
+        // Factor without a map must sample white, as unset textures sample pink.
+        auto const* factorOnly = getMaterial(data, 4u);
+        REQUIRE(factorOnly != nullptr);
+        REQUIRE(getPropertyValue<color>(factorOnly, "emissiveColor", colors::White) == color{ 0.0f, 1.0f, 0.0f, 1.0f });
+        REQUIRE(fequals(getPropertyValue<float>(factorOnly, "emissiveStrength", -1.0f), 1.0f));
+        REQUIRE(getPropertyValue<std::string>(factorOnly, "emissiveMap", "") == "white");
+
+        // No emission
+        auto const* none = getMaterial(data, 5u);
+        REQUIRE(none != nullptr);
+        REQUIRE(getPropertyValue<color>(none, "emissiveColor", colors::White) == color{ 0.0f, 0.0f, 0.0f, 1.0f });
     } LITL_END_TEST_CASE
 }
