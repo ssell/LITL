@@ -59,6 +59,11 @@ namespace litl
         uint32_t priority{ 0u };
 
         /// <summary>
+        /// The exposure that scene color is written with. Same value as RenderPerPassData::exposure.
+        /// </summary>
+        float exposure{ 1.0f };
+
+        /// <summary>
         /// The camera this view renders from. Invalid for shadow views.
         /// </summary>
         CameraHandle camera{};

@@ -65,6 +65,9 @@ namespace litl
         BC7_UNorm,              // A four-component, block-compressed format where each 128-bit compressed texel block encodes a 4×4 rectangle of unsigned normalized RGBA texel data. Used for color textures such as base color, emissive, etc.
         BC7_SRGB,               // A four-component, block-compressed format where each 128-bit compressed texel block encodes a 4×4 rectangle of unsigned normalized RGBA texel data with sRGB nonlinear encoding applied to the RGB components. Used for color textures such as base color, emissive, etc.
 
+        // New formats go below. The numeric values are stored in .litlbtex files, so inserting one above would break existing files.
+        RG16_UNorm,             // Double channel 16-bit red and green on the range [0,1]. Not guaranteed to be renderable by the Vulkan spec, but is on all desktop hardware.
+
         Count
     };
 
@@ -93,7 +96,8 @@ namespace litl
         "BC6H_UFloat",
         "BC6H_SFloat",
         "BC7_UNorm",
-        "BC7_SRGB"
+        "BC7_SRGB",
+        "RG16_UNorm"
     };
 
     constexpr std::string_view const getDataFormatName(DataFormat format) noexcept
@@ -133,6 +137,7 @@ namespace litl
         case DataFormat::R16_SFloat:
         case DataFormat::R32_SFloat:
         case DataFormat::RG8_UNorm:
+        case DataFormat::RG16_UNorm:
         case DataFormat::RG16_SFloat:
         case DataFormat::RG32_SFloat:
         case DataFormat::BC7_UNorm:
@@ -170,6 +175,7 @@ namespace litl
         case DataFormat::R16_SFloat:
         case DataFormat::R32_SFloat:
         case DataFormat::RG8_UNorm:
+        case DataFormat::RG16_UNorm:
         case DataFormat::RG16_SFloat:
         case DataFormat::RG32_SFloat:
         case DataFormat::BC7_UNorm:
@@ -207,6 +213,7 @@ namespace litl
         case DataFormat::R16_SFloat:
         case DataFormat::R32_SFloat:
         case DataFormat::RG8_UNorm:
+        case DataFormat::RG16_UNorm:
         case DataFormat::RG16_SFloat:
         case DataFormat::RG32_SFloat:
         case DataFormat::D32_SFloat:
@@ -244,6 +251,7 @@ namespace litl
         case DataFormat::R16_SFloat: return 2u;
         case DataFormat::R32_SFloat: return 4u;
         case DataFormat::RG8_UNorm: return 2u;
+        case DataFormat::RG16_UNorm: return 4u;
         case DataFormat::RG16_SFloat: return 4u;
         case DataFormat::RG32_SFloat: return 8u;
         case DataFormat::D32_SFloat: return 4u;

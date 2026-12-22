@@ -71,6 +71,7 @@ namespace litl
         case DataFormat::R16_SFloat:
         case DataFormat::R32_SFloat:
         case DataFormat::RG8_UNorm:
+        case DataFormat::RG16_UNorm:
         case DataFormat::RG16_SFloat:
         case DataFormat::RG32_SFloat:
         case DataFormat::D32_SFloat:

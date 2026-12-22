@@ -219,6 +219,7 @@ namespace litl
         ResourceStateTracker resourceStateTracker{};
         CameraTargetRegistry cameraTargets{};
         GpuTimingLog gpuTimingLog{};
+        float sceneExposure{ 1.0f };
 
         void setup(RenderManager* self, ServiceProvider& services) noexcept
         {
@@ -826,6 +827,11 @@ namespace litl
                         perPassData.viewProjMatrix = preparedView.camera->getViewProjectionMatrix();
                         perPassData.cameraPosition = vec4(preparedView.camera->getWorldPosition());
                         perPassData.shadowDataAddr = shadowManager->getCameraShadowDataAddress(preparedView.sourceIndex);
+                        perPassData.exposure = resolveExposure(*preparedView.camera);
+
+                        const vec2 viewportSize = resolveViewportSize(*preparedView.camera);
+                        perPassData.viewportSize = viewportSize;
+                        perPassData.invViewportSize = vec2(1.0f / viewportSize.x(), 1.0f / viewportSize.y());
                     }
                     else
                     {
@@ -858,6 +864,11 @@ namespace litl
 
                 if (!perPassDataError)
                 {
+                    // Inverted from the exact matrices the GPU rasterizes with, so that reconstructing a position from depth is a true round trip.
+                    perPassData.invViewMatrix = perPassData.viewMatrix.inverted();
+                    perPassData.invProjMatrix = perPassData.projMatrix.inverted();
+                    perPassData.invViewProjMatrix = perPassData.viewProjMatrix.inverted();
+
                     passDataScratch.push_back(perPassData);
                 }
                 else
@@ -918,6 +929,7 @@ namespace litl
                     if (preparedView.camera != nullptr)
                     {
                         renderView.view = ResolvedView::fromCamera(*preparedView.camera);
+                        renderView.exposure = resolveExposure(*preparedView.camera);
                     }
                     else
                     {
@@ -1025,7 +1037,30 @@ namespace litl
 
         void setToneMapExposure(float exposure) noexcept
         {
-            static_cast<BlitPass*>(&getPass(PassType::Blit))->setToneMapExposure(exposure);
+            sceneExposure = max(exposure, 0.0f);
+        }
+
+        /// <summary>
+        /// The exposure that the camera's scene color is written with.
+        /// A camera without a render texture writes straight to the swapchain, which is never tone mapped, so it is not exposed either.
+        /// </summary>
+        [[nodiscard]] float resolveExposure(Camera const& camera) const noexcept
+        {
+            return (objectPool->getRenderTexture(camera.getRenderTextureHandle()) != nullptr) ? sceneExposure : 1.0f;
+        }
+
+        /// <summary>
+        /// The size in pixels of what the camera renders into. Never zero.
+        /// </summary>
+        [[nodiscard]] vec2 resolveViewportSize(Camera const& camera) const noexcept
+        {
+            const RenderTexture* renderTexture = objectPool->getRenderTexture(camera.getRenderTextureHandle());
+            const auto swapchain = renderer->getSwapchainDimensions();
+
+            const uint32_t width = (renderTexture != nullptr) ? renderTexture->getWidth() : swapchain.width;
+            const uint32_t height = (renderTexture != nullptr) ? renderTexture->getHeight() : swapchain.height;
+
+            return vec2(static_cast<float>(max(width, 1u)), static_cast<float>(max(height, 1u)));
         }
     };
 
@@ -1123,7 +1158,7 @@ namespace litl
 
     float RenderManager::getToneMapExposure() const noexcept
     {
-        return static_cast<BlitPass*>(&m_pImpl->getPass(PassType::Blit))->getToneMapExposure();
+        return m_pImpl->sceneExposure;
     }
 
     void RenderManager::releaseCameraTargets(Authority<ObjectPool> auth, CameraHandle camera) noexcept

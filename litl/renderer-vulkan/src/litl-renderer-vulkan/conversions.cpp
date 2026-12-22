@@ -184,6 +184,9 @@ namespace litl::vulkan
         case DataFormat::RG8_UNorm:
             return VkFormat::VK_FORMAT_R8G8_UNORM;
 
+        case DataFormat::RG16_UNorm:
+            return VkFormat::VK_FORMAT_R16G16_UNORM;
+
         case DataFormat::RG16_SFloat:
             return VkFormat::VK_FORMAT_R16G16_SFLOAT;
 
@@ -276,6 +279,9 @@ namespace litl::vulkan
             // Dual Channel
         case VkFormat::VK_FORMAT_R8G8_UNORM:
             return DataFormat::RG8_UNorm;
+
+        case VkFormat::VK_FORMAT_R16G16_UNORM:
+            return DataFormat::RG16_UNorm;
 
         case VkFormat::VK_FORMAT_R16G16_SFLOAT:
             return DataFormat::RG16_SFloat;
@@ -1788,6 +1794,7 @@ namespace litl::vulkan
         case VkFormat::VK_FORMAT_R16_SFLOAT:
         case VkFormat::VK_FORMAT_R32_SFLOAT:
         case VkFormat::VK_FORMAT_R8G8_UNORM:
+        case VkFormat::VK_FORMAT_R16G16_UNORM:
         case VkFormat::VK_FORMAT_R16G16_SFLOAT:
         case VkFormat::VK_FORMAT_R32G32_SFLOAT:
         case VkFormat::VK_FORMAT_BC7_UNORM_BLOCK:

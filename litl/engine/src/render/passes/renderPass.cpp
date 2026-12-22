@@ -258,7 +258,11 @@ namespace litl
                 }
 
                 command.colorAttachmentType = RenderAttachmentType::Supplied;
-                addColorAttachment(texture->getTextureResourceHandle(), renderView.view.clearColor);
+                // The background is scene color as well, so it is exposed like everything drawn on top of it.
+                const color clearColor = renderView.view.clearColor;
+                const color exposedClearColor{ clearColor.r() * renderView.exposure, clearColor.g() * renderView.exposure, clearColor.b() * renderView.exposure, clearColor.a() };
+
+                addColorAttachment(texture->getTextureResourceHandle(), exposedClearColor);
                 addTracked(texture->getTextureResourceHandle(), PassResourceAccess::ColorAttachment, options.colorLoadOp);
             }
             else

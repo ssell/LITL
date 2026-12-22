@@ -1,6 +1,9 @@
 #ifndef LITL_ENGINE_RENDER_STRUCTS_H__
 #define LITL_ENGINE_RENDER_STRUCTS_H__
 
+#include <cstddef>
+#include <cstdint>
+
 #include "litl-core/math/types.hpp"
 #include "litl-renderer/constants.hpp"
 
@@ -25,12 +28,22 @@ namespace litl
         mat4 viewMatrix{};
         mat4 projMatrix{};
         mat4 viewProjMatrix{};
+        mat4 invViewMatrix{};
+        mat4 invProjMatrix{};
+        mat4 invViewProjMatrix{};
         vec4 cameraPosition{};
+        vec2 viewportSize{};                // Pixels. The whole render target, not the camera viewport, which is only applied when blitting. 0 for shadow views.
+        vec2 invViewportSize{};             // 1 / viewportSize. 0 for shadow views.
         uint64_t shadowDataAddr{};
-        uint64_t padding{ 0ull };
+        float exposure{ 1.0f };             // Linear multiplier applied by every shader that writes scene color. See applyExposure in input.slang.
+        uint32_t padding{ 0u };
     };
 
+    // Must match PerPassData in input.slang. gbufferShader_tests.cpp compares every offset with the compiled shader.
+    static_assert(sizeof(RenderPerPassData) == 432);
     static_assert(sizeof(RenderPerPassData) % 16 == 0);
+    static_assert(offsetof(RenderPerPassData, cameraPosition) == 384);
+    static_assert(offsetof(RenderPerPassData, shadowDataAddr) == 416);
 
     /// <summary>
     /// Engine-provided data that maps an instance id (SV_InstanceID) to a

@@ -65,9 +65,9 @@ namespace litl
         void setToneMap(ToneMapper tonemapper) noexcept;
 
         /// <summary>
-        /// Sets the exposure value of the tone map used the final blit pass to pushes to the swapchain.
+        /// Sets the exposure that scene color is written with. It is applied by the passes that write scene color, ahead of the tone map in the final blit pass.
         /// </summary>
-        /// <param name="exposure"></param>
+        /// <param name="exposure">Linear multiplier. Negative values are clamped to 0.</param>
         void setToneMapExposure(float exposure) noexcept;
 
         /// <summary>
@@ -76,7 +76,7 @@ namespace litl
         [[nodiscard]] ToneMapper getToneMapper() const noexcept;
 
         /// <summary>
-        /// Returns the exposure currently being applied to the tonemapper.
+        /// Returns the exposure that scene color is currently being written with.
         /// </summary>
         [[nodiscard]] float getToneMapExposure() const noexcept;
 

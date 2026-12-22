@@ -18,6 +18,7 @@ namespace litl
         RenderMasked,
         RenderBlended,
         RenderBlendedPremultiply,
+        SkipExposure,
         Count
     };
 
@@ -25,7 +26,8 @@ namespace litl
         "LITL_SC_RENDER_OPAQUE",
         "LITL_SC_RENDER_MASKED",
         "LITL_SC_RENDER_BLENDED",
-        "LITL_SC_RENDER_BLENDED_PREMULTIPLY"
+        "LITL_SC_RENDER_BLENDED_PREMULTIPLY",
+        "LITL_SC_SKIP_EXPOSURE"
     };
 
     /// <summary>

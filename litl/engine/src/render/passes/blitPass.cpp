@@ -26,11 +26,10 @@ namespace litl
             uint32_t mode{ static_cast<uint32_t>(Mode::Color) };
             float zNear{ 0.0f };
             float zFar{ 0.0f };
-            float exposure{ 1.0f };         // Linear multiplier applied to the sampled color before passing to the tonemapper.
             uint32_t tonemapper{ static_cast<uint32_t>(ToneMapper::None) };
             uint32_t convertSRGB{ 0u };
 
-            [[nodiscard]] static BlitPushConstants create(RenderView const& renderView, Texture* color, Texture* depth, ToneMapper tonemapper, float exposure, bool convertSRGB) noexcept
+            [[nodiscard]] static BlitPushConstants create(RenderView const& renderView, Texture* color, Texture* depth, ToneMapper tonemapper, bool convertSRGB) noexcept
             {
                 BlitPushConstants pushConstants{};
 
@@ -52,7 +51,6 @@ namespace litl
                 }
 
                 pushConstants.tonemapper = static_cast<uint32_t>(tonemapper);
-                pushConstants.exposure = exposure;
                 pushConstants.convertSRGB = convertSRGB;
 
                 return pushConstants;
@@ -78,19 +76,9 @@ namespace litl
         m_tonemapper = tonemapper;
     }
 
-    void BlitPass::setToneMapExposure(float exposure) noexcept
-    {
-        m_tonemapExposure = max(exposure, 0.0f);
-    }
-
     ToneMapper BlitPass::getToneMapper() const noexcept
     {
         return m_tonemapper;
-    }
-
-    float BlitPass::getToneMapExposure() const noexcept
-    {
-        return m_tonemapExposure;
     }
 
     void BlitPass::process(RenderPassContext const& context) noexcept
@@ -135,7 +123,7 @@ namespace litl
                         continue;
                     }
 
-                    const BlitPushConstants pushConstants = BlitPushConstants::create(renderView, renderViewSources.color, renderViewSources.depth, m_tonemapper, m_tonemapExposure, m_requireManualSRGB);
+                    const BlitPushConstants pushConstants = BlitPushConstants::create(renderView, renderViewSources.color, renderViewSources.depth, m_tonemapper, m_requireManualSRGB);
 
                     m_pRenderer->cmdSetViewportAndScissor(context.commandBufferHandle, createSetViewportAndScissorCommand(renderView, true));
                     m_pRenderer->cmdBindGraphicsPipeline(context.commandBufferHandle, m_graphicsPipelineHandle);

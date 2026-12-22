@@ -690,6 +690,32 @@ namespace litl
             return true;
         }
 
+        /// <summary>
+        /// Is the fragment color used to scale the scene color already in the attachment (Multiply, Multiply2x, Screen)?
+        /// That scene color is already exposed, so exposing the fragment as well would apply it twice.
+        /// Derived from the blend factors and not the preset, so that it also holds for materials that set their own.
+        /// </summary>
+        [[nodiscard]] static bool blendScalesSceneColor(ColorBlendState const& blendState) noexcept
+        {
+            for (const auto& attachment : blendState.colorAttachmentBlendStates)
+            {
+                if (!attachment.attachmentBlendEnabled || (attachment.colorBlendOp == BlendOperationType::Min) || (attachment.colorBlendOp == BlendOperationType::Max))
+                {
+                    continue;           // Min and Max ignore the blend factors
+                }
+
+                if ((attachment.srcColorBlendFactor == BlendFactor::DstColor) ||
+                    (attachment.srcColorBlendFactor == BlendFactor::OneMinusDstColor) ||
+                    (attachment.dstColorBlendFactor == BlendFactor::SrcColor) ||
+                    (attachment.dstColorBlendFactor == BlendFactor::OneMinusSrcColor))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         void configureSpecConstants() noexcept
         {
             // Reflect spec constants
@@ -729,6 +755,11 @@ namespace litl
             if (descriptor.blendState.preset == MaterialBlendPreset::Premultiplied)
             {
                 setConstantBool(InternalSpecializationConstantNames[static_cast<uint32_t>(InternalSpecializationConstant::RenderBlendedPremultiply)], true);
+            }
+
+            if ((descriptor.blendState.mode == MaterialBlendMode::Transparent) && blendScalesSceneColor(descriptor.blendState.colorBlend))
+            {
+                setConstantBool(InternalSpecializationConstantNames[static_cast<uint32_t>(InternalSpecializationConstant::SkipExposure)], true);
             }
         }
 

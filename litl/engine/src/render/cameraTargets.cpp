@@ -14,12 +14,12 @@ namespace litl
         /// The definition of every camera target, indexed by CameraTargetId.
         ///
         /// Notes on formats:
-        ///     * GBuffer1 would ideally be RG16_UNorm, which is not yet a DataFormat. RG16_SFloat holds an octahedral normal in [-1, 1] well enough.
+        ///     * GBuffer1 holds an octahedral normal remapped to [0, 1], see encodeOctahedral in gbuffer.slang. UNorm spreads its precision evenly over the sphere.
         ///     * SsaoRaw/SsaoBlurred (R8_UNorm) as storage images need shaderStorageImageExtendedFormats.
         /// </summary>
         static constexpr std::array<CameraTargetDescriptor, CameraTargetCount> CameraTargetDescriptors{
             CameraTargetDescriptor{ .name = "GBuffer0",    .format = DataFormat::RGBA8_SRGB,       .usage = AttachmentUsage },
-            CameraTargetDescriptor{ .name = "GBuffer1",    .format = DataFormat::RG16_SFloat,      .usage = AttachmentUsage },
+            CameraTargetDescriptor{ .name = "GBuffer1",    .format = DataFormat::RG16_UNorm,       .usage = AttachmentUsage },
             CameraTargetDescriptor{ .name = "GBuffer2",    .format = DataFormat::RGBA8_UNorm,      .usage = AttachmentUsage },
             CameraTargetDescriptor{ .name = "GBuffer3",    .format = DataFormat::R11G11B10_UFloat, .usage = AttachmentUsage },
             CameraTargetDescriptor{ .name = "Velocity",    .format = DataFormat::RG16_SFloat,      .usage = AttachmentUsage },
