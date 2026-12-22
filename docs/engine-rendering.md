@@ -93,6 +93,7 @@ Beyond its `RenderTexture` (scene color + depth), a `Camera` view may own **inte
 - **Which targets** a camera gets is decided by its `CameraFeatureFlag`s (`Deferred`, `ObjectMotion`, `Ssao`, `Bloom`, `Taa`) via `getTargetsForFeatures`. Disabling a feature releases its targets; a camera with no features owns none. Until the deferred path and post stack exist, every camera has no features, so the registry is inert.
 - **Size** follows the camera's render texture (not its viewport), shifted by each target's `extentShift` (half-res targets round up).
 - **Lifetime**: `RenderManager::onRender` calls `acquire` for each `Camera` view after `writeViewData` and sets `RenderView::targets`; `DepthOnly` and `Shadow` views get none. Targets of a camera that stops rendering are released after a grace period (60 frames). `ObjectPool::destroyCamera` releases them immediately.
+- **G-buffer**: `GBufferTargets` lists the G-buffer targets in `SV_Target` order. The targets a `Deferred` camera owns, the attachments of the G-buffer pass, and its pipeline formats (`getGBufferRenderFormats`) all come from that list and the descriptor table, so they can't disagree.
 - **Resources**: each target is an engine `Texture` in the `ObjectPool`, in the texture table, and tracked by the `RenderManager`'s `ResourceStateTracker`. A resize goes through `Texture::resize`, which keeps the table slot but swaps the underlying resource, so the registry re-tracks it.
 - **TAA history**: `historyIndex` flips every frame the camera is acquired, and `historyValid` says whether the previous buffer holds last frame's result. It is false after creation, resize, a skipped frame, or `RenderManager::invalidateCameraHistory` (camera cuts).
 
@@ -131,7 +132,7 @@ Every pass derives from `PassBase` (`setup`, `destroy`, `process(RenderPassConte
 
 Graphics passes derive from `RenderPass`, which provides the shared steps:
 
-1. **`barrierAndBeginRender`** — resolve the view's color and depth attachments, emit the layout barriers, and begin dynamic rendering.
+1. **`barrierAndBeginRender`** — resolve the view's color and depth attachments from the pass's `RenderTargetOptions`, emit the layout barriers in one batch, and begin dynamic rendering. Color and depth have separate load and store ops. Setting `colorTargets` (e.g. to `GBufferTargets`) renders into those camera targets instead of scene color, where entry N is `SV_Target` N. See [Resource states](#resource-states) for where the barriers come from.
 2. **`compileRenderList`** — walk the view's sorted entities and merge consecutive entries with the same mesh, material, and index range into one `RenderPassItem` with an instance count. Because opaque entities are sorted by material then mesh, this turns most of a scene into instanced draws.
 3. **`drawRenderList`** — bind each item's pipeline and mesh only when they change, re-push the push constants only when the material properties address changes, and issue one `cmdDrawIndexed` per item with `firstInstance = instanceOffset`.
 
@@ -148,8 +149,8 @@ Push constants survive pipeline binds because every pipeline layout shares the s
 |------|-------|------------------|-------------|--------------|-------|
 | `ShadowPass` | `Shadow` | `Shadow` | depth: one pool layer | clear / store | Skips materials with `castsShadows == false`. Sets depth bias per view. Afterwards transitions each written layer to shader-read. |
 | `DepthOnlyPass` | `DepthOnly` | `DepthOnly` | depth: camera RT | clear / store | Opaque entities only. |
-| `ForwardOpaquePass` | `Camera` | `Color` | color + depth: camera RT | clear / color store, depth don't-care | Opaque and masked entities. Lit by `lit.slang`. |
-| `ForwardTransparentPass` | `Camera` | `Color` | color + depth: camera RT | load / color store, depth don't-care | Transparent entities, sorted back to front. |
+| `ForwardOpaquePass` | `Camera` | `Color` | color + depth: camera RT | clear / store | Opaque and masked entities. Lit by `lit.slang`. |
+| `ForwardTransparentPass` | `Camera` | `Color` | color + depth: camera RT | load / color store, depth read-only | Transparent entities, sorted back to front. They test against the opaque depth but never write it: depth is attached read-only, and transparent `Color` pipelines have depth writes disabled. |
 | `ComputeTestPass` | `Camera` with `Bloom` | none (compute) | scene color as a storage image | read / write in place | Temporary v0.5 smoke test that tints scene color. Remove before release. |
 | `BlitPass` | every view with a color or depth source | its own pipeline | swapchain color | clear / store | Exposure, tone mapping, and sRGB encode for color; a linearized-depth visualization for depth-only views. Uses each camera's viewport. |
 
@@ -172,7 +173,19 @@ Helpers for `recordView`:
 
 The pipeline is created lazily on the first frame the shader asset is loaded, so a pass silently skips frames until then.
 
-**Scene color is not tracked.** The tracker only knows the per-camera targets. The graphics passes move the render texture's color between layouts with fixed preset barriers, so a compute pass that touches scene color issues its own barriers and must hand it back in the `Color` layout, which is what `BlitPass`'s `Color → ShaderReadOnly` barrier expects. `ComputeTestPass` is the reference. This needs settling before the deferred lighting pass writes scene color from compute.
+### Resource states
+
+The `ResourceStateTracker` knows the layout and last access of every tracked texture. A pass says how it will use a texture (`PassResourceUse`), and the tracker emits only the barriers needed to get there from wherever the previous pass left it. No pass needs to know what ran before it.
+
+| Resource | Barriers |
+|----------|----------|
+| Render texture color and depth (scene color, scene depth) | Tracked. `RenderTexture` registers its components on create and re-registers them on resize. |
+| Camera targets | Tracked. Registered by the `CameraTargetRegistry`. |
+| Swapchain color and depth, shadow pool | Not tracked. Fixed `PipelineBarrier...` presets. |
+
+Graphics passes declare their attachments through `barrierAndBeginRender`, compute passes through `declareResources`, and `BlitPass` declares each view's source as `Sampled`. Never issue a manual barrier on a tracked texture, or the tracked state no longer matches the GPU.
+
+A `Clear` or `DontCare` load op discards the previous contents. Anything a later pass loads or samples must be stored: `ForwardOpaquePass` stores depth because `ForwardTransparentPass` tests against it.
 
 ### GPU timings
 

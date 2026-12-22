@@ -40,7 +40,7 @@ while (!window->shouldClose())
 
         renderer->cmdPipelineBarrier(cb, PipelineBarrierUndefinedToColor);
         renderer->cmdBeginRender(cb, BeginRenderCommand{                    // the texture table (set 0) is bound by the first pipeline bind
-            .color = { .clearColor = color(0.05f, 0.05f, 0.075f, 1.0f) }
+            .colorAttachments = { ColorAttachmentDescriptor{ .loadOp = LoadOperationType::Clear, .clearColor = color(0.05f, 0.05f, 0.075f, 1.0f) } }
         });
         renderer->cmdSetViewportAndScissor(cb, /* normalized full-screen */);
 
@@ -93,6 +93,10 @@ Handles survive backend resource churn (hot reload, recreation) because the *han
 
 The Vulkan backend requires a 1.4 device. `doesPhysicalDeviceSupportRequiredFeatures` rejects any physical device lacking one of the features `createRequiredFeaturesChain` enables, including: push descriptors, `synchronization2`, dynamic rendering, extended dynamic state, buffer device address, descriptor indexing (runtime descriptor arrays, partially-bound, sampled-image update-after-bind, non-uniform sampled-image indexing), shader draw parameters, sampler anisotropy, `shaderInt64`, and BC texture compression. The two functions must be kept in sync when a feature is added.
 
+### Validation
+
+Debug builds enable `VK_LAYER_KHRONOS_validation`, with synchronization validation controlled by `RendererConfiguration::enableSyncValidation`. A debug messenger that lives as long as the instance forwards warnings and errors to the logger, prefixed with `Vulkan Validation Error:`, so they appear in the engine log as well as the console. The layer stops repeating a given message after 10 occurrences.
+
 ### Build order
 
 Global resources are built in a fixed order, because each depends on the one before:
@@ -141,6 +145,15 @@ beginRender:
 ```
 
 Resetting "previous slot" resources at frame start is a tempting-but-wrong shortcut — the previous slot's GPU work may not have finished yet. Always reset the *current* slot's resources after its fence signals.
+
+### Attachments
+
+`BeginRenderCommand` describes what a rendering scope draws into:
+
+- **Color:** `colorAttachments` holds up to `constants::MaxColorAttachments` (8) entries, of which the first `colorAttachmentCount` are used. Entry N is `SV_Target` N, each with its own load op, store op and clear color. They must all be the same size. The swapchain can only be a single attachment.
+- **Depth:** `depthAttachment` has its own load and store ops. With `readOnly` set, depth is attached in the `DepthStencilReadOnly` layout, so it can be tested against (and sampled in the same scope) but not written. That needs pipelines with depth writes disabled, and a store op of `None`, since `Store` and `DontCare` both count as writes.
+
+A pipeline must be created with the same attachment count and formats, and with one blend state per color attachment.
 
 ### Submit and present
 
@@ -596,7 +609,7 @@ Inventory of things the renderer doesn't do yet, for context on the gaps:
 - **Cube maps** — descriptor and image-creation paths support them, but nothing in the engine creates one yet.
 - **Indirect draw and dispatch** — `vkCmdDrawIndirect` / `vkCmdDispatchIndirect` not exposed.
 - **GPU timing overlay** — timestamps are logged, not drawn on screen.
-- **Rendergraph** — the renderer schedules no barriers. The engine's `ResourceStateTracker` derives them for per-camera targets; everything else (scene color, shadow pool, swapchain) uses fixed preset barriers.
+- **Rendergraph** — the renderer schedules no barriers. The engine's `ResourceStateTracker` derives them for camera render textures and per-camera targets; the shadow pool and swapchain use fixed preset barriers.
 - **Async compute** — compute is recorded into the frame's graphics command buffer and runs on the graphics queue.
 - **MSAA / multisample resolve** — `MultisampleState` exists but the swapchain is single-sample.
 - **Texture hot reload** — `onTextureReload` is stubbed.
