@@ -41,6 +41,7 @@ Render
         upload    → PerFrameData, world matrices, PerPassData[], InstanceData[]
         targets   → acquire each camera view's CameraTargets
         passes    → Shadow → DepthOnly → ForwardOpaque → ForwardTransparent → TestCompute → Blit
+                    (all inside a "Frame" GPU timestamp scope, one nested scope per pass)
 ```
 
 The order inside the `PreRender` pre-group matters:
@@ -172,6 +173,18 @@ Helpers for `recordView`:
 The pipeline is created lazily on the first frame the shader asset is loaded, so a pass silently skips frames until then.
 
 **Scene color is not tracked.** The tracker only knows the per-camera targets. The graphics passes move the render texture's color between layouts with fixed preset barriers, so a compute pass that touches scene color issues its own barriers and must hand it back in the `Color` layout, which is what `BlitPass`'s `Color → ShaderReadOnly` barrier expects. `ComputeTestPass` is the reference. This needs settling before the deferred lighting pass writes scene color from compute.
+
+### GPU timings
+
+`RenderManager` wraps the whole frame in a `"Frame"` timestamp scope and runs every pass through `processPass`, which opens a scope named by `getPassName(PassType)`. A new pass gets a timing simply by being called through `processPass`; a pass that wants finer detail can open its own nested scopes with `Renderer::cmdBeginGpuScope` / `cmdEndGpuScope`.
+
+Results arrive `framesInFlight` frames late (see the renderer reference). Set `EngineConfiguration::gpuTimingLogIntervalSeconds` above 0 to log one line per interval with each scope's average, for example:
+
+```
+GPU ms (average of 600 frames): Frame 1.917 | Shadow 0.615 | DepthOnly 0.054 | ForwardOpaque 1.194 | ...
+```
+
+The Sponza sample logs every 5 seconds. Code that wants the numbers directly (an overlay, a benchmark) reads `Renderer::getGpuTimings()`.
 
 ### Material variants
 
@@ -429,6 +442,7 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 - **Shadow debug views.** Cascade visualization is a commented-out block in `lit.slang`, not a runtime toggle.
 - **Light direction lags by a frame.** `DirectionalLightSystem` runs in `LateUpdate` and reads world matrices that are only recomputed in `PreRender`, so the light uses last frame's transform. Invisible for a static sun, but visible on a light rotated every frame.
 - **`DirectionalLightData::shadowIndex`** is reserved and always null; the camera → light link is `ShadowRenderViewData::lightIndex`.
+- **A GPU timing overlay.** Pass timings are only logged.
 
 ---
 

@@ -119,6 +119,7 @@ The renderer keeps `framesInFlight` slots (`RendererConfiguration` suggests 1–
 - **Descriptor set allocator** — pool used for transient descriptor allocations this frame.
 - **Destruction queue** — resources whose destruction was deferred while this slot was current.
 - **Texture table set** — this slot's copy of the bindless texture table (see [Bindless textures](#bindless-textures)).
+- **Timestamp query pool** — this slot's GPU timestamp queries (see [GPU timestamps](#gpu-timestamps)).
 - **Depth texture** — the swapchain-sized depth attachment for this slot.
 
 The slot index cycles every frame: `slot = frameCount % framesInFlight`. With two slots, by the time we return to slot 0 again, the GPU has had two frames' worth of time to finish slot 0's previous work.
@@ -132,6 +133,7 @@ beginRender:
     wait on current slot's fence    <-- blocks until last use of this slot is done
     process current slot's destruction queue
     flush pending texture table writes into the current slot's set
+    read back current slot's timestamps (recorded framesInFlight frames ago)
     free current slot's staging buffers/textures, reset its descriptor allocator
                                     <-- safe now: GPU is finished with them
     acquire swapchain image
@@ -145,6 +147,28 @@ Resetting "previous slot" resources at frame start is a tempting-but-wrong short
 `submitCommands` and `endRender` are typically called together at frame end. The first uses `vkQueueSubmit2` with the current slot's fence and the image-acquire/render-complete semaphores. The second calls `vkQueuePresentKHR` on the present queue.
 
 `endRender` also handles swapchain-out-of-date/suboptimal results by triggering a recreation. Recreation walks the swapchain destroy-create cycle and rebuilds per-image sync info.
+
+### GPU timestamps
+
+Named, nestable scopes measure GPU time:
+
+```cpp
+auto cb = renderer->cmdBeginFrame();            // also resets this slot's query pool
+renderer->cmdBeginGpuScope(cb, "Frame");
+    renderer->cmdBeginGpuScope(cb, "Shadow");
+    // ... record the pass ...
+    renderer->cmdEndGpuScope(cb);
+renderer->cmdEndGpuScope(cb);
+// ...
+GpuTimings timings = renderer->getGpuTimings(); // { frameCount, span<GpuScopeTiming{ name, milliseconds, depth }> }
+```
+
+- **One `TimestampQueryPool` per frame in flight**, holding `2 × RendererConfiguration::maxGpuTimestampScopes` queries (default 64 scopes; 0 disables timestamps). Each scope owns a begin and an end query. Scopes past the capacity are dropped with a warning, but still balance their end so the nesting stays right.
+- **Frame command buffer only.** The pool is reset with `vkCmdResetQueryPool` at the start of `cmdBeginFrame`, so scopes are recorded only into the frame's command buffer; calls with any other command buffer are ignored. Scope names must outlive the renderer (string literals).
+- **Read back without stalling.** `submitCommands` marks the slot's queries as submitted. When the slot comes around again, `beginRender` reads them after the fence wait with `vkGetQueryPoolResults` (64-bit, with availability, no wait), so `getGpuTimings` always reports the frame `framesInFlight` frames ago. The span stays valid until the next `beginRender`.
+- **What a scope measures.** Timestamps are written with `vkCmdWriteTimestamp2` at `ALL_COMMANDS`: each is taken once everything recorded before it has finished. Sibling scopes therefore don't overlap, and consecutive scopes add up to their parent.
+- **Conversion.** Tick differences are masked to the graphics queue family's `timestampValidBits` (handles counter wrap-around) and scaled by `VkPhysicalDeviceLimits::timestampPeriod`. If the queue reports 0 valid bits, timestamps are disabled with a warning.
+- The bookkeeping (query indices, nesting, tick conversion) is the backend-independent `GpuTimestampScopes` in `litl-renderer/gpuTimestampScopes.hpp`, covered by Catch2 tests.
 
 ---
 
@@ -571,7 +595,7 @@ Inventory of things the renderer doesn't do yet, for context on the gaps:
 - **GPU mipmap generation** — multi-mip textures are supported, but mips must be generated CPU-side (as the importer does) and uploaded via regions; there's no blit-based generation.
 - **Cube maps** — descriptor and image-creation paths support them, but nothing in the engine creates one yet.
 - **Indirect draw and dispatch** — `vkCmdDrawIndirect` / `vkCmdDispatchIndirect` not exposed.
-- **GPU timestamps** — no query pools; pass costs can't be measured on the GPU yet.
+- **GPU timing overlay** — timestamps are logged, not drawn on screen.
 - **Rendergraph** — the renderer schedules no barriers. The engine's `ResourceStateTracker` derives them for per-camera targets; everything else (scene color, shadow pool, swapchain) uses fixed preset barriers.
 - **Async compute** — compute is recorded into the frame's graphics command buffer and runs on the graphics queue.
 - **MSAA / multisample resolve** — `MultisampleState` exists but the swapchain is single-sample.
