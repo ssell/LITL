@@ -51,6 +51,7 @@ namespace litl
         ShaderModuleHandle computeHandle{};
 
         std::vector<MaterialPropertyBlockPointer> dirtyPropertyBlocks;
+        bool hasGBufferEntryPoint{ false };
 
         RenderAttachmentFormats renderSceneFormats{};
         uint32_t frameInFlightIndex{ 0u }; 
@@ -459,6 +460,9 @@ namespace litl
 
         bool createGraphicsInternals() noexcept
         {
+            const auto* fragmentReflection = fragmentHandle.isValid() ? renderer->getShaderReflection(fragmentHandle) : nullptr;
+            hasGBufferEntryPoint = (fragmentReflection != nullptr) && fragmentReflection->getEntryPoint(GBufferEntryPointName).has_value();
+
             // Specialization constants must be set prior to the graphics pipeline(s) being created.
             configureSpecConstants();
 
@@ -528,6 +532,27 @@ namespace litl
             return true;
         }
 
+        [[nodiscard]] bool supportsVariant(MaterialVariantType type) const noexcept
+        {
+            switch (type)
+            {
+            case MaterialVariantType::GBuffer:
+                return hasGBufferEntryPoint && (descriptor.blendState.mode != MaterialBlendMode::Transparent);
+
+            case MaterialVariantType::Shadow:
+                return descriptor.castsShadows;
+
+            case MaterialVariantType::Color:
+            case MaterialVariantType::DepthOnly:
+                return true;
+
+            case MaterialVariantType::Count:
+                break;
+            }
+
+            return false;
+        }
+
         GraphicsPipelineHandle createGraphicsPipeline(MaterialVariantType type, RenderAttachmentFormats const& attachmentFormats) noexcept
         {
             GraphicsPipelineHandle graphicsPipelineHandle = getGraphicsPipelineHandle(type, attachmentFormats);
@@ -537,6 +562,11 @@ namespace litl
                 return graphicsPipelineHandle;
             }
 
+            if (!supportsVariant(type))
+            {
+                return {};
+            }
+
             if (vertexHandle.isValid() && fragmentHandle.isValid())
             {
                 // --- Base Graphics Pipeline Descriptor
@@ -544,9 +574,11 @@ namespace litl
                 GraphicsPipelineDescriptor graphicsPipelineDescriptor{};
                 graphicsPipelineDescriptor.vertex = PipelineShaderDescriptor{ .handle = vertexHandle, .stage = ShaderStage::Vertex, .entryPoint = descriptor.vertexShader.entryPoint };
                 
-                if (type == MaterialVariantType::Color)
+                if ((type == MaterialVariantType::Color) || (type == MaterialVariantType::GBuffer))
                 {
-                    graphicsPipelineDescriptor.fragment = PipelineShaderDescriptor{ .handle = fragmentHandle, .stage = ShaderStage::Fragment, .entryPoint = descriptor.fragmentShader.entryPoint }; 
+                    const std::string fragmentEntryPoint = (type == MaterialVariantType::GBuffer) ? std::string(GBufferEntryPointName) : descriptor.fragmentShader.entryPoint;
+
+                    graphicsPipelineDescriptor.fragment = PipelineShaderDescriptor{ .handle = fragmentHandle, .stage = ShaderStage::Fragment, .entryPoint = fragmentEntryPoint };
                     graphicsPipelineDescriptor.geometry = PipelineShaderDescriptor{ .handle = geometryHandle, .stage = ShaderStage::Geometry, .entryPoint = descriptor.geometryShader.entryPoint };
                     graphicsPipelineDescriptor.tessellationControl = PipelineShaderDescriptor{ .handle = tessellationControlHandle, .stage = ShaderStage::TessellationControl, .entryPoint = descriptor.tessellationControlShader.entryPoint }; 
                     graphicsPipelineDescriptor.tessellationEvaluation = PipelineShaderDescriptor{ .handle = tessellationEvaluationHandle, .stage = ShaderStage::TessellationEvaluation, .entryPoint = descriptor.tessellationEvaluationShader.entryPoint };
@@ -562,7 +594,7 @@ namespace litl
                     // TODO this needs to be changed for alpha mask, etc.
                 }
 
-                if (type == MaterialVariantType::Color)
+                if ((type == MaterialVariantType::Color) || (type == MaterialVariantType::GBuffer))
                 {
                     graphicsPipelineDescriptor.renderTargets.colorAttachmentCount = attachmentFormats.colorCount;
                     graphicsPipelineDescriptor.renderTargets.colorAttachments = attachmentFormats.colors;
@@ -1285,6 +1317,11 @@ namespace litl
     void Material::toggleFrequentDataUpdateSeparation(bool enabled) noexcept
     {
         m_pImpl->properties.toggleTier3DataSeparation(enabled);
+    }
+
+    bool Material::supportsVariant(MaterialVariantType type) const noexcept
+    {
+        return m_pImpl->supportsVariant(type);
     }
 
     GraphicsPipelineHandle Material::getGraphicsPipelineHandle(MaterialVariantType type, RenderAttachmentFormats const& attachmentFormats, bool createIfMissing) const noexcept

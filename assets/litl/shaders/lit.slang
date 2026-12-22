@@ -1,7 +1,10 @@
 // -----------------------------------------------------------------------------------------
 // lit.slang
-// Applies tint, textures, and lighting. Note: there currently is no lighting in LITL so it
-// simply modifes the final color value by the model normal.y to give the illusion.
+// Physically based surface with textures and lighting.
+//
+// There is one fragment entry point per rendering path. Both build the surface with buildSurface, so they always agree on it:
+//     fragmentMain    - Forward. Shades the surface and writes scene color.
+//     fragmentGBuffer - Deferred. Writes the surface to the G-buffer, to be shaded later. See Material::GBufferEntryPointName.
 // -----------------------------------------------------------------------------------------
 
 import litl.library;
@@ -64,13 +67,8 @@ VertexOutput vertexMain(VertexInput input, uint globalInstanceId: SV_VulkanInsta
 }
 
 // -----------------------------------------------------------------------------------------
-// Fragment Shader
+// Surface (shared by every fragment entry point)
 // -----------------------------------------------------------------------------------------
-
-struct FragmentOutput
-{
-    float4 color : SV_Target;
-};
 
 float3 buildSurfaceNormal(in VertexOutput input, in MaterialProperties matProps, bool isFrontFace)
 {
@@ -97,36 +95,62 @@ float3 buildSurfaceNormal(in VertexOutput input, in MaterialProperties matProps,
     return Nw;
 }
 
-SurfaceData buildSurfaceFromMaterial(in MaterialProperties matProps, float2 uv)
+/**
+ * Resolves the material at this fragment. Discards the fragment if it is cut out by alpha masking.
+ */
+SurfaceData buildSurface(in VertexOutput input, bool isFrontFace, out float alpha)
 {
-    SurfaceData surface;
+    const MaterialProperties matProps = _pc.getMaterial(input.materialSlot);
+    const float4 baseColor = sampleGlobalTexture(matProps.baseColor, input.uv) * matProps.tint;
 
-    surface.occlusion = sampleGlobalTexture(matProps.occlusionMap, uv).r * matProps.occlusionFactor;
-    surface.roughness = sampleGlobalTexture(matProps.roughnessMap, uv).r * matProps.roughnessFactor;
-    surface.metallic = sampleGlobalTexture(matProps.metallicMap, uv).r * matProps.metallicFactor;
-    surface.emissive = sampleGlobalTexture(matProps.emissiveMap, uv).rgb * matProps.emissiveColor.rgb * matProps.emissiveStrength;
+    if (LITL_SC_RENDER_MASKED && (baseColor.a < matProps.alphaCutoff))
+    {
+        discard;
+    }
+
+    SurfaceData surface;
+    surface.normal    = buildSurfaceNormal(input, matProps, isFrontFace);
+    surface.toView    = normalize(_pc.passData.cameraPosition.xyz - input.positionWS);
+    surface.baseColor = baseColor.rgb;
+    surface.occlusion = sampleGlobalTexture(matProps.occlusionMap, input.uv).r * matProps.occlusionFactor;
+    surface.roughness = sampleGlobalTexture(matProps.roughnessMap, input.uv).r * matProps.roughnessFactor;
+    surface.metallic  = sampleGlobalTexture(matProps.metallicMap, input.uv).r * matProps.metallicFactor;
+    surface.emissive  = sampleGlobalTexture(matProps.emissiveMap, input.uv).rgb * matProps.emissiveColor.rgb * matProps.emissiveStrength;
+
+    alpha = baseColor.a;
 
     return surface;
 }
+
+// -----------------------------------------------------------------------------------------
+// Fragment Shader - Deferred
+// -----------------------------------------------------------------------------------------
+
+[shader("fragment")]
+GBufferOutput fragmentGBuffer(VertexOutput input, bool isFrontFace: SV_IsFrontFace)
+{
+    float alpha;            // Only used for masking, which buildSurface already did. Blended materials are always forward.
+    const SurfaceData surface = buildSurface(input, isFrontFace, alpha);
+
+    return packGBuffer(surface, _pc.passData);
+}
+
+// -----------------------------------------------------------------------------------------
+// Fragment Shader - Forward
+// -----------------------------------------------------------------------------------------
+
+struct FragmentOutput
+{
+    float4 color : SV_Target;
+};
 
 [shader("fragment")]
 FragmentOutput fragmentMain(VertexOutput input, bool isFrontFace: SV_IsFrontFace)
 {
     FragmentOutput output = (FragmentOutput)0;
 
-    const MaterialProperties matProps = _pc.getMaterial(input.materialSlot);
-    const float4 texColor = sampleGlobalTexture(matProps.baseColor, input.uv);
-    const float4 baseColor = texColor * matProps.tint;
-    
-    if (LITL_SC_RENDER_MASKED && (baseColor.a < matProps.alphaCutoff))
-    {
-        discard;
-    }
-
-    SurfaceData surface = buildSurfaceFromMaterial(matProps, input.uv);
-    surface.normal    = buildSurfaceNormal(input, matProps, isFrontFace);
-    surface.toView    = normalize(_pc.passData.cameraPosition.xyz - input.positionWS);
-    surface.baseColor = baseColor.rgb;
+    float alpha;
+    const SurfaceData surface = buildSurface(input, isFrontFace, alpha);
 
     ShadowInputs shadowInput;
     shadowInput.data = _pc.passData.shadowData;
@@ -138,11 +162,11 @@ FragmentOutput fragmentMain(VertexOutput input, bool isFrontFace: SV_IsFrontFace
     const float3 ambient  = shadeAmbient(_pc.lightData, surface);
     const float3 color    = lighting + ambient + surface.emissive;
 
-    output.color = float4(applyExposure(color, _pc.passData), baseColor.a);
+    output.color = float4(applyExposure(color, _pc.passData), alpha);
 
     if (LITL_SC_RENDER_BLENDED_PREMULTIPLY)
     {
-        output.color.rgb *= baseColor.a;
+        output.color.rgb *= alpha;
     }
 
     // --- DEBUG - Output cascade indices ---

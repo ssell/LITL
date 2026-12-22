@@ -6,6 +6,7 @@
 module gbuffer;
 
 import input;
+import brdf;
 
 // The functions below are mirrored in tests/src/litl-engine/render/gbufferShader_tests.cpp. Change both together.
 
@@ -87,4 +88,35 @@ public float3 decodeOctahedral(float2 encoded)
     const float z = 1.0f - abs(e.x) - abs(e.y);
     const float2 xy = e - (signNotZero(e) * max(-z, 0.0f));
     return normalize(float3(xy, z));
+}
+
+// -----------------------------------------------------------------------------------------
+// Surface Packing
+// -----------------------------------------------------------------------------------------
+
+// The largest finite value of the 10-bit blue channel of R11G11B10_UFloat.
+static const float MAX_R11G11B10 = 64512.0f;
+
+// Entry N is written to GBufferTargets[N] in cameraTargets.hpp. The formats are in cameraTargets.cpp.
+public struct GBufferOutput
+{
+    public float4 target0 : SV_Target0;         // rgb = base color (linear here, the format encodes to sRGB), a = material occlusion
+    public float2 target1 : SV_Target1;         // Octahedral world-space normal
+    public float4 target2 : SV_Target2;         // r = roughness, g = metallic, ba = reserved for the shading model and flags
+    public float3 target3 : SV_Target3;         // Emissive, already exposed
+};
+
+/**
+ * Packs a surface for the G-buffer. SurfaceData::toView is not stored, as it follows from the position.
+ */
+public GBufferOutput packGBuffer(in SurfaceData surface, PerPassData* passData)
+{
+    GBufferOutput output;
+
+    output.target0 = float4(surface.baseColor, surface.occlusion);
+    output.target1 = encodeOctahedral(surface.normal);
+    output.target2 = float4(surface.roughness, surface.metallic, 0.0f, 0.0f);
+    output.target3 = clamp(applyExposure(surface.emissive, passData), 0.0f, MAX_R11G11B10);
+
+    return output;
 }

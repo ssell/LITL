@@ -38,6 +38,7 @@ namespace litl
         Color = 0u,
         DepthOnly = 1u,
         Shadow = 2u,
+        GBuffer = 3u,
         Count
     };
 
@@ -129,6 +130,12 @@ namespace litl
         static constexpr std::string_view MaterialPropertiesStructName = "materialProperties";
         static constexpr StringId MaterialPropertiesStructHashedName = StringId(MaterialPropertiesStructName);
 
+        /// <summary>
+        /// The name of the optional fragment entry point that writes the surface to the G-buffer instead of shading it.
+        /// It must be in the same shader as the fragment entry point named by the material. Without it, the material is always rendered forward.
+        /// </summary>
+        static constexpr std::string_view GBufferEntryPointName = "fragmentGBuffer";
+
         Material();
         Material(Material&& other) noexcept;
         Material& operator=(Material&& other) noexcept;
@@ -176,7 +183,15 @@ namespace litl
         void toggleFrequentDataUpdateSeparation(bool enabled) noexcept;
 
         /// <summary>
+        /// Returns true if the material can be rendered with the variant.
+        ///
+        /// GBuffer requires an opaque or masked material whose shader has a GBufferEntryPointName entry point, and Shadow requires a material that casts shadows.
+        /// </summary>
+        [[nodiscard]] bool supportsVariant(MaterialVariantType type) const noexcept;
+
+        /// <summary>
         /// Retrieves the Graphics Pipeline associated with this material.
+        /// Returns an invalid handle if the material does not support the variant (see supportsVariant).
         /// </summary>
         [[nodiscard]] GraphicsPipelineHandle getGraphicsPipelineHandle(MaterialVariantType type, RenderAttachmentFormats const& attachmentFormats, bool createIfMissing) const noexcept;
 
