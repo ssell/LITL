@@ -363,7 +363,7 @@ namespace litl::vulkan
             {
                 specConstantData.vkSpecEntries.push_back(VkSpecializationMapEntry{
                     .constantID = entry.id,
-                    .offset = static_cast<uint32_t>(totalByteSize),
+                    .offset = static_cast<uint32_t>(offset),
                     .size = entry.size
                     });
 

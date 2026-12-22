@@ -277,6 +277,44 @@ namespace litl::vulkan
         return VK_FALSE;
     }
 
+    [[nodiscard]] VkDebugUtilsMessengerCreateInfoEXT createDebugMessengerCreateInfo() noexcept
+    {
+        return VkDebugUtilsMessengerCreateInfoEXT{
+            .sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT,
+            .pNext = nullptr,
+            .flags = 0u,
+            .messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT,
+            .messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT,
+            .pfnUserCallback = vulkanDebugCallback,
+            .pUserData = nullptr
+        };
+    }
+
+    /// <summary>
+    /// Creates the messenger that forwards validation messages to the logger for the lifetime of the instance.
+    /// Failure is not fatal: without a messenger, the validation layer prints to standard out.
+    /// </summary>
+    void createDebugMessenger([[maybe_unused]] RendererContext& context) noexcept
+    {
+        if constexpr (LITL_DEBUG)
+        {
+            if (vkCreateDebugUtilsMessengerEXT == nullptr)
+            {
+                logWarning("VK_EXT_debug_utils is not available. Vulkan validation messages will not be logged.");
+                return;
+            }
+
+            const VkDebugUtilsMessengerCreateInfoEXT createInfo = createDebugMessengerCreateInfo();
+            const VkResult result = vkCreateDebugUtilsMessengerEXT(context.device.vkInstance, &createInfo, nullptr, &context.device.vkDebugMessenger);
+
+            if (result != VK_SUCCESS)
+            {
+                logWarning("Failed to create Vulkan debug messenger with result ", result, ". Vulkan validation messages will not be logged.");
+                context.device.vkDebugMessenger = VK_NULL_HANDLE;
+            }
+        }
+    }
+
     /// <summary>
     /// Creates the Vulkan instance that we will use.
     /// </summary>
@@ -312,15 +350,9 @@ namespace litl::vulkan
             .pSettings = layerSettingsExt
         };
 
-        const VkDebugUtilsMessengerCreateInfoEXT debugMessengerCreateInfo{
-            .sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT,
-            .pNext = &layerExtSettings,
-            .flags = 0u,
-            .messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT,
-            .messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT,
-            .pfnUserCallback = vulkanDebugCallback,
-            .pUserData = nullptr
-        };
+        // Chained into the instance, this only reports on vkCreateInstance and vkDestroyInstance. Everything in between is covered by createDebugMessenger.
+        VkDebugUtilsMessengerCreateInfoEXT debugMessengerCreateInfo = createDebugMessengerCreateInfo();
+        debugMessengerCreateInfo.pNext = &layerExtSettings;
 
         VkInstanceCreateInfo createInfo{
             .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
@@ -349,6 +381,8 @@ namespace litl::vulkan
 
         // populate instance-level functions
         volkLoadInstance(context.device.vkInstance);
+
+        createDebugMessenger(context);
 
         return true;
     }
@@ -1216,6 +1250,13 @@ namespace litl::vulkan
         {
             vkDestroyDevice(context.device.vkDevice, nullptr);
             context.device.vkDevice = VK_NULL_HANDLE;
+        }
+
+        // Destroyed as late as possible, so that errors from the rest of the teardown are still logged.
+        if (context.device.vkDebugMessenger != VK_NULL_HANDLE)
+        {
+            vkDestroyDebugUtilsMessengerEXT(context.device.vkInstance, context.device.vkDebugMessenger, nullptr);
+            context.device.vkDebugMessenger = VK_NULL_HANDLE;
         }
 
         if (context.device.vkInstance != VK_NULL_HANDLE)

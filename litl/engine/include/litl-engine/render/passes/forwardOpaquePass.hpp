@@ -16,7 +16,7 @@ namespace litl
 
     private:
 
-        void render(CommandBufferHandle commandBufferHandle, RenderView const& renderView, RenderPushConstants viewPushConstants) noexcept;
+        void render(RenderPassContext const& context, RenderView const& renderView) noexcept;
     };
 }
 

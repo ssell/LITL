@@ -11,7 +11,7 @@ namespace litl
         {
             if (renderView.type == RenderViewType::Shadow)
             {
-                render(context.commandBufferHandle, renderView, context.pushConstants);
+                render(context, renderView);
             }
         }
 
@@ -38,20 +38,20 @@ namespace litl
         }
     }
 
-    void ShadowPass::render(CommandBufferHandle commandBufferHandle, RenderView const& renderView, RenderPushConstants viewPushConstants) noexcept
+    void ShadowPass::render(RenderPassContext const& context, RenderView const& renderView) noexcept
     {
         constexpr RenderTargetOptions renderTargetOptions{
-            .loadOp = LoadOperationType::Clear,
-            .colorStoreOp = StoreOperationType::DontCare,
+            .depthLoadOp = LoadOperationType::Clear,
             .depthStoreOp = StoreOperationType::Store,
             .hasColorAttachment = false,
             .hasDepthAttachment = true
         };
 
+        RenderPushConstants viewPushConstants = context.pushConstants;
         viewPushConstants.perPassDataAddr = renderView.perPassDataAddr;
         viewPushConstants.instanceDataAddr = renderView.opaqueInstanceDataAddr;
 
-        if (barrierAndBeginRender(commandBufferHandle, renderView, renderTargetOptions))
+        if (barrierAndBeginRender(context, renderView, renderTargetOptions))
         {
             constexpr SetViewportAndScissorCommand setViewportScissorCmd{
                 .setViewport = SetViewportCommand {
@@ -70,24 +70,21 @@ namespace litl
                 }
             };
 
-            m_pRenderer->cmdSetViewportAndScissor(commandBufferHandle, setViewportScissorCmd);
-            m_pRenderer->cmdSetDepthBias(commandBufferHandle, renderView.shadowBias.depthBiasConstantFactor, renderView.shadowBias.depthBiasClamp, renderView.shadowBias.depthBiasSlopeFactor);
+            m_pRenderer->cmdSetViewportAndScissor(context.commandBufferHandle, setViewportScissorCmd);
+            m_pRenderer->cmdSetDepthBias(context.commandBufferHandle, renderView.shadowBias.depthBiasConstantFactor, renderView.shadowBias.depthBiasClamp, renderView.shadowBias.depthBiasSlopeFactor);
 
             if (compileRenderList(renderView.sortedOpaqueEntities))
             {
-                drawRenderList(commandBufferHandle, viewPushConstants, DrawListOptions{ .requiresMaterialProperties = false });
+                drawRenderList(context.commandBufferHandle, viewPushConstants, DrawListOptions{ .requiresMaterialProperties = false });
             }
 
-            m_pRenderer->cmdEndRender(commandBufferHandle);
+            m_pRenderer->cmdEndRender(context.commandBufferHandle);
         }
     }
 
     GraphicsPipelineHandle ShadowPass::resolveGraphicsPipelineHandle(Material* material) const noexcept
     {
-        constexpr RenderAttachmentFormats formats{
-            .color = DataFormat::Undefined,
-            .depth = DataFormat::D32_SFloat
-        };
+        constexpr RenderAttachmentFormats formats = RenderAttachmentFormats::depthOnly(DataFormat::D32_SFloat);
 
         return material->getGraphicsPipelineHandle(MaterialVariantType::Shadow, formats, true);
     }

@@ -1,12 +1,14 @@
 #ifndef LITL_ENGINE_RENDER_PASS_H__
 #define LITL_ENGINE_RENDER_PASS_H__
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <span>
 #include <vector>
 
 #include "litl-engine/render/passes/passBase.hpp"
+#include "litl-engine/render/cameraTargets.hpp"
 #include "litl-engine/render/renderableEntity.hpp"
 #include "litl-engine/render/passes/renderPassItem.hpp"
 #include "litl-renderer/commands/beginRenderCommand.hpp"
@@ -39,26 +41,43 @@ namespace litl
         };
 
         /// <summary>
-        /// The resolved attachments for one RenderView's rendering scope, plus the barriers that must be in place.
+        /// The resolved attachments for one RenderView's rendering scope, plus what must be in place before it begins.
+        ///
+        /// Render texture components and camera targets are tracked, so they are declared as uses and the ResourceStateTracker works out their barriers.
+        /// The swapchain and the shadow pool are not tracked, and use the preset barriers.
         /// </summary>
         struct RenderTargetSetup
         {
-            static constexpr uint32_t MaxBarriers{ 2u };        // color + depth for now
-            BeginRenderCommand beginRenderCmd{};
-            std::array<PipelineBarrierCommand, MaxBarriers> pipelineBarrierCmds{};
-            uint32_t barrierCount{ 0u };                        // number of barriers between [0, MaxBarriers]
-            bool targetsSwapchain{ false };
-            bool valid{ false };
+            static constexpr uint32_t MaxAttachments{ constants::MaxColorAttachments + 1u };        // colors + depth
 
-            [[nodiscard]] std::span<PipelineBarrierCommand const> getPipelineBarrierCmds() const noexcept;
+            BeginRenderCommand beginRenderCmd{};
+            std::array<PassResourceUse, MaxAttachments> trackedUses{};
+            uint32_t trackedUseCount{ 0u };
+            std::array<PipelineBarrierCommand, 2u> untrackedBarriers{};                             // swapchain color + (swapchain or shadow) depth
+            uint32_t untrackedBarrierCount{ 0u };
+            bool valid{ false };
         };
 
         struct RenderTargetOptions
         {
-            LoadOperationType loadOp{ LoadOperationType::Clear };
+            /// <summary>
+            /// The camera targets to render into, where entry N is SV_Target N (e.g. GBufferTargets).
+            /// If empty, then the scene color (or the swapchain for views without a render texture) is the only color attachment.
+            /// Scene color clears to the view's clear color, and camera targets clear to zero.
+            /// </summary>
+            std::span<CameraTargetId const> colorTargets{};
+
+            LoadOperationType colorLoadOp{ LoadOperationType::Clear };
             StoreOperationType colorStoreOp{ StoreOperationType::Store };
-            StoreOperationType depthStoreOp{ StoreOperationType::DontCare };
-            PipelineBarrierCommand const* depthBarrierOverride{ nullptr };
+            LoadOperationType depthLoadOp{ LoadOperationType::Clear };
+            StoreOperationType depthStoreOp{ StoreOperationType::Store };
+
+            /// <summary>
+            /// Test against the depth without writing it. Requires a depthLoadOp of Load, and pipelines with depth writes disabled. Ignores depthStoreOp.
+            /// Views that render to the swapchain or shadow pool depth stay in the writable layout, as their barriers are not tracked.
+            /// </summary>
+            bool depthReadOnly{ false };
+
             bool hasColorAttachment{ true };
             bool hasDepthAttachment{ true };
         };
@@ -68,7 +87,7 @@ namespace litl
             bool requiresMaterialProperties{ true };
         };
 
-        [[nodiscard]] bool barrierAndBeginRender(CommandBufferHandle commandBufferHandle, RenderView const& renderView, RenderTargetOptions const& renderTargetOptions) noexcept;
+        [[nodiscard]] bool barrierAndBeginRender(RenderPassContext const& context, RenderView const& renderView, RenderTargetOptions const& renderTargetOptions) noexcept;
         [[nodiscard]] virtual GraphicsPipelineHandle resolveGraphicsPipelineHandle(Material* material) const noexcept;
         [[nodiscard]] bool compileRenderList(std::span<RenderableEntity const> entities) noexcept;
         [[nodiscard]] bool createRenderPassItems(RenderableEntity entity, uint32_t instanceOffset) noexcept;
@@ -85,6 +104,7 @@ namespace litl
         ObjectPool* m_pObjectPool{ nullptr };
         std::vector<RenderPassItem> m_renderPassItems;
         std::vector<RenderViewSources> m_renderViewSourcesScratch;
+        std::vector<PipelineBarrierCommand> m_barrierScratch;
 
     private:
 

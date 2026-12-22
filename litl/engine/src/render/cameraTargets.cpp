@@ -42,13 +42,28 @@ namespace litl
         return CameraTargetDescriptors[static_cast<uint32_t>(id)];
     }
     
+    RenderAttachmentFormats getGBufferRenderFormats(DataFormat depthFormat) noexcept
+    {
+        RenderAttachmentFormats formats = RenderAttachmentFormats::depthOnly(depthFormat);
+
+        for (const CameraTargetId id : GBufferTargets)
+        {
+            formats.colors[formats.colorCount++] = getCameraTargetDescriptor(id).format;
+        }
+
+        return formats;
+    }
+
     CameraTargetMask getTargetsForFeatures(CameraFeatureFlag features) noexcept
     {
         CameraTargetMask mask{ 0u };
 
         if (has_any(features, CameraFeatureFlagBits::Deferred))
         {
-            mask |= toTargetMask(CameraTargetId::GBuffer0) | toTargetMask(CameraTargetId::GBuffer1) | toTargetMask(CameraTargetId::GBuffer2) | toTargetMask(CameraTargetId::GBuffer3);
+            for (const CameraTargetId id : GBufferTargets)
+            {
+                mask |= toTargetMask(id);
+            }
         }
 
         if (has_any(features, CameraFeatureFlagBits::ObjectMotion))

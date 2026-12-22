@@ -113,6 +113,12 @@ namespace litl
         void setDimensions(uint32_t w, uint32_t h) noexcept;
         [[nodiscard]] bool resizeInternal(uint32_t width, uint32_t height) noexcept;
 
+        // The ResourceStateTracker tracks the underlying texture resource, which is replaced on resize.
+        // So anything that creates, resizes, or destroys a component goes through these.
+        void trackComponent(TextureHandle handle) const noexcept;
+        [[nodiscard]] bool resizeComponent(TextureHandle handle, uint32_t width, uint32_t height) const noexcept;
+        void destroyComponent(TextureHandle& handle) const noexcept;
+
         ObjectPool* m_pObjectPool{ nullptr };
         RenderManager* m_pRenderManager{ nullptr };
         RenderTextureDescriptor m_descriptor{};

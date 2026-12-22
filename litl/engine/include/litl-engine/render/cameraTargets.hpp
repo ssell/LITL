@@ -9,6 +9,7 @@
 #include "litl-core/enumBitFlags.hpp"
 #include "litl-core/formats/dataFormats.hpp"
 #include "litl-engine/objects/objectHandles.hpp"
+#include "litl-engine/render/renderAttachmentFormats.hpp"
 #include "litl-renderer/enums.hpp"
 
 namespace litl
@@ -34,6 +35,19 @@ namespace litl
     };
 
     static constexpr uint32_t CameraTargetCount = static_cast<uint32_t>(CameraTargetId::Count);
+
+    /// <summary>
+    /// The targets that make up the G-buffer, in SV_Target order.
+    /// Which targets a deferred camera owns, what the G-buffer pass attaches, and the formats its pipelines are created with all come from this list.
+    /// </summary>
+    static constexpr std::array GBufferTargets{
+        CameraTargetId::GBuffer0,
+        CameraTargetId::GBuffer1,
+        CameraTargetId::GBuffer2,
+        CameraTargetId::GBuffer3
+    };
+
+    static_assert(GBufferTargets.size() <= constants::MaxColorAttachments);
 
     /// <summary>
     /// Set of CameraTargetIds, one bit per id.
@@ -99,6 +113,11 @@ namespace litl
     [[nodiscard]] std::array<CameraTargetDescriptor, CameraTargetCount> const& getAllCameraTargetDescriptors() noexcept;
 
     [[nodiscard]] CameraTargetDescriptor const& getCameraTargetDescriptor(CameraTargetId id) noexcept;
+
+    /// <summary>
+    /// The attachment formats of the G-buffer pass, taken from the descriptors of GBufferTargets.
+    /// </summary>
+    [[nodiscard]] RenderAttachmentFormats getGBufferRenderFormats(DataFormat depthFormat) noexcept;
 
     /// <summary>
     /// The targets each feature needs. Features may share targets; the union is what a camera gets.

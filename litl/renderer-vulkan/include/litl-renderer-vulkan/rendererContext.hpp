@@ -43,6 +43,11 @@ namespace litl
             VkInstance vkInstance = VK_NULL_HANDLE;
 
             /// <summary>
+            /// Forwards validation layer messages to the logger. Debug builds only.
+            /// </summary>
+            VkDebugUtilsMessengerEXT vkDebugMessenger = VK_NULL_HANDLE;
+
+            /// <summary>
             /// A specific physical device (GPU).
             /// </summary>
             VkPhysicalDevice vkPhysicalDevice = VK_NULL_HANDLE;

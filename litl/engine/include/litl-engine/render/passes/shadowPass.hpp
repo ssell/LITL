@@ -17,7 +17,7 @@ namespace litl
         [[nodiscard]] bool isValidRenderPassMaterial(Material const& material) const noexcept override;
     private:
 
-        void render(CommandBufferHandle commandBufferHandle, RenderView const& renderView, RenderPushConstants viewPushConstants) noexcept;
+        void render(RenderPassContext const& context, RenderView const& renderView) noexcept;
     };
 }
 

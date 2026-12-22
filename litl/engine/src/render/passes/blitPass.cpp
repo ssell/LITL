@@ -100,22 +100,28 @@ namespace litl
 
         gatherSourceTexturesIntoScratch(context);
 
-        for (auto& renderViewSource : m_renderViewSourcesScratch)
+        m_barrierScratch.clear();
+
+        for (const auto& renderViewSource : m_renderViewSourcesScratch)
         {
-            if (renderViewSource.color != nullptr)
+            const Texture* source = (renderViewSource.color != nullptr) ? renderViewSource.color : renderViewSource.depth;
+
+            if (source != nullptr)
             {
-                m_pRenderer->cmdPipelineBarrier(context.commandBufferHandle, PipelineBarrierCommand::copyWithTexture(PipelineBarrierColorToShaderRead, renderViewSource.color->getTextureResourceHandle(), 0u, 1u));
+                const PassResourceUse use{ .texture = source->getTextureResourceHandle(), .access = PassResourceAccess::Sampled };
+                context.resourceStateTracker->require(PipelineBindType::Graphics, { &use, 1u }, m_barrierScratch);
             }
-            else if (renderViewSource.depth != nullptr)
-            {
-                m_pRenderer->cmdPipelineBarrier(context.commandBufferHandle, PipelineBarrierCommand::copyWithTexture(PipelineBarrierDepthToShaderRead, renderViewSource.depth->getTextureResourceHandle(), 0u, 1u));
-            }
+        }
+
+        if (!m_barrierScratch.empty())
+        {
+            m_pRenderer->cmdPipelineBarriers(context.commandBufferHandle, m_barrierScratch);
         }
 
         // ---------------------------------------------------------------------------------
         // Barrier on swapchain and then blit each view's source RT onto it
 
-        if (barrierAndBeginRender(context.commandBufferHandle))
+        if (beginSwapchainRender(context))
         {
             if (ensurePipelineExists())
             {
@@ -142,12 +148,11 @@ namespace litl
         }
     }
 
-    bool BlitPass::barrierAndBeginRender(CommandBufferHandle commandBufferHandle) noexcept
+    bool BlitPass::beginSwapchainRender(RenderPassContext const& context) noexcept
     {
         constexpr RenderTargetOptions renderTargetOptions{
-            .loadOp = LoadOperationType::Clear,
+            .colorLoadOp = LoadOperationType::Clear,
             .colorStoreOp = StoreOperationType::Store,
-            .depthStoreOp = StoreOperationType::DontCare,
             .hasColorAttachment = true,
             .hasDepthAttachment = false
         };
@@ -160,19 +165,7 @@ namespace litl
             .renderTexture = nullptr
         };
 
-        const auto renderTarget = resolveRenderTarget(blitRenderView, renderTargetOptions);
-
-        if (!renderTarget.valid)
-        {
-            return false;
-        }
-
-        for (auto const& pipelineBarrierCmd : renderTarget.getPipelineBarrierCmds())
-        {
-            m_pRenderer->cmdPipelineBarrier(commandBufferHandle, pipelineBarrierCmd);
-        }
-
-        return m_pRenderer->cmdBeginRender(commandBufferHandle, renderTarget.beginRenderCmd);
+        return barrierAndBeginRender(context, blitRenderView, renderTargetOptions);
     }
 
     bool BlitPass::ensurePipelineExists() noexcept

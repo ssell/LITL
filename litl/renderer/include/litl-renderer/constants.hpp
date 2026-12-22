@@ -14,6 +14,12 @@ namespace litl::constants
     /// A push-constant structure can not exceed this size (in bytes).
     /// </summary>
     static constexpr uint32_t MaxPushConstantSize = 128u;
+
+    /// <summary>
+    /// Maximum number of color attachments in one rendering scope and on one pipeline.
+    /// 8 is the minimum every Vulkan 1.4 device supports.
+    /// </summary>
+    static constexpr uint32_t MaxColorAttachments = 8u;
 }
 
 #endif

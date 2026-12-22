@@ -19,6 +19,7 @@ namespace litl
     class Window;
     class GpuBuffer;
     class Texture;
+    class RenderTexture;
 
     struct CullingBucket;
     struct RendererConfiguration;
@@ -83,6 +84,17 @@ namespace litl
         /// Releases the camera's intermediate render targets. Called by the ObjectPool when the camera is destroyed.
         /// </summary>
         void releaseCameraTargets(Authority<ObjectPool> auth, CameraHandle camera) noexcept;
+
+        /// <summary>
+        /// Starts tracking the layout and last access of a render texture component. See ResourceStateTracker.
+        /// Called by the RenderTexture when the component is created, or when a resize replaces its underlying resource.
+        /// </summary>
+        void trackResourceState(Authority<RenderTexture> auth, TextureResourceHandle handle, uint32_t mipCount) noexcept;
+
+        /// <summary>
+        /// Stops tracking a render texture component. Called by the RenderTexture as soon as the resource is queued for destruction.
+        /// </summary>
+        void untrackResourceState(Authority<RenderTexture> auth, TextureResourceHandle handle) noexcept;
 
         /// <summary>
         /// Discards the camera's TAA history for its next frame. Call on a camera cut or teleport.

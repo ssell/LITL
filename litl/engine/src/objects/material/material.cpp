@@ -564,8 +564,9 @@ namespace litl
 
                 if (type == MaterialVariantType::Color)
                 {
-                    graphicsPipelineDescriptor.renderTargets.colorAttachmentCount = 1u;
-                    graphicsPipelineDescriptor.renderTargets.colorAttachments = { attachmentFormats.color };
+                    graphicsPipelineDescriptor.renderTargets.colorAttachmentCount = attachmentFormats.colorCount;
+                    graphicsPipelineDescriptor.renderTargets.colorAttachments = attachmentFormats.colors;
+                    graphicsPipelineDescriptor.colorBlend.colorAttachmentBlendStates.resize(attachmentFormats.colorCount);      // Must be one per attachment. New entries do not blend.
                     graphicsPipelineDescriptor.renderTargets.depthFormat = attachmentFormats.depth;
                     graphicsPipelineDescriptor.renderTargets.stencilFormat = dataFormatHasStencil(attachmentFormats.depth) ? attachmentFormats.depth : DataFormat::Undefined;
                 }
@@ -582,6 +583,7 @@ namespace litl
                 graphicsPipelineDescriptor.rasterization = descriptor.rasterizerState;
                 graphicsPipelineDescriptor.multisample = MultisampleState{};                                          // ... todo expand this functionality ...
                 graphicsPipelineDescriptor.depthStencil = DepthStencilState{};
+                graphicsPipelineDescriptor.depthStencil.depthState.depthWriteEnabled = (type != MaterialVariantType::Color) || (descriptor.blendState.mode != MaterialBlendMode::Transparent);     // ForwardTransparentPass attaches depth as read-only.
                 graphicsPipelineDescriptor.dynamicState = DynamicStateMask{};                                         // ... todo expand this functionality ...
                 graphicsPipelineDescriptor.specializationConstants = descriptor.specializationConstants;
 

@@ -7,6 +7,7 @@
 #include <span>
 #include <string>
 
+#include "litl-renderer/constants.hpp"
 #include "litl-renderer/enums.hpp"
 #include "litl-renderer/resources/handles.hpp"
 #include "litl-renderer/resources/shaderModule.hpp"
@@ -27,7 +28,7 @@ namespace litl
         /// Maximum number of color attachments on a pipeline.
         /// For most desktop machines this is 8.
         /// </summary>
-        static constexpr uint32_t MaxColorAttachments = 8;
+        static constexpr uint32_t MaxColorAttachments = constants::MaxColorAttachments;
 
         /// <summary>
         /// Format of the color attachments used in the pipeline.

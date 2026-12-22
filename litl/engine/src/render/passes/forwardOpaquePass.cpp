@@ -11,34 +11,36 @@ namespace litl
         {
             if (renderView.type == RenderViewType::Camera)
             {
-                render(context.commandBufferHandle, renderView, context.pushConstants);
+                render(context, renderView);
             }
         }
     }
 
-    void ForwardOpaquePass::render(CommandBufferHandle commandBufferHandle, RenderView const& renderView, RenderPushConstants viewPushConstants) noexcept
+    void ForwardOpaquePass::render(RenderPassContext const& context, RenderView const& renderView) noexcept
     {
         constexpr RenderTargetOptions renderTargetOptions{
-            .loadOp = LoadOperationType::Clear,                     // Will need to change if/when ForwardOpaquePass is not the first pass to write to the camera render textures
+            .colorLoadOp = LoadOperationType::Clear,                // Will need to change if/when ForwardOpaquePass is not the first pass to write to the camera render textures
             .colorStoreOp = StoreOperationType::Store,
-            .depthStoreOp = StoreOperationType::DontCare,
+            .depthLoadOp = LoadOperationType::Clear,
+            .depthStoreOp = StoreOperationType::Store,              // ForwardTransparentPass tests against it
             .hasColorAttachment = true,
             .hasDepthAttachment = true
         };
 
+        RenderPushConstants viewPushConstants = context.pushConstants;
         viewPushConstants.perPassDataAddr = renderView.perPassDataAddr;
         viewPushConstants.instanceDataAddr = renderView.opaqueInstanceDataAddr;
 
-        if (barrierAndBeginRender(commandBufferHandle, renderView, renderTargetOptions))
+        if (barrierAndBeginRender(context, renderView, renderTargetOptions))
         {
-            m_pRenderer->cmdSetViewportAndScissor(commandBufferHandle, createSetViewportAndScissorCommand(renderView, false));
+            m_pRenderer->cmdSetViewportAndScissor(context.commandBufferHandle, createSetViewportAndScissorCommand(renderView, false));
 
             if (compileRenderList(renderView.sortedOpaqueEntities))
             {
-                drawRenderList(commandBufferHandle, viewPushConstants, DrawListOptions{ .requiresMaterialProperties = true });
+                drawRenderList(context.commandBufferHandle, viewPushConstants, DrawListOptions{ .requiresMaterialProperties = true });
             }
 
-            m_pRenderer->cmdEndRender(commandBufferHandle);
+            m_pRenderer->cmdEndRender(context.commandBufferHandle);
         }
     }
 }

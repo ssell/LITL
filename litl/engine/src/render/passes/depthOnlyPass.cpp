@@ -10,43 +10,40 @@ namespace litl
         {
             if (renderView.type == RenderViewType::DepthOnly)
             {
-                render(context.commandBufferHandle, renderView, context.pushConstants);
+                render(context, renderView);
             }
         }
     }
 
-    void DepthOnlyPass::render(CommandBufferHandle commandBufferHandle, RenderView const& renderView, RenderPushConstants viewPushConstants) noexcept
+    void DepthOnlyPass::render(RenderPassContext const& context, RenderView const& renderView) noexcept
     {
         constexpr RenderTargetOptions renderTargetOptions{
-            .loadOp = LoadOperationType::Clear,
-            .colorStoreOp = StoreOperationType::DontCare,
+            .depthLoadOp = LoadOperationType::Clear,
             .depthStoreOp = StoreOperationType::Store,
             .hasColorAttachment = false,
             .hasDepthAttachment = true
         };
 
+        RenderPushConstants viewPushConstants = context.pushConstants;
         viewPushConstants.perPassDataAddr = renderView.perPassDataAddr;
         viewPushConstants.instanceDataAddr = renderView.opaqueInstanceDataAddr;
 
-        if (barrierAndBeginRender(commandBufferHandle, renderView, renderTargetOptions))
+        if (barrierAndBeginRender(context, renderView, renderTargetOptions))
         {
-            m_pRenderer->cmdSetViewportAndScissor(commandBufferHandle, createSetViewportAndScissorCommand(renderView, false));
+            m_pRenderer->cmdSetViewportAndScissor(context.commandBufferHandle, createSetViewportAndScissorCommand(renderView, false));
 
             if (compileRenderList(renderView.sortedOpaqueEntities))
             {
-                drawRenderList(commandBufferHandle, viewPushConstants, DrawListOptions{ .requiresMaterialProperties = false });
+                drawRenderList(context.commandBufferHandle, viewPushConstants, DrawListOptions{ .requiresMaterialProperties = false });
             }
 
-            m_pRenderer->cmdEndRender(commandBufferHandle);
+            m_pRenderer->cmdEndRender(context.commandBufferHandle);
         }
     }
 
     GraphicsPipelineHandle DepthOnlyPass::resolveGraphicsPipelineHandle(Material* material) const noexcept
     {
-        constexpr RenderAttachmentFormats formats{
-            .color = DataFormat::Undefined,
-            .depth = DataFormat::D32_SFloat
-        };
+        constexpr RenderAttachmentFormats formats = RenderAttachmentFormats::depthOnly(DataFormat::D32_SFloat);
 
         return material->getGraphicsPipelineHandle(MaterialVariantType::DepthOnly, formats, true);
     }

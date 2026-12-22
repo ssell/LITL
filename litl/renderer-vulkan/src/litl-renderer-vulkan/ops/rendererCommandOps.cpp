@@ -1,3 +1,5 @@
+#include <array>
+
 #include "litl-renderer-vulkan/renderer.hpp"
 #include "litl-renderer-vulkan/conversions.hpp"
 #include "litl-core/assert.hpp"
@@ -200,14 +202,9 @@ namespace litl::vulkan
         return vkEndCommandBuffer(commandBuffer->vkCommandBuffer) == VK_SUCCESS;
     }
 
-    [[nodiscard]] std::optional<VkRenderingAttachmentInfo> createCmdBeginRenderColorAttachment(BeginRenderCommand const& command, RendererContext* vulkanContext) noexcept
+    [[nodiscard]] std::optional<VkRenderingAttachmentInfo> createCmdBeginRenderColorAttachment(BeginRenderCommand const& command, uint32_t attachmentIndex, RendererContext* vulkanContext) noexcept
     {
-        if (command.colorAttachmentType == RenderAttachmentType::None)
-        {
-            return std::nullopt;
-        }
-
-        const ColorAttachmentDescriptor cmdColorAttachment = command.colorAttachment.value_or({});
+        const ColorAttachmentDescriptor& cmdColorAttachment = command.colorAttachments[attachmentIndex];
 
         VkRenderingAttachmentInfo colorAttachment{};
         colorAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
@@ -219,7 +216,6 @@ namespace litl::vulkan
         if (command.colorAttachmentType == RenderAttachmentType::Supplied)
         {
             TextureResource const* colorTexture = vulkanContext->resources.getTexture(cmdColorAttachment.colorTexture);
-            VkExtent2D textureExtents{ .width = 1u, .height = 1u };
 
             if (colorTexture == nullptr)
             {
@@ -229,7 +225,18 @@ namespace litl::vulkan
             colorAttachment.imageView = colorTexture->getAttachmentView(command.layer);
             colorAttachment.loadOp = toVkAttachmentLoadOp(cmdColorAttachment.loadOp);
             colorAttachment.storeOp = toVkAttachmentStoreOp(cmdColorAttachment.storeOp);
-            vulkanContext->drawInfo.targetTextureSize = VkExtent2D{ .width = colorTexture->descriptor.width, .height = colorTexture->descriptor.height };
+
+            const VkExtent2D textureSize{ .width = colorTexture->descriptor.width, .height = colorTexture->descriptor.height };
+
+            if (attachmentIndex == 0u)
+            {
+                vulkanContext->drawInfo.targetTextureSize = textureSize;
+            }
+            else if ((textureSize.width != vulkanContext->drawInfo.targetTextureSize.width) || (textureSize.height != vulkanContext->drawInfo.targetTextureSize.height))
+            {
+                logError("Color attachment ", attachmentIndex, " is a different size than color attachment 0.");
+                return std::nullopt;
+            }
         }
         else if (command.colorAttachmentType == RenderAttachmentType::Swapchain)
         {
@@ -267,7 +274,7 @@ namespace litl::vulkan
 
         VkRenderingAttachmentInfo depthAttachment{};
         depthAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-        depthAttachment.imageLayout = toVkImageLayout(ImageLayoutType::DepthStencil);
+        depthAttachment.imageLayout = toVkImageLayout(cmdDepthAttachment.readOnly ? ImageLayoutType::DepthStencilReadOnly : ImageLayoutType::DepthStencil);
         depthAttachment.resolveMode = VK_RESOLVE_MODE_NONE;
 
         const auto dataFormat = fromVkFormat(depthTexture->vkFormat);
@@ -317,18 +324,38 @@ namespace litl::vulkan
 
         bool hasStencil{ false };
 
-        const auto colorAttachment = createCmdBeginRenderColorAttachment(command, vulkanContext);
-        const auto depthAttachment = createCmdBeginRenderDepthAttachment(command, vulkanContext, hasStencil);
+        const uint32_t colorAttachmentCount = (command.colorAttachmentType != RenderAttachmentType::None) ? command.colorAttachmentCount : 0u;
 
-        const auto colorAttachmentCount = (colorAttachment.has_value() ? 1u : 0u);
-        const auto* colorAttachmentPtr = (colorAttachment.has_value() ? &colorAttachment.value() : nullptr);
-        const auto* depthAttachmentPtr = (depthAttachment.has_value() ? &depthAttachment.value() : nullptr);
-
-        if ((command.colorAttachmentType != RenderAttachmentType::None) && !colorAttachment.has_value())
+        if (colorAttachmentCount > constants::MaxColorAttachments)
         {
-            logError("Failed to retrieve color attachment for cmdBeginRender.");
+            logError("cmdBeginRender called with ", colorAttachmentCount, " color attachments, but the maximum is ", constants::MaxColorAttachments, ".");
             return false;
         }
+
+        if ((command.colorAttachmentType == RenderAttachmentType::Swapchain) && (colorAttachmentCount != 1u))
+        {
+            logError("cmdBeginRender to the swapchain requires exactly 1 color attachment, but was called with ", colorAttachmentCount, ".");
+            return false;
+        }
+
+        std::array<VkRenderingAttachmentInfo, constants::MaxColorAttachments> colorAttachments{};
+
+        for (uint32_t i = 0u; i < colorAttachmentCount; ++i)
+        {
+            const auto colorAttachment = createCmdBeginRenderColorAttachment(command, i, vulkanContext);
+
+            if (!colorAttachment.has_value())
+            {
+                logError("Failed to retrieve color attachment ", i, " for cmdBeginRender.");
+                return false;
+            }
+
+            colorAttachments[i] = *colorAttachment;
+        }
+
+        const auto depthAttachment = createCmdBeginRenderDepthAttachment(command, vulkanContext, hasStencil);
+
+        const auto* depthAttachmentPtr = (depthAttachment.has_value() ? &depthAttachment.value() : nullptr);
 
         if ((command.depthAttachmentType != RenderAttachmentType::None) && !depthAttachment.has_value())
         {
@@ -358,7 +385,7 @@ namespace litl::vulkan
             .layerCount = command.layerCount,
             .viewMask = command.viewMask,                       // the graphics pipeline view mask must match this
             .colorAttachmentCount = colorAttachmentCount,
-            .pColorAttachments = colorAttachmentPtr,
+            .pColorAttachments = colorAttachments.data(),
             .pDepthAttachment = depthAttachmentPtr,
             .pStencilAttachment = (hasStencil ? depthAttachmentPtr : nullptr)
         };
@@ -403,6 +430,19 @@ namespace litl::vulkan
                 subresourceRange.layerCount = command.layerCount;
 
                 LITL_ASSERT((subresourceRange.baseArrayLayer + subresourceRange.layerCount) <= texture->vkImageSubresourceRange.layerCount, false);
+
+                // A mipCount of ~0u is all of the remaining mips. Resolved here so that the range can be validated.
+                const uint32_t textureMipCount = texture->vkImageSubresourceRange.levelCount;
+
+                LITL_ASSERT_MSG(command.mipLevel < textureMipCount, "cmdPipelineBarrier mipLevel is out of bounds.", false);
+
+                const uint32_t remainingMipCount = textureMipCount - command.mipLevel;
+                const uint32_t mipCount = (command.mipCount == VK_REMAINING_MIP_LEVELS) ? remainingMipCount : command.mipCount;
+
+                LITL_ASSERT_MSG((mipCount > 0u) && (mipCount <= remainingMipCount), "cmdPipelineBarrier mipCount is out of bounds.", false);
+
+                subresourceRange.baseMipLevel += command.mipLevel;
+                subresourceRange.levelCount = mipCount;
             }
             else
             {

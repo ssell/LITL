@@ -68,7 +68,7 @@ namespace litl
 
         if (m_descriptor.colorComponent)
         {
-            const DataFormat colorFormat = (m_descriptor.colorFormat != DataFormat::Undefined) ? m_descriptor.colorFormat : renderFormats.color;
+            const DataFormat colorFormat = (m_descriptor.colorFormat != DataFormat::Undefined) ? m_descriptor.colorFormat : renderFormats.colors[0];
             TextureUsageFlag colorUsage = TextureUsageFlagBits::ColorAttachment | TextureUsageFlagBits::Sampled;
 
             // Compute post-processing reads and writes the scene color in place, so it must also be a storage image.
@@ -97,6 +97,8 @@ namespace litl
                 logWarning("Failed to create RenderTexture color component for '", m_descriptor.objectInfo.name, "'");
                 return false;
             }
+
+            trackComponent(m_colorTextureHandle);
         }
 
         if (m_descriptor.depthComponent)
@@ -120,6 +122,8 @@ namespace litl
                 logWarning("Failed to create RenderTexture depth component for '", m_descriptor.objectInfo.name, "'");
                 return false;
             }
+
+            trackComponent(m_depthTextureHandle);
         }
 
         return true;
@@ -137,17 +141,8 @@ namespace litl
             return;
         }
 
-        if (m_colorTextureHandle.isValid())
-        {
-            m_pObjectPool->destroyTexture(m_colorTextureHandle);
-            m_colorTextureHandle = {};
-        }
-
-        if (m_depthTextureHandle.isValid())
-        {
-            m_pObjectPool->destroyTexture(m_depthTextureHandle);
-            m_depthTextureHandle = {};
-        }
+        destroyComponent(m_colorTextureHandle);
+        destroyComponent(m_depthTextureHandle);
 
         m_selfHandle = {};
         m_pObjectPool = nullptr;
@@ -225,31 +220,69 @@ namespace litl
             return true;
         }
 
-        Texture* colorTexture = m_pObjectPool->getTexture(m_colorTextureHandle);
-
-        if (colorTexture != nullptr)
+        if (!resizeComponent(m_colorTextureHandle, width, height))
         {
-            if (!colorTexture->resize(width, height))
-            {
-                logError("Failed to resize color texture for render texture '", m_descriptor.objectInfo.name, "'");
-                return false;
-            }
+            logError("Failed to resize color texture for render texture '", m_descriptor.objectInfo.name, "'");
+            return false;
         }
 
-        Texture* depthTexture = m_pObjectPool->getTexture(m_depthTextureHandle);
-
-        if (depthTexture != nullptr)
+        if (!resizeComponent(m_depthTextureHandle, width, height))
         {
-            if (!depthTexture->resize(width, height))
-            {
-                logError("Failed to resize depth texture for render texture '", m_descriptor.objectInfo.name, "'");
-                return false;
-            }
+            logError("Failed to resize depth texture for render texture '", m_descriptor.objectInfo.name, "'");
+            return false;
         }
 
         m_currWidth = width;
         m_currHeight = height;
 
         return true;
+    }
+
+    void RenderTexture::trackComponent(TextureHandle handle) const noexcept
+    {
+        const Texture* texture = m_pObjectPool->getTexture(handle);
+
+        if (texture != nullptr)
+        {
+            m_pRenderManager->trackResourceState({}, texture->getTextureResourceHandle(), texture->getDescriptor().textureInfo.mipLevels);
+        }
+    }
+
+    bool RenderTexture::resizeComponent(TextureHandle handle, uint32_t width, uint32_t height) const noexcept
+    {
+        Texture* texture = m_pObjectPool->getTexture(handle);
+
+        if (texture == nullptr)
+        {
+            return true;            // This render texture does not have the component.
+        }
+
+        const TextureResourceHandle oldResource = texture->getTextureResourceHandle();
+
+        if (!texture->resize(width, height))
+        {
+            return false;
+        }
+
+        if (texture->getTextureResourceHandle() != oldResource)
+        {
+            m_pRenderManager->untrackResourceState({}, oldResource);
+            trackComponent(handle);
+        }
+
+        return true;
+    }
+
+    void RenderTexture::destroyComponent(TextureHandle& handle) const noexcept
+    {
+        const Texture* texture = m_pObjectPool->getTexture(handle);
+
+        if (texture != nullptr)
+        {
+            m_pRenderManager->untrackResourceState({}, texture->getTextureResourceHandle());
+            m_pObjectPool->destroyTexture(handle);
+        }
+
+        handle = {};
     }
 }

@@ -28,7 +28,7 @@ namespace litl
 
     private:
 
-        [[nodiscard]] bool barrierAndBeginRender(CommandBufferHandle commandBufferHandle) noexcept;
+        [[nodiscard]] bool beginSwapchainRender(RenderPassContext const& context) noexcept;
         [[nodiscard]] bool ensurePipelineExists() noexcept;
 
         AssetManager* m_pAssetManager{ nullptr };

@@ -184,96 +184,132 @@ namespace litl
         }
     }
 
-    std::span<PipelineBarrierCommand const> RenderPass::RenderTargetSetup::getPipelineBarrierCmds() const noexcept
-    {
-        return { pipelineBarrierCmds.data(), barrierCount };
-    }
-
     RenderPass::RenderTargetSetup RenderPass::resolveRenderTarget(RenderView const& renderView, RenderTargetOptions const& options) const noexcept
     {
         RenderTargetSetup setup{};
 
-        auto addAttachment = [&](PipelineBarrierCommand const& preset, TextureResourceHandle handle, uint32_t layer, uint32_t layerCount)
+        LITL_ASSERT_MSG(options.colorTargets.size() <= constants::MaxColorAttachments, "Too many color targets for one pass.", setup);
+        LITL_ASSERT_MSG(!options.depthReadOnly || (options.depthLoadOp == LoadOperationType::Load), "A read-only depth attachment must be loaded.", setup);
+
+        auto addTracked = [&setup](TextureResourceHandle handle, PassResourceAccess access, LoadOperationType loadOp)
         {
-            setup.pipelineBarrierCmds[setup.barrierCount++] = PipelineBarrierCommand::copyWithTexture(preset, handle, layer, layerCount);
+            setup.trackedUses[setup.trackedUseCount++] = PassResourceUse{
+                .texture = handle,
+                .access = access,
+                .discard = (loadOp == LoadOperationType::Clear) || (loadOp == LoadOperationType::DontCare)
+            };
         };
 
-        const bool colorEnabled = options.hasColorAttachment && renderView.view.colorEnabled;
-        const bool depthEnabled = options.hasDepthAttachment && renderView.view.depthEnabled;
-
-        Texture* colorTexture{ nullptr };
-        Texture* depthTexture{ nullptr };
-
-        if (colorEnabled && (renderView.renderTexture != nullptr))
+        auto addUntracked = [&setup](PipelineBarrierCommand const& preset, TextureResourceHandle handle, uint32_t layer)
         {
-            colorTexture = m_pObjectPool->getTexture(renderView.renderTexture->getColorTextureHandle());
+            setup.untrackedBarriers[setup.untrackedBarrierCount++] = PipelineBarrierCommand::copyWithTexture(preset, handle, layer, 1u);
+        };
 
-            if (colorTexture == nullptr)
-            {
-                logWarning("Failed to resolve render texture color component.");
-                return setup;
-            }
-        }
+        BeginRenderCommand& command = setup.beginRenderCmd;
+        command.layer = renderView.depthTargetOverrideLayer;
+        command.colorAttachmentType = RenderAttachmentType::None;
+        command.colorAttachmentCount = 0u;
+        command.depthAttachmentType = RenderAttachmentType::None;
 
-        if (depthEnabled && ((renderView.renderTexture != nullptr) || renderView.depthTargetOverrideHandle.isValid()))
+        // ---------------------------------------------------------------------------------
+        // Color
+        // ---------------------------------------------------------------------------------
+
+        if (options.hasColorAttachment && renderView.view.colorEnabled)
         {
-            TextureHandle depthTargetHandle = renderView.depthTargetOverrideHandle;
-
-            if (!depthTargetHandle.isValid() && (renderView.renderTexture != nullptr))
+            auto addColorAttachment = [&command, &options](TextureResourceHandle handle, color clearColor)
             {
-                depthTargetHandle = renderView.renderTexture->getDepthTextureHandle();
-            }
-
-            depthTexture = m_pObjectPool->getTexture(depthTargetHandle);
-
-            if ((depthTexture == nullptr) && options.hasDepthAttachment)
-            {
-                logWarning("Failed to resolve render texture depth component.");
-                return setup;
-            }
-        }
-
-        const TextureResourceHandle colorResourceHandle = (colorTexture != nullptr) ? colorTexture->getTextureResourceHandle() : TextureResourceHandle{};
-        const TextureResourceHandle depthResourceHandle = (depthTexture != nullptr) ? depthTexture->getTextureResourceHandle() : TextureResourceHandle{};
-
-        setup.beginRenderCmd.layer = renderView.depthTargetOverrideLayer;
-
-        if (colorEnabled)
-        {
-            setup.beginRenderCmd.colorAttachmentType = (colorTexture != nullptr ? RenderAttachmentType::Supplied : RenderAttachmentType::Swapchain);
-            setup.beginRenderCmd.colorAttachment = ColorAttachmentDescriptor{
-                .colorTexture = colorResourceHandle,
-                .loadOp = options.loadOp,
-                .storeOp = options.colorStoreOp,
-                .clearColor = renderView.view.clearColor
+                command.colorAttachments[command.colorAttachmentCount++] = ColorAttachmentDescriptor{
+                    .colorTexture = handle,
+                    .loadOp = options.colorLoadOp,
+                    .storeOp = options.colorStoreOp,
+                    .clearColor = clearColor
+                };
             };
 
-            addAttachment((options.loadOp == LoadOperationType::Load) ? PipelineBarrierColorToColor : PipelineBarrierUndefinedToColor, colorResourceHandle, 0u, 1u);
-        }
-        else
-        {
-            setup.beginRenderCmd.colorAttachmentType = RenderAttachmentType::None;
+            if (!options.colorTargets.empty())
+            {
+                // Camera targets
+                command.colorAttachmentType = RenderAttachmentType::Supplied;
+
+                for (const CameraTargetId id : options.colorTargets)
+                {
+                    const Texture* texture = (renderView.targets != nullptr) ? m_pObjectPool->getTexture(renderView.targets->get(id)) : nullptr;
+
+                    if (texture == nullptr)
+                    {
+                        logWarning("Failed to resolve camera target '", getCameraTargetDescriptor(id).name, "'.");
+                        return setup;
+                    }
+
+                    addColorAttachment(texture->getTextureResourceHandle(), color{ 0.0f, 0.0f, 0.0f, 0.0f });
+                    addTracked(texture->getTextureResourceHandle(), PassResourceAccess::ColorAttachment, options.colorLoadOp);
+                }
+            }
+            else if (renderView.renderTexture != nullptr)
+            {
+                // Scene color
+                const Texture* texture = m_pObjectPool->getTexture(renderView.renderTexture->getColorTextureHandle());
+
+                if (texture == nullptr)
+                {
+                    logWarning("Failed to resolve render texture color component.");
+                    return setup;
+                }
+
+                command.colorAttachmentType = RenderAttachmentType::Supplied;
+                addColorAttachment(texture->getTextureResourceHandle(), renderView.view.clearColor);
+                addTracked(texture->getTextureResourceHandle(), PassResourceAccess::ColorAttachment, options.colorLoadOp);
+            }
+            else
+            {
+                command.colorAttachmentType = RenderAttachmentType::Swapchain;
+                addColorAttachment({}, renderView.view.clearColor);
+                addUntracked((options.colorLoadOp == LoadOperationType::Load) ? PipelineBarrierColorToColor : PipelineBarrierUndefinedToColor, {}, 0u);
+            }
         }
 
-        if (depthEnabled)
+        // ---------------------------------------------------------------------------------
+        // Depth
+        // ---------------------------------------------------------------------------------
+
+        if (options.hasDepthAttachment && renderView.view.depthEnabled)
         {
-            setup.beginRenderCmd.depthAttachmentType = (depthTexture != nullptr ? RenderAttachmentType::Supplied : RenderAttachmentType::Swapchain);
-            setup.beginRenderCmd.depthAttachment = DepthAttachmentDescriptor{
+            const bool isOverride = renderView.depthTargetOverrideHandle.isValid();                 // One layer of the shadow pool
+            const bool isTracked = !isOverride && (renderView.renderTexture != nullptr);
+            const bool isReadOnly = isTracked && options.depthReadOnly;
+            TextureResourceHandle depthResourceHandle{};                                            // Left invalid for the swapchain depth
+
+            if (isOverride || isTracked)
+            {
+                const Texture* texture = m_pObjectPool->getTexture(isOverride ? renderView.depthTargetOverrideHandle : renderView.renderTexture->getDepthTextureHandle());
+
+                if (texture == nullptr)
+                {
+                    logWarning("Failed to resolve render texture depth component.");
+                    return setup;
+                }
+
+                depthResourceHandle = texture->getTextureResourceHandle();
+            }
+
+            command.depthAttachmentType = (isOverride || isTracked) ? RenderAttachmentType::Supplied : RenderAttachmentType::Swapchain;
+            command.depthAttachment = DepthAttachmentDescriptor{
                 .depthTexture = depthResourceHandle,
-                .loadOp = options.loadOp,
-                .storeOp = options.depthStoreOp,
-                .clearDepth = 0.0f
-            }; 
+                .loadOp = options.depthLoadOp,
+                .storeOp = isReadOnly ? StoreOperationType::None : options.depthStoreOp,
+                .clearDepth = 0.0f,
+                .readOnly = isReadOnly
+            };
 
-            const PipelineBarrierCommand& depthPreset = (options.depthBarrierOverride != nullptr) ? *options.depthBarrierOverride : 
-                (options.loadOp == LoadOperationType::Load) ? PipelineBarrierDepthToDepth : 
-                PipelineBarrierUndefinedToDepthStencil;
-
-            addAttachment(depthPreset, depthResourceHandle, setup.beginRenderCmd.layer, 1u);
-        }
-        else
-        {
-            setup.beginRenderCmd.depthAttachmentType = RenderAttachmentType::None;
+            if (isTracked)
+            {
+                addTracked(depthResourceHandle, isReadOnly ? PassResourceAccess::DepthReadOnly : PassResourceAccess::DepthAttachment, options.depthLoadOp);
+            }
+            else
+            {
+                addUntracked((options.depthLoadOp == LoadOperationType::Load) ? PipelineBarrierDepthToDepth : PipelineBarrierUndefinedToDepthStencil, depthResourceHandle, command.layer);
+            }
         }
 
         setup.valid = true;
@@ -356,8 +392,10 @@ namespace litl
         }
     }
 
-    bool RenderPass::barrierAndBeginRender(CommandBufferHandle commandBufferHandle, RenderView const& renderView, RenderTargetOptions const& renderTargetOptions) noexcept
+    bool RenderPass::barrierAndBeginRender(RenderPassContext const& context, RenderView const& renderView, RenderTargetOptions const& renderTargetOptions) noexcept
     {
+        LITL_ASSERT_MSG(context.resourceStateTracker != nullptr, "RenderPass requires a ResourceStateTracker in the RenderPassContext", false);
+
         const auto renderTarget = resolveRenderTarget(renderView, renderTargetOptions);
 
         if (!renderTarget.valid)
@@ -365,11 +403,14 @@ namespace litl
             return false;
         }
 
-        for (const auto& pipelineBarrierCmd : renderTarget.getPipelineBarrierCmds())
+        m_barrierScratch.assign(renderTarget.untrackedBarriers.begin(), renderTarget.untrackedBarriers.begin() + renderTarget.untrackedBarrierCount);
+        context.resourceStateTracker->require(PipelineBindType::Graphics, { renderTarget.trackedUses.data(), renderTarget.trackedUseCount }, m_barrierScratch);
+
+        if (!m_barrierScratch.empty())
         {
-            m_pRenderer->cmdPipelineBarrier(commandBufferHandle, pipelineBarrierCmd);
+            m_pRenderer->cmdPipelineBarriers(context.commandBufferHandle, m_barrierScratch);
         }
 
-        return m_pRenderer->cmdBeginRender(commandBufferHandle, renderTarget.beginRenderCmd);
+        return m_pRenderer->cmdBeginRender(context.commandBufferHandle, renderTarget.beginRenderCmd);
     }
 }

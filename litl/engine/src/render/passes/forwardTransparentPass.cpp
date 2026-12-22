@@ -11,34 +11,36 @@ namespace litl
         {
             if (renderView.type == RenderViewType::Camera)
             {
-                render(context.commandBufferHandle, renderView, context.pushConstants);
+                render(context, renderView);
             }
         }
     }
 
-    void ForwardTransparentPass::render(CommandBufferHandle commandBufferHandle, RenderView const& renderView, RenderPushConstants viewPushConstants) noexcept
+    void ForwardTransparentPass::render(RenderPassContext const& context, RenderView const& renderView) noexcept
     {
         constexpr RenderTargetOptions renderTargetOptions{
-            .loadOp = LoadOperationType::Load,
+            .colorLoadOp = LoadOperationType::Load,
             .colorStoreOp = StoreOperationType::Store,
-            .depthStoreOp = StoreOperationType::DontCare,
+            .depthLoadOp = LoadOperationType::Load,
+            .depthReadOnly = true,
             .hasColorAttachment = true,
             .hasDepthAttachment = true
         };
 
+        RenderPushConstants viewPushConstants = context.pushConstants;
         viewPushConstants.perPassDataAddr = renderView.perPassDataAddr;
         viewPushConstants.instanceDataAddr = renderView.transparentInstanceDataAddr;
 
-        if (barrierAndBeginRender(commandBufferHandle, renderView, renderTargetOptions))
+        if (barrierAndBeginRender(context, renderView, renderTargetOptions))
         {
-            m_pRenderer->cmdSetViewportAndScissor(commandBufferHandle, createSetViewportAndScissorCommand(renderView, false));
+            m_pRenderer->cmdSetViewportAndScissor(context.commandBufferHandle, createSetViewportAndScissorCommand(renderView, false));
 
             if (compileRenderList(renderView.sortedTransparentEntities))
             {
-                drawRenderList(commandBufferHandle, viewPushConstants, DrawListOptions{ .requiresMaterialProperties = true });
+                drawRenderList(context.commandBufferHandle, viewPushConstants, DrawListOptions{ .requiresMaterialProperties = true });
             }
 
-            m_pRenderer->cmdEndRender(commandBufferHandle);
+            m_pRenderer->cmdEndRender(context.commandBufferHandle);
         }
     }
 }

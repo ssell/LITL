@@ -98,19 +98,16 @@ namespace litl
 
     void ResourceStateTracker::track(TextureResourceHandle handle, uint32_t mipCount, ImageLayoutType initialLayout) noexcept
     {
-        auto [iter, inserted] = m_entries.insert_or_assign(handle, Entry{});
+        // Tracking a handle again starts it over.
+        Entry entry{};
+        entry.mipCount = mipCount;
 
-        if (inserted)
+        for (uint32_t i = 0u; (i < mipCount) && (i < MaxTrackedMips); ++i)
         {
-            auto& entry = iter->second;
-            entry.mipCount = mipCount;
-            
-            for (uint32_t i = 0u; (i < mipCount) && (i < MaxTrackedMips); ++i)
-            {
-                auto& mipState = entry.mips[i];
-                mipState.layout = initialLayout;
-            }
+            entry.mips[i].layout = initialLayout;
         }
+
+        m_entries.insert_or_assign(handle, entry);
     }
 
     void ResourceStateTracker::untrack(TextureResourceHandle handle) noexcept
@@ -223,7 +220,7 @@ namespace litl
                 }
 
                 const bool sameRange = (other.mipLevel == use.mipLevel) && (other.mipCount == mipCount);
-                const bool overlaps = (use.mipLevel < (other.mipLevel + other.mipCount)) && (other.mipLevel < (use.mipLevel + use.mipCount));
+                const bool overlaps = (use.mipLevel < (other.mipLevel + other.mipCount)) && (other.mipLevel < (use.mipLevel + mipCount));
 
                 if (sameRange)
                 {

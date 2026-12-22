@@ -1,10 +1,11 @@
 #ifndef LITL_RENDERER_COMMANDS_BEGIN_RENDER_H__
 #define LITL_RENDERER_COMMANDS_BEGIN_RENDER_H__
 
+#include <array>
 #include <optional>
-#include <vector>
 
 #include "litl-core/math/types.hpp"
+#include "litl-renderer/constants.hpp"
 #include "litl-renderer/resources/texture.hpp"
 #include "litl-renderer/enums.hpp"
 
@@ -65,6 +66,13 @@ namespace litl
         /// The stencil value to clear to.
         /// </summary>
         uint32_t clearStencil = 0u;
+
+        /// <summary>
+        /// Attach the depth texture in the DepthStencilReadOnly layout: it can be tested against, and sampled in the same pass, but not written.
+        /// Every pipeline used in the pass must have depth and stencil writes disabled, loadOp must not be Clear, and
+        /// storeOp should be None, as both Store and DontCare count as writes.
+        /// </summary>
+        bool readOnly = false;
     };
 
     /// <summary>
@@ -91,7 +99,17 @@ namespace litl
     struct BeginRenderCommand
     {
         RenderAttachmentType colorAttachmentType{ RenderAttachmentType::Swapchain };
-        std::optional<ColorAttachmentDescriptor> colorAttachment{ std::nullopt };
+
+        /// <summary>
+        /// The color attachments, where entry N is the output of SV_Target N. Only the first colorAttachmentCount are used.
+        /// All of them must be the same size. Ignored if colorAttachmentType is None.
+        /// </summary>
+        std::array<ColorAttachmentDescriptor, constants::MaxColorAttachments> colorAttachments{};
+
+        /// <summary>
+        /// Number of entries in colorAttachments. Must be 1 if colorAttachmentType is Swapchain.
+        /// </summary>
+        uint32_t colorAttachmentCount{ 1u };
 
         RenderAttachmentType depthAttachmentType{ RenderAttachmentType::None };
         std::optional<DepthAttachmentDescriptor> depthAttachment{ std::nullopt };

@@ -297,8 +297,9 @@ namespace litl
                     return this->onWindowResized(services, window);
                 });
 
-            sceneAttachmentFormats.color = DataFormat::RGBA16_SFloat;               // For HDR. Swapchain is BGRA8_SRGB.
-            sceneAttachmentFormats.depth = renderer->getSwapchainDepthFormat();
+            sceneAttachmentFormats = RenderAttachmentFormats::single(
+                DataFormat::RGBA16_SFloat,            // For HDR. Swapchain is BGRA8_SRGB.
+                renderer->getSwapchainDepthFormat());
 
             setToneMap(config->engine.tonemapping.tonemapper);
             setToneMapExposure(config->engine.tonemapping.exposure);
@@ -510,7 +511,7 @@ namespace litl
                 // No active views. Just perform a screen clear.
                 renderer->cmdPipelineBarrier(frameCommandBuffer, PipelineBarrierUndefinedToColor);
                 
-                if (renderer->cmdBeginRender(frameCommandBuffer, BeginRenderCommand{ .colorAttachment = ColorAttachmentDescriptor { .loadOp = LoadOperationType::Clear } }))
+                if (renderer->cmdBeginRender(frameCommandBuffer, BeginRenderCommand{ .colorAttachments = { ColorAttachmentDescriptor { .loadOp = LoadOperationType::Clear } } }))
                 {
                     renderer->cmdEndRender(frameCommandBuffer);
                 }
@@ -1087,10 +1088,9 @@ namespace litl
         }
         else
         {
-            return RenderAttachmentFormats{
-                .color = m_pImpl->renderer->getSwapchainImageFormat(),
-                .depth = m_pImpl->renderer->getSwapchainDepthFormat()
-            };
+            return RenderAttachmentFormats::single(
+                m_pImpl->renderer->getSwapchainImageFormat(),
+                m_pImpl->renderer->getSwapchainDepthFormat());
         }
     }
 
@@ -1129,6 +1129,16 @@ namespace litl
     void RenderManager::releaseCameraTargets(Authority<ObjectPool> auth, CameraHandle camera) noexcept
     {
         m_pImpl->cameraTargets.release(camera);
+    }
+
+    void RenderManager::trackResourceState(Authority<RenderTexture> auth, TextureResourceHandle handle, uint32_t mipCount) noexcept
+    {
+        m_pImpl->resourceStateTracker.track(handle, mipCount);
+    }
+
+    void RenderManager::untrackResourceState(Authority<RenderTexture> auth, TextureResourceHandle handle) noexcept
+    {
+        m_pImpl->resourceStateTracker.untrack(handle);
     }
 
     void RenderManager::invalidateCameraHistory(CameraHandle camera) noexcept
