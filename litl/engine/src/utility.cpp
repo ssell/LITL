@@ -24,9 +24,6 @@ namespace litl
         camera->setWorldPosition(position);
         camera->lookAt(target, up);
 
-        // temp compute test
-        camera->enableFeature(CameraFeatureFlagBits::Bloom);
-
         return camera;
     }
 
