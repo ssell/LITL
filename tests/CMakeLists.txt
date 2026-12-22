@@ -96,6 +96,7 @@ add_executable(litl-tests
 	"src/litl-core/job/perJobVector_tests.cpp"
  "src/litl-core/layerRangeAllocator_tests.cpp" "src/litl-engine/lights/shadowAllocator_tests.cpp" "src/litl-core/math/shadowsMath_tests.cpp" "src/litl-engine/render/resourceStateTracker_tests.cpp"
 	"src/litl-renderer/frameBufferedSlotWrites_tests.cpp"
+	"src/litl-renderer/gpuTimestampScopes_tests.cpp"
 	"src/litl-engine/render/cameraTargets_tests.cpp")
 
 target_link_libraries(litl-tests
