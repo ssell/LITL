@@ -27,10 +27,15 @@ public struct PerPassData
     public float4x4 view;
     public float4x4 projection;
     public float4x4 viewProjection;
+    public float4x4 invView;
+    public float4x4 invProjection;
+    public float4x4 invViewProjection;
     public float4 cameraPosition;
+    public float2 viewportSize;             // Pixels. The whole render target, not the camera viewport.
+    public float2 invViewportSize;          // 1 / viewportSize
     public ShadowRenderViewData* shadowData;
+    public float exposure;
     uint padding0;
-    uint padding1;
 };
 
 // Maps to RenderDataMap in litl-engine/render/renderStructs.hpp
@@ -85,6 +90,13 @@ public struct PushConstants<MatProps>
         return materialProperties[slot];
     }
 };
+
+// Every shader that writes scene color must pass its final linear color through this, because the tone map in blit.slang expects it to be exposed.
+// Never apply it to alpha.
+public float3 applyExposure(in float3 color, PerPassData* passData)
+{
+    return LITL_SC_SKIP_EXPOSURE ? color : (color * passData->exposure);
+}
 
 // -----------------------------------------------------------------------------------------
 // Vertex Input

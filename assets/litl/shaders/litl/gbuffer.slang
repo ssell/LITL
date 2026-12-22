@@ -1,0 +1,90 @@
+// -----------------------------------------------------------------------------------------
+// [gbuffer.slang]
+// Helpers for writing the G-buffer, and for reading a surface back out of it.
+// -----------------------------------------------------------------------------------------
+
+module gbuffer;
+
+import input;
+
+// The functions below are mirrored in tests/src/litl-engine/render/gbufferShader_tests.cpp. Change both together.
+
+// -----------------------------------------------------------------------------------------
+// Position Reconstruction
+// -----------------------------------------------------------------------------------------
+
+/**
+ * The UV of the center of a pixel, where (0, 0) is the upper-left corner of the render target.
+ * For use in compute with SV_DispatchThreadID. SV_Position already is a pixel center, so it only needs to be multiplied with invViewportSize.
+ */
+public float2 pixelToUV(uint2 pixel, PerPassData* passData)
+{
+    return (float2(pixel) + 0.5f) * passData->invViewportSize;
+}
+
+float3 unprojectDepth(float4x4 invMatrix, float2 uv, float depth)
+{
+    // Vulkan NDC is y-down just like UV, so there is no flip here.
+    const float4 position = mul(invMatrix, float4((uv * 2.0f) - 1.0f, depth, 1.0f));
+    return position.xyz / position.w;
+}
+
+/**
+ * World-space position from a value in the depth buffer (reverse-Z: 1 = near, 0 = far).
+ * A depth of 0 is the background. There is no surface there, so check for it first.
+ */
+public float3 reconstructPositionWS(float2 uv, float depth, PerPassData* passData)
+{
+    return unprojectDepth(passData->invViewProjection, uv, depth);
+}
+
+/**
+ * View-space position from a value in the depth buffer. LH: +z forward.
+ */
+public float3 reconstructPositionVS(float2 uv, float depth, PerPassData* passData)
+{
+    return unprojectDepth(passData->invProjection, uv, depth);
+}
+
+/**
+ * Distance along the view direction (positive in front of the camera) from a value in the depth buffer.
+ * This is what the cascade splits are measured in, see ShadowInputs::viewDepth.
+ */
+public float reconstructViewDepth(float depth, PerPassData* passData)
+{
+    return unprojectDepth(passData->invProjection, float2(0.5f), depth).z;      // Does not depend on where in the image it is
+}
+
+// -----------------------------------------------------------------------------------------
+// Normal Encoding
+// -----------------------------------------------------------------------------------------
+
+// sign() returns 0 for 0, which would collapse normals that lie on an axis.
+float2 signNotZero(float2 v)
+{
+    return select(v >= 0.0f, float2(1.0f), float2(-1.0f));
+}
+
+/**
+ * Octahedral encoding of a normalized vector. Projects the sphere onto an octahedron, and unfolds that into a square.
+ * Returns values on [0, 1], to be stored in a UNorm format (GBuffer1).
+ */
+public float2 encodeOctahedral(float3 n)
+{
+    const float2 p = n.xy / (abs(n.x) + abs(n.y) + abs(n.z));
+    const float2 e = (n.z >= 0.0f) ? p : ((1.0f - abs(p.yx)) * signNotZero(p));     // The lower half folds out over the corners
+
+    return (e * 0.5f) + 0.5f;
+}
+
+/**
+ * Inverse of encodeOctahedral. The result is normalized.
+ * Never filter the encoded values: neighbors on opposite sides of a fold do not interpolate to anything meaningful.
+ */
+public float3 decodeOctahedral(float2 encoded)
+{
+    const float2 e = (encoded * 2.0f) - 1.0f;
+    const float z = 1.0f - abs(e.x) - abs(e.y);
+    const float2 xy = e - (signNotZero(e) * max(-z, 0.0f));
+    return normalize(float3(xy, z));
+}

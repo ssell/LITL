@@ -19,7 +19,6 @@ struct BlitPushConstants
     uint mode;
     float zNear;
     float zFar;
-    float exposure;
     uint tonemapper;
     uint convertSRGB;
 };
@@ -74,7 +73,8 @@ float4 fragmentMain(VertexOutput input) : SV_Target
 
     if (_pc.mode == BlitModeColor)
     {
-        color.rgb = applyTonemap(color.rgb * _pc.exposure, _pc.tonemapper);
+        // Already exposed by the shaders that wrote it. See applyExposure in input.slang.
+        color.rgb = applyTonemap(color.rgb, _pc.tonemapper);
 
         if (_pc.convertSRGB == LITL_TRUE)
         {

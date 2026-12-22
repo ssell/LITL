@@ -23,6 +23,7 @@ public static const float EPSILON     = 1e-6;
 [SpecializationConstant] public const bool LITL_SC_RENDER_MASKED = false;
 [SpecializationConstant] public const bool LITL_SC_RENDER_BLENDED = false;
 [SpecializationConstant] public const bool LITL_SC_RENDER_BLENDED_PREMULTIPLY = false;
+[SpecializationConstant] public const bool LITL_SC_SKIP_EXPOSURE = false;             // Blend state scales the already exposed scene color (Multiply, Screen, ...)
 
 // -----------------------------------------------------------------------------------------
 // Utility Functions

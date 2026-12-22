@@ -138,7 +138,7 @@ FragmentOutput fragmentMain(VertexOutput input, bool isFrontFace: SV_IsFrontFace
     const float3 ambient  = shadeAmbient(_pc.lightData, surface);
     const float3 color    = lighting + ambient + surface.emissive;
 
-    output.color = float4(color.rgb, baseColor.a);
+    output.color = float4(applyExposure(color, _pc.passData), baseColor.a);
 
     if (LITL_SC_RENDER_BLENDED_PREMULTIPLY)
     {
