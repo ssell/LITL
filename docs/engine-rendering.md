@@ -274,14 +274,16 @@ The directional array is rewritten every frame. `LightData` is only rewritten wh
 
 ### Shading
 
-`lit.slang` builds a `SurfaceData` (normal, view vector, base color, roughness, metallic, occlusion) and calls `shadeLights`. The BRDF lives in `brdf.slang`:
+`lit.slang` builds a `SurfaceData` (normal, view vector, base color, roughness, metallic, occlusion, emissive) and calls `shadeLights`. The BRDF lives in `brdf.slang`:
 
 - **`prepareBRDF`**, once per fragment: `diffuseColor = baseColor × (1 − metallic)`, `f0 = lerp(0.04, baseColor, metallic)`, `α = max(roughness², 0.002025)`, `NoV = max(|N·V|, 1e-4)`.
 - **`evaluateBRDF`**, once per light: GGX/Trowbridge-Reitz D, height-correlated Smith-GGX visibility V (Heitz 2014; a cheaper Hammon 2017 approximation is also provided), Schlick F on `V·H`, and Lambert diffuse weighted by `(1 − F)`, matching the glTF mix. Returns `(diffuse + specular) × radiance × N·L`.
 
 For each directional light, the result is multiplied by that light's shadow factor (see [Sampling](#sampling)). Shadows affect direct light only.
 
-Ambient is a flat `ambientColor × baseColor × (1 − metallic)`. There is no image-based lighting yet, and `SurfaceData::occlusion` is read but not applied.
+Ambient is **`shadeAmbient`**: `ambientColor × (diffuseColor × (1 − f0) + f0)`. The `f0` term is a stand-in for image-based lighting, so that metals (which have no diffuse color) are not black in shadow. It is flat: it ignores roughness and view angle, and reflects no environment. There is no image-based lighting yet, and `SurfaceData::occlusion` is read but not applied.
+
+Emission is `emissiveMap × emissiveColor × emissiveStrength`, added after lighting. It makes a surface bright but does not light anything around it. The unit is nits (cd/m²); for glTF, `emissiveFactor × KHR_materials_emissive_strength` is taken as nits by convention. Like everything else in scene color it is scaled by the tone mapping exposure in `BlitPass`, so a strength only reads as "bright" relative to the lights in the scene.
 
 ---
 

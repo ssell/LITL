@@ -348,7 +348,8 @@ Gaps worth knowing about, for context on the current shape:
 - **No per-asset import settings.** `FileAssetSource` leaves `AssetRegistration::importSettings` at defaults, so a standalone `.png` loads as linear with no mips. Only GLB-embedded textures get the color preset. A sidecar or naming convention for settings doesn't exist yet.
 - **Textures are uncompressed RGBA32F.** 16 bytes per texel; BC encoding is a `todo` in `TextureExporter::prepare`.
 - **Mesh processing is minimal.** Welding, degenerate removal, tangent generation (MikkTSpace), vertex-cache/overdraw optimization, and LODs are all `todo` in `MeshExporter::prepare`.
-- **GLB materials are partial.** Base color, tint, roughness, and metallic factors are imported; normal/metallic-roughness/occlusion/emissive maps, alpha modes, and alpha cutoff are not. Default shaders (`shaders/lit`) are hardcoded in the importer.
+- **GLB materials are partial.** Texture transforms, secondary UV sets, occlusion strength, and all material extensions other than `KHR_materials_emissive_strength` are ignored. A missing base color or normal map falls back to the reserved pink texture rather than to white/normal. Default shaders (`shaders/lit`) are hardcoded in the importer.
+- **OBJ emission is not imported.** Only the diffuse color and map are; `Ke` and `map_Ke` are ignored.
 - **No stall detection for dependencies.** A dependency that never leaves `Loading` keeps its dependent parked forever (`framesPending` is counted but unused).
 - **Key collisions ignore type.** Priority resolution happens per key across all asset types.
 - **One asset source.** No bundles, no project-specific asset roots, no hot reload of assets.
