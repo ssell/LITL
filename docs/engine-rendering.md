@@ -152,7 +152,7 @@ Push constants survive pipeline binds because every pipeline layout shares the s
 | `ForwardOpaquePass` | `Camera` | `Color` | color + depth: camera RT | clear / store | Opaque and masked entities. Lit by `lit.slang`. |
 | `ForwardTransparentPass` | `Camera` | `Color` | color + depth: camera RT | load / color store, depth read-only | Transparent entities, sorted back to front. They test against the opaque depth but never write it: depth is attached read-only, and transparent `Color` pipelines have depth writes disabled. |
 | `ComputeTestPass` | `Camera` with `Bloom` | none (compute) | scene color as a storage image | read / write in place | Temporary v0.5 smoke test that tints scene color. Remove before release. |
-| `BlitPass` | every view with a color or depth source | its own pipeline | swapchain color | clear / store | Exposure, tone mapping, and sRGB encode for color; a linearized-depth visualization for depth-only views. Uses each camera's viewport. |
+| `BlitPass` | every view with a color or depth source | its own pipeline | swapchain color | clear / store | Tone mapping and sRGB encode for color (already exposed, see below); a linearized-depth visualization for depth-only views. Uses each camera's viewport. |
 
 When there are no views at all, `RenderManager` skips the passes and just clears the swapchain.
 
@@ -214,10 +214,19 @@ A `Material` owns one pipeline per `MaterialVariantType`, created up front:
 Camera render textures use the *scene* formats, `RenderManager::getSceneRenderFormats()`: `RGBA16_SFloat` color and the swapchain's depth format. Lighting is computed and stored in linear HDR. Nothing is clamped until `BlitPass`:
 
 ```
-hdr color ─► × exposure ─► tone map ─► (sRGB encode, if the swapchain is not an _SRGB format) ─► swapchain
+shader color ─► × exposure ─► scene color (HDR) ─► tone map ─► (sRGB encode, if the swapchain is not an _SRGB format) ─► swapchain
 ```
 
 The tone mapper and exposure come from `EngineConfiguration::tonemapping` and can be changed at runtime with `RenderManager::setToneMap` / `setToneMapExposure`.
+
+Scene color is **pre-exposed**: exposure is applied by whatever writes scene color, not by `BlitPass`.
+
+- **Shaders:** every shader that writes scene color passes its final linear color through `applyExposure(color, _pc.passData)` from `input.slang`, and leaves alpha alone. A custom material shader that skips it renders too dark at any exposure above 1.
+- **Clear color:** `RenderPass::resolveRenderTarget` multiplies it by `RenderView::exposure`, so the background matches the rest of the scene.
+- **Blending that scales the scene:** `Multiply`, `Multiply2x` and `Screen` use the fragment color to scale scene color that is already exposed, so exposing the fragment too would apply it twice. Materials whose blend factors do this get `LITL_SC_SKIP_EXPOSURE`, which turns `applyExposure` into a no-op. `Screen` assumes colors in [0, 1], so its result does depend on when exposure is applied.
+- **Render textures used as material inputs** are already exposed, and are exposed again by the camera that draws them.
+
+The value is `RenderPerPassData::exposure`, filled per view by `RenderManager`. For now every camera with a render texture gets the same one.
 
 | `ToneMapper` | Behavior | Preset in `tonemapping.hpp` |
 |--------------|----------|-----------------------------|
@@ -283,7 +292,7 @@ For each directional light, the result is multiplied by that light's shadow fact
 
 Ambient is **`shadeAmbient`**: `ambientColor × (diffuseColor × (1 − f0) + f0)`. The `f0` term is a stand-in for image-based lighting, so that metals (which have no diffuse color) are not black in shadow. It is flat: it ignores roughness and view angle, and reflects no environment. There is no image-based lighting yet, and `SurfaceData::occlusion` is read but not applied.
 
-Emission is `emissiveMap × emissiveColor × emissiveStrength`, added after lighting. It makes a surface bright but does not light anything around it. The unit is nits (cd/m²); for glTF, `emissiveFactor × KHR_materials_emissive_strength` is taken as nits by convention. Like everything else in scene color it is scaled by the tone mapping exposure in `BlitPass`, so a strength only reads as "bright" relative to the lights in the scene.
+Emission is `emissiveMap × emissiveColor × emissiveStrength`, added after lighting. It makes a surface bright but does not light anything around it. The unit is nits (cd/m²); for glTF, `emissiveFactor × KHR_materials_emissive_strength` is taken as nits by convention. Like everything else in scene color it is scaled by the exposure, so a strength only reads as "bright" relative to the lights in the scene.
 
 ---
 
@@ -420,6 +429,22 @@ Depth is reversed (near = 1, far = 0) in every view, shadow maps included. That 
 
 View-space +Z points forward, so a fragment's view depth is `mul(view, positionWS).z` and is positive in front of the camera. Cascade splits are distances along that axis.
 
+### Reconstructing a surface from the G-buffer
+
+`RenderPerPassData` carries the inverse view, projection and view-projection matrices, plus the size of the render target in pixels and its inverse. `gbuffer.slang` builds on those:
+
+| Function | Result |
+|----------|--------|
+| `pixelToUV` | Center of a compute dispatch pixel as a UV |
+| `reconstructPositionWS` / `reconstructPositionVS` | World- or view-space position from UV and depth |
+| `reconstructViewDepth` | Distance along the view direction, as used by the cascade splits |
+| `encodeOctahedral` / `decodeOctahedral` | Unit normal to and from two values on [0, 1] |
+
+- **Size:** `viewportSize` is the whole render texture. A camera viewport is only applied by `BlitPass`, so it plays no part here. It is 0 for shadow views.
+- **Background:** a depth of 0 is the background and has no surface to reconstruct. Check for it first.
+- **Precision:** `GBuffer1` is `RG16_UNorm`, which keeps a decoded normal within 0.006° of the original. Read it unfiltered, since encoded normals do not interpolate across the folds of the octahedron.
+- **C++ mirror:** the math is repeated in `gbufferShader_tests.cpp`, so change both together.
+
 ### C++ ↔ shader structs move together
 
 These are declared on both sides and must match exactly. Each C++ struct is padded to 16 bytes and has a `static_assert` on its size:
@@ -435,6 +460,8 @@ These are declared on both sides and must match exactly. Each C++ struct is padd
 | `CascadeBlendFraction` (`shadowManager.cpp`) | `CASCADE_BLEND_FRACTION` |
 
 `MaxShadowCascades` is also capped at 4 because cascade splits and normal offsets travel as `vec4`s.
+
+`gbufferShader_tests.cpp` compiles `lit.slang` and compares the reflected offset of every `PerPassData` field, and its total size, with `RenderPerPassData`. The other structs have no such test yet.
 
 ### Per-frame data is frame-buffered
 
@@ -453,7 +480,7 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 - **Alpha-masked shadows.** The `Shadow` and `DepthOnly` variants are vertex-only, so masked materials cast (and depth-test) as if fully opaque.
 - **Per-light bias override.** `DirectionalLight::shadowBias` / `overridesDepthBias` aren't carried into the light list yet, so every light uses `defaultDirectionalBias`.
 - **Image-based lighting and ambient occlusion.** Ambient is a flat color, and the occlusion value is unused.
-- **A post-processing stack.** Exposure and tone mapping are a fixed step in `BlitPass`; a configurable stack is planned for v0.5, along with deferred rendering.
+- **A post-processing stack.** Tone mapping is a fixed step in `BlitPass`; a configurable stack is planned for v0.5, along with deferred rendering.
 - **Shadow debug views.** Cascade visualization is a commented-out block in `lit.slang`, not a runtime toggle.
 - **Light direction lags by a frame.** `DirectionalLightSystem` runs in `LateUpdate` and reads world matrices that are only recomputed in `PreRender`, so the light uses last frame's transform. Invisible for a static sun, but visible on a light rotated every frame.
 - **`DirectionalLightData::shadowIndex`** is reserved and always null; the camera → light link is `ShadowRenderViewData::lightIndex`.
@@ -481,6 +508,7 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 | `litl/core/src/litl-core/math/shadows.cpp` | Cascade splits and slice bounds (covered by `tests/src/litl-core/math/shadowsMath_tests.cpp`) |
 | `assets/litl/shaders/lit.slang` | The lit material: surface setup, shadow inputs |
 | `assets/litl/shaders/litl/lighting.slang` | Light structs, shadow gating, cascade selection and blending |
+| `assets/litl/shaders/litl/gbuffer.slang` | Position reconstruction from depth, octahedral normal encoding |
 | `assets/litl/shaders/litl/brdf.slang` | The BRDF |
 | `assets/litl/shaders/litl/textures.slang` | Texture tables, the shadow-compare alias, 5×5 PCF |
-| `assets/litl/shaders/blit.slang`, `litl/tonemapping.slang` | Exposure, tone mapping, sRGB encode, depth visualization |
+| `assets/litl/shaders/blit.slang`, `litl/tonemapping.slang` | Tone mapping, sRGB encode, depth visualization |
