@@ -22,6 +22,7 @@ namespace litl::tests
     static_assert(dataFormatHasDepth(DataFormat::R16_SFloat) == false);
     static_assert(dataFormatHasDepth(DataFormat::R32_SFloat) == false);
     static_assert(dataFormatHasDepth(DataFormat::RG8_UNorm) == false);
+    static_assert(dataFormatHasDepth(DataFormat::RG16_UNorm) == false);
     static_assert(dataFormatHasDepth(DataFormat::RG16_SFloat) == false);
     static_assert(dataFormatHasDepth(DataFormat::RG32_SFloat) == false);
     static_assert(dataFormatHasDepth(DataFormat::BC7_UNorm) == false);
@@ -47,6 +48,7 @@ namespace litl::tests
     static_assert(dataFormatHasStencil(DataFormat::R16_SFloat) == false);
     static_assert(dataFormatHasStencil(DataFormat::R32_SFloat) == false);
     static_assert(dataFormatHasStencil(DataFormat::RG8_UNorm) == false);
+    static_assert(dataFormatHasStencil(DataFormat::RG16_UNorm) == false);
     static_assert(dataFormatHasStencil(DataFormat::RG16_SFloat) == false);
     static_assert(dataFormatHasStencil(DataFormat::RG32_SFloat) == false);
     static_assert(dataFormatHasStencil(DataFormat::D32_SFloat) == false);
@@ -71,6 +73,7 @@ namespace litl::tests
     static_assert(dataFormatSize(DataFormat::R16_SFloat) == 2u);
     static_assert(dataFormatSize(DataFormat::R32_SFloat) == 4u);
     static_assert(dataFormatSize(DataFormat::RG8_UNorm) == 2u);
+    static_assert(dataFormatSize(DataFormat::RG16_UNorm) == 4u);
     static_assert(dataFormatSize(DataFormat::RG16_SFloat) == 4u);
     static_assert(dataFormatSize(DataFormat::RG32_SFloat) == 8u);
     static_assert(dataFormatSize(DataFormat::D32_SFloat) == 4u);

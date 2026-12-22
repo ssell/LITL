@@ -97,7 +97,8 @@ add_executable(litl-tests
  "src/litl-core/layerRangeAllocator_tests.cpp" "src/litl-engine/lights/shadowAllocator_tests.cpp" "src/litl-core/math/shadowsMath_tests.cpp" "src/litl-engine/render/resourceStateTracker_tests.cpp"
 	"src/litl-renderer/frameBufferedSlotWrites_tests.cpp"
 	"src/litl-renderer/gpuTimestampScopes_tests.cpp"
-	"src/litl-engine/render/cameraTargets_tests.cpp")
+	"src/litl-engine/render/cameraTargets_tests.cpp"
+	"src/litl-engine/render/gbufferShader_tests.cpp")
 
 target_link_libraries(litl-tests
 	PRIVATE
@@ -128,6 +129,15 @@ add_custom_target(copy-tests-data
 	COMMENT "Copying test data ...")
 
 add_dependencies(litl-tests copy-tests-data)
+
+# The engine shaders, for tests that compile or reflect the real thing. Always copied, so that editing only a shader is picked up.
+add_custom_target(copy-tests-engine-shaders
+	COMMAND ${CMAKE_COMMAND} -E copy_directory
+	"${CMAKE_SOURCE_DIR}/assets/litl/shaders"
+	"${CMAKE_CURRENT_BINARY_DIR}/assets/litl/shaders"
+	COMMENT "Copying engine shaders for tests ...")
+
+add_dependencies(litl-tests copy-tests-engine-shaders)
 
 # ------------------------------------------------------------------------------------------
 # individual asset copy

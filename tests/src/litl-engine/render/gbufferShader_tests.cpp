@@ -1,0 +1,288 @@
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <string_view>
+
+#include <glm/gtc/packing.hpp>
+
+#include "tests.hpp"
+#include "litl-core/constants.hpp"
+#include "litl-core/file.hpp"
+#include "litl-core/math/types.hpp"
+#include "litl-engine/render/cameraTargets.hpp"
+#include "litl-engine/render/renderStructs.hpp"
+#include "litl-import/importService.hpp"
+
+namespace litl::tests
+{
+    namespace
+    {
+        // ---------------------------------------------------------------------------------
+        // C++ mirrors of the functions in assets/litl/shaders/litl/gbuffer.slang.
+        // These check the math and the matrix conventions, not the shader itself. Keep them in sync.
+        // ---------------------------------------------------------------------------------
+
+        [[nodiscard]] vec3 unprojectDepth(mat4 const& invMatrix, vec2 uv, float depth) noexcept
+        {
+            const vec4 position = invMatrix * vec4{ (uv.x() * 2.0f) - 1.0f, (uv.y() * 2.0f) - 1.0f, depth, 1.0f };
+            return position.xyz() / position.w();
+        }
+
+        [[nodiscard]] float signNotZero(float v) noexcept
+        {
+            return (v >= 0.0f) ? 1.0f : -1.0f;
+        }
+
+        [[nodiscard]] vec2 encodeOctahedral(vec3 n) noexcept
+        {
+            const float sum = std::abs(n.x()) + std::abs(n.y()) + std::abs(n.z());
+            const float x = n.x() / sum;
+            const float y = n.y() / sum;
+
+            const vec2 e = (n.z() >= 0.0f) ?
+                vec2{ x, y } :
+                vec2{ (1.0f - std::abs(y)) * signNotZero(x), (1.0f - std::abs(x)) * signNotZero(y) };
+
+            return vec2{ (e.x() * 0.5f) + 0.5f, (e.y() * 0.5f) + 0.5f };
+        }
+
+        [[nodiscard]] vec3 decodeOctahedral(vec2 encoded) noexcept
+        {
+            const vec2 e{ (encoded.x() * 2.0f) - 1.0f, (encoded.y() * 2.0f) - 1.0f };
+            const float z = 1.0f - std::abs(e.x()) - std::abs(e.y());
+            const float fold = std::max(-z, 0.0f);
+
+            return vec3{ e.x() - (signNotZero(e.x()) * fold), e.y() - (signNotZero(e.y()) * fold), z }.normalized();
+        }
+
+        // ---------------------------------------------------------------------------------
+        // Utilities
+        // ---------------------------------------------------------------------------------
+
+        [[nodiscard]] float distanceBetween(vec3 a, vec3 b) noexcept
+        {
+            const float x = a.x() - b.x();
+            const float y = a.y() - b.y();
+            const float z = a.z() - b.z();
+
+            return std::sqrt((x * x) + (y * y) + (z * z));
+        }
+
+        /// <summary>
+        /// Projects the point like the vertex shader and rasterizer do, reconstructs it from the resulting uv and depth, and returns how far off it is.
+        /// </summary>
+        [[nodiscard]] float reconstructionError(vec3 point, mat4 const& matrix) noexcept
+        {
+            const vec4 clip = matrix * vec4{ point.x(), point.y(), point.z(), 1.0f };
+            const vec2 uv{ ((clip.x() / clip.w()) + 1.0f) * 0.5f, ((clip.y() / clip.w()) + 1.0f) * 0.5f };
+
+            return distanceBetween(unprojectDepth(matrix.inverted(), uv, clip.z() / clip.w()), point);
+        }
+
+        template<typename Fn>
+        void forEachSphereNormal(Fn&& fn) noexcept
+        {
+            constexpr uint32_t count = 20000u;
+
+            for (uint32_t i = 0u; i < count; ++i)
+            {
+                // Fibonacci sphere
+                const float z = 1.0f - ((2.0f * (static_cast<float>(i) + 0.5f)) / static_cast<float>(count));
+                const float radius = std::sqrt(std::max(1.0f - (z * z), 0.0f));
+                const float phi = static_cast<float>(i) * 2.39996323f;
+
+                fn(vec3{ radius * std::cos(phi), radius * std::sin(phi), z }.normalized());
+            }
+        }
+
+        struct ExpectedField
+        {
+            std::string_view name;
+            std::size_t offset;
+        };
+    }
+
+    // -------------------------------------------------------------------------------------
+    // Position reconstruction
+    // -------------------------------------------------------------------------------------
+
+    LITL_TEST_CASE("Reconstruct World Position, Perspective", "[engine::render::gbufferShader]")
+    {
+        // The default camera planes
+        const mat4 proj = mat4::perspective(constants::pi / 3.0f, 16.0f / 9.0f, 0.01f, 1000.0f);
+        const vec3 eye{ -5.0f, 1.5f, 0.25f };
+        const vec3 target{ 5.0f, 3.0f, 4.0f };
+        const mat4 view = mat4::lookAt(eye, target, vec3::up());
+        const mat4 viewProj = proj * view;
+        const mat4 invView = view.inverted();
+
+        for (const float viewDepth : { 0.05f, 0.5f, 5.0f, 50.0f, 200.0f })
+        {
+            for (const float x : { -0.5f, 0.0f, 0.5f })
+            {
+                for (const float y : { -0.5f, 0.0f, 0.5f })
+                {
+                    const vec4 world = invView * vec4{ x * viewDepth, y * viewDepth, viewDepth, 1.0f };
+
+                    REQUIRE(reconstructionError(world.xyz(), viewProj) < std::max(viewDepth * 0.002f, 0.0001f));
+                }
+            }
+        }
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Reconstruct World Position, Orthographic", "[engine::render::gbufferShader]")
+    {
+        const mat4 proj = mat4::orthographic(-10.0f, 10.0f, -5.0f, 5.0f, 0.1f, 100.0f);
+        const mat4 viewProj = proj * mat4::lookAt(vec3{ 0.0f, 2.0f, -10.0f }, vec3{ 0.0f, 2.0f, 0.0f }, vec3::up());
+
+        REQUIRE(reconstructionError(vec3{ 0.0f, 2.0f, 0.0f }, viewProj) < 0.001f);
+        REQUIRE(reconstructionError(vec3{ 7.0f, 5.0f, 60.0f }, viewProj) < 0.001f);
+        REQUIRE(reconstructionError(vec3{ -7.0f, -1.0f, -5.0f }, viewProj) < 0.001f);
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Reconstruct View Position", "[engine::render::gbufferShader]")
+    {
+        constexpr float zNear = 0.1f;
+        constexpr float zFar = 100.0f;
+
+        const mat4 invProj = mat4::perspective(constants::pi * 0.5f, 1.0f, zNear, zFar).inverted();
+
+        // Reverse-Z, +z forward
+        REQUIRE(std::abs(unprojectDepth(invProj, vec2{ 0.5f, 0.5f }, 1.0f).z() - zNear) < 0.0001f);
+        REQUIRE(std::abs(unprojectDepth(invProj, vec2{ 0.5f, 0.5f }, 0.0f).z() - zFar) < 0.1f);
+
+        // uv (0, 0) is the upper-left corner, which in view space is -x and +y
+        const vec3 upperLeft = unprojectDepth(invProj, vec2{ 0.0f, 0.0f }, 0.5f);
+        REQUIRE(upperLeft.x() < 0.0f);
+        REQUIRE(upperLeft.y() > 0.0f);
+
+        // View depth does not depend on the uv, which is what reconstructViewDepth relies on
+        REQUIRE(std::abs(upperLeft.z() - unprojectDepth(invProj, vec2{ 0.5f, 0.5f }, 0.5f).z()) < 0.0001f);
+    } LITL_END_TEST_CASE
+
+    // -------------------------------------------------------------------------------------
+    // Normal encoding
+    // -------------------------------------------------------------------------------------
+
+    LITL_TEST_CASE("Octahedral Round Trip", "[engine::render::gbufferShader]")
+    {
+        float maxError = 0.0f;
+        float minEncoded = 1.0f;
+        float maxEncoded = 0.0f;
+
+        forEachSphereNormal([&](vec3 normal)
+            {
+                const vec2 encoded = encodeOctahedral(normal);
+
+                maxError = std::max(maxError, distanceBetween(decodeOctahedral(encoded), normal));
+                minEncoded = std::min({ minEncoded, encoded.x(), encoded.y() });
+                maxEncoded = std::max({ maxEncoded, encoded.x(), encoded.y() });
+            });
+
+        REQUIRE(maxError < 0.00001f);
+        REQUIRE(minEncoded >= 0.0f);         // Anything outside of [0, 1] would be clamped by the UNorm format
+        REQUIRE(maxEncoded <= 1.0f);
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Octahedral Round Trip on the Axes", "[engine::render::gbufferShader]")
+    {
+        // Zero components are where sign() instead of signNotZero() would break
+        constexpr float d = 0.70710678f;
+
+        for (const vec3 normal : {
+            vec3{ 1.0f, 0.0f, 0.0f }, vec3{ -1.0f, 0.0f, 0.0f },
+            vec3{ 0.0f, 1.0f, 0.0f }, vec3{ 0.0f, -1.0f, 0.0f },
+            vec3{ 0.0f, 0.0f, 1.0f }, vec3{ 0.0f, 0.0f, -1.0f },
+            vec3{ d, 0.0f, -d }, vec3{ -d, 0.0f, -d }, vec3{ 0.0f, d, -d }, vec3{ 0.0f, -d, -d } })
+        {
+            REQUIRE(distanceBetween(decodeOctahedral(encodeOctahedral(normal)), normal) < 0.00001f);
+        }
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Octahedral Precision in GBuffer1", "[engine::render::gbufferShader]")
+    {
+        REQUIRE(getCameraTargetDescriptor(CameraTargetId::GBuffer1).format == DataFormat::RG16_UNorm);
+
+        // A chord of 0.0001 is about 0.006 degrees.
+        float maxError = 0.0f;
+
+        forEachSphereNormal([&](vec3 normal)
+            {
+                const vec2 encoded = encodeOctahedral(normal);
+                const vec2 stored{ glm::unpackUnorm1x16(glm::packUnorm1x16(encoded.x())), glm::unpackUnorm1x16(glm::packUnorm1x16(encoded.y())) };
+
+                maxError = std::max(maxError, distanceBetween(decodeOctahedral(stored), normal));
+            });
+
+        REQUIRE(maxError < 0.0001f);
+    } LITL_END_TEST_CASE
+
+    // -------------------------------------------------------------------------------------
+    // Struct layout
+    // -------------------------------------------------------------------------------------
+
+    LITL_TEST_CASE("RenderPerPassData matches PerPassData", "[engine::render::gbufferShader]")
+    {
+        // Compiles the real lit.slang, which also imports gbuffer.slang through the library.
+        constexpr std::string_view sourceLocation = "assets/litl/shaders/lit.slang";
+        const File source(sourceLocation);
+        const auto sourceBytes = source.readAllBytes();
+
+        REQUIRE(sourceBytes.has_value() == true);
+
+        import::ImportService importer{};
+        import::ImportedData data{};
+        const import::Result result = importer.importForMemory(import::ImportSourceType::ShaderSlang, sourceLocation, *sourceBytes, {}, {}, data, true);
+
+        REQUIRE(result.success == true);
+        REQUIRE(data.items.size() == 1);
+
+        const auto* shader = data.items[0].getDataPtr<import::ShaderImportResult>();
+
+        REQUIRE(shader != nullptr);
+        REQUIRE(shader->intermediateShader != nullptr);
+
+        const PushConstantReferenceProperty* passData = nullptr;
+
+        for (const auto& entryPoint : shader->intermediateShader->getReflection().entryPoints)
+        {
+            for (const auto& pushConstants : entryPoint.pushConstants)
+            {
+                for (const auto& reference : pushConstants.referenceProperties)
+                {
+                    if (reference.name == "passData")
+                    {
+                        passData = &reference;
+                    }
+                }
+            }
+        }
+
+        REQUIRE(passData != nullptr);
+        REQUIRE(passData->stride == sizeof(RenderPerPassData));
+
+        constexpr std::array expectedFields{
+            ExpectedField{ "view", offsetof(RenderPerPassData, viewMatrix) },
+            ExpectedField{ "projection", offsetof(RenderPerPassData, projMatrix) },
+            ExpectedField{ "viewProjection", offsetof(RenderPerPassData, viewProjMatrix) },
+            ExpectedField{ "invView", offsetof(RenderPerPassData, invViewMatrix) },
+            ExpectedField{ "invProjection", offsetof(RenderPerPassData, invProjMatrix) },
+            ExpectedField{ "invViewProjection", offsetof(RenderPerPassData, invViewProjMatrix) },
+            ExpectedField{ "cameraPosition", offsetof(RenderPerPassData, cameraPosition) },
+            ExpectedField{ "viewportSize", offsetof(RenderPerPassData, viewportSize) },
+            ExpectedField{ "invViewportSize", offsetof(RenderPerPassData, invViewportSize) },
+            ExpectedField{ "shadowData", offsetof(RenderPerPassData, shadowDataAddr) },
+            ExpectedField{ "exposure", offsetof(RenderPerPassData, exposure) }
+        };
+
+        for (const auto& expected : expectedFields)
+        {
+            const auto field = std::ranges::find_if(passData->properties, [&expected](ResourceProperty const& property) { return property.name == expected.name; });
+
+            INFO(expected.name);
+            REQUIRE(field != passData->properties.end());
+            REQUIRE(field->offset == expected.offset);
+        }
+    } LITL_END_TEST_CASE
+}
