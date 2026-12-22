@@ -502,4 +502,55 @@ namespace litl::tests
         REQUIRE(barriers[0].sourceStage == PipelineStageFlagBits::FragmentShader);
         REQUIRE(barriers[0].sourceAccess == NoAccess);
     } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Track Again Starts Over", "[engine::render::resourceStateTracker]")
+    {
+        ResourceStateTracker tracker{};
+        const auto tex = texture(1u);
+
+        tracker.track(tex, 1u);
+        (void)require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::ColorAttachment, true));
+
+        tracker.track(tex, 2u);
+
+        REQUIRE(tracker.getLayout(tex, 0u) == ImageLayoutType::Undefined);
+
+        // The second mip only exists if the new mip count was applied.
+        const auto barriers = require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::StorageWrite, true, 1u));
+
+        REQUIRE(barriers.size() == 1u);
+        REQUIRE(barriers[0].sourceStage == NoStage);
+        REQUIRE(tracker.getLayout(tex, 1u) == ImageLayoutType::General);
+    } LITL_END_TEST_CASE
+
+    // -------------------------------------------------------------------------------------
+    // Frame Sequences
+    // -------------------------------------------------------------------------------------
+
+    LITL_TEST_CASE("Deferred Frame Depth", "[engine::render::resourceStateTracker]")
+    {
+        ResourceStateTracker tracker{};
+        const auto depth = texture(1u);
+        tracker.track(depth, 1u);
+
+        // G-buffer writes depth, lighting samples it in compute, transparents test against it, and then the next frame clears it.
+        (void)require(tracker, PipelineBindType::Graphics, use(depth, PassResourceAccess::DepthAttachment, true));
+
+        const auto lighting = require(tracker, PipelineBindType::Compute, use(depth, PassResourceAccess::Sampled));
+        REQUIRE(lighting.size() == 1u);
+        REQUIRE(lighting[0].fromLayout == ImageLayoutType::DepthStencil);
+        REQUIRE(lighting[0].toLayout == ImageLayoutType::ShaderReadOnly);
+        REQUIRE(lighting[0].sourceAccess == ImageAccessFlagBits::DepthStencilWrite);
+
+        const auto transparent = require(tracker, PipelineBindType::Graphics, use(depth, PassResourceAccess::DepthReadOnly));
+        REQUIRE(transparent.size() == 1u);
+        REQUIRE(transparent[0].fromLayout == ImageLayoutType::ShaderReadOnly);          // Not Undefined: the depth must survive
+        REQUIRE(transparent[0].toLayout == ImageLayoutType::DepthStencilReadOnly);
+        REQUIRE(transparent[0].sourceStage == PipelineStageFlagBits::ComputeShader);
+
+        const auto nextFrame = require(tracker, PipelineBindType::Graphics, use(depth, PassResourceAccess::DepthAttachment, true));
+        REQUIRE(nextFrame.size() == 1u);
+        REQUIRE(nextFrame[0].fromLayout == ImageLayoutType::Undefined);
+        REQUIRE(nextFrame[0].sourceStage == FragmentTests);                             // Still waits for the previous frame to finish testing
+    } LITL_END_TEST_CASE
 }

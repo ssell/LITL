@@ -73,6 +73,35 @@ namespace litl::tests
         REQUIRE(!getCameraTargetDescriptor(CameraTargetId::GBuffer0).persistent);
     } LITL_END_TEST_CASE
 
+    LITL_TEST_CASE("G-Buffer Formats", "[engine::render::cameraTargets]")
+    {
+        const RenderAttachmentFormats formats = getGBufferRenderFormats(DataFormat::D32_SFloat);
+
+        REQUIRE(formats.colorCount == GBufferTargets.size());
+        REQUIRE(formats.depth == DataFormat::D32_SFloat);
+
+        CameraTargetMask mask{ 0u };
+
+        for (uint32_t i = 0u; i < constants::MaxColorAttachments; ++i)
+        {
+            if (i < formats.colorCount)
+            {
+                const CameraTargetDescriptor& desc = getCameraTargetDescriptor(GBufferTargets[i]);
+
+                REQUIRE(formats.colors[i] == desc.format);
+                REQUIRE(has_any(desc.usage, TextureUsageFlagBits::ColorAttachment));
+                REQUIRE(desc.extentShift == 0u);                                        // Attachments in one pass must be the same size
+                mask |= toTargetMask(GBufferTargets[i]);
+            }
+            else
+            {
+                REQUIRE(formats.colors[i] == DataFormat::Undefined);
+            }
+        }
+
+        REQUIRE(mask == getTargetsForFeatures(CameraFeatureFlagBits::Deferred));
+    } LITL_END_TEST_CASE
+
         LITL_TEST_CASE("Estimated Bytes", "[engine::render::cameraTargets]")
     {
         const CameraTargetDescriptor fullRgba8{ .format = DataFormat::RGBA8_UNorm };
