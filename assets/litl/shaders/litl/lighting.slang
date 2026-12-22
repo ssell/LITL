@@ -170,3 +170,20 @@ public float3 shadeLights(LightData *lightData, in SurfaceData surface, in Shado
 
     return directionalLighting;
 }
+
+/**
+ * Flat ambient lighting. Treats the ambient color as light arriving equally from every direction.
+ *
+ * Metals have no diffuse color, so without the specular term they are black wherever direct light does not reach.
+ * This is a stand-in for image-based lighting: the tint of the reflection is right, but there is no environment to reflect,
+ * so it ignores roughness and view angle.
+ */
+public float3 shadeAmbient(LightData *lightData, in SurfaceData surface)
+{
+    const BrdfParams brdf = prepareBRDF(surface);
+
+    const float3 diffuse  = brdf.diffuseColor * (1.0f - brdf.f0);       // Same energy split as evaluateBRDF: what is reflected does not enter the surface.
+    const float3 specular = brdf.f0;
+
+    return lightData->ambient.rgb * (diffuse + specular);
+}

@@ -9,15 +9,18 @@ import litl.library;
 struct MaterialProperties
 {
     float4 tint;
+    float4 emissiveColor;               // Linear. Only .rgb is used.
     uint baseColor;
     uint normalMap;
     uint occlusionMap;
     uint roughnessMap;
     uint metallicMap;
+    uint emissiveMap;
     float normalFactor;
     float occlusionFactor;
     float roughnessFactor;
     float metallicFactor;
+    float emissiveStrength;             // Luminance in nits (cd/m^2) of a fully white emissive.
     float alphaCutoff;
 };
 
@@ -101,6 +104,7 @@ SurfaceData buildSurfaceFromMaterial(in MaterialProperties matProps, float2 uv)
     surface.occlusion = sampleGlobalTexture(matProps.occlusionMap, uv).r * matProps.occlusionFactor;
     surface.roughness = sampleGlobalTexture(matProps.roughnessMap, uv).r * matProps.roughnessFactor;
     surface.metallic = sampleGlobalTexture(matProps.metallicMap, uv).r * matProps.metallicFactor;
+    surface.emissive = sampleGlobalTexture(matProps.emissiveMap, uv).rgb * matProps.emissiveColor.rgb * matProps.emissiveStrength;
 
     return surface;
 }
@@ -131,9 +135,8 @@ FragmentOutput fragmentMain(VertexOutput input, bool isFrontFace: SV_IsFrontFace
     shadowInput.viewDepth = mul(_pc.passData->view, float4(input.positionWS, 1.0f)).z;      // LH: +z forward
 
     const float3 lighting = shadeLights(_pc.lightData, surface, shadowInput);
-    const float3 ambient  = _pc.lightData->ambient.rgb * surface.baseColor * (1.0f - surface.metallic);
-    const float3 emissive = float3(0.0f);
-    const float3 color    = lighting + ambient + emissive;
+    const float3 ambient  = shadeAmbient(_pc.lightData, surface);
+    const float3 color    = lighting + ambient + surface.emissive;
 
     output.color = float4(color.rgb, baseColor.a);
 

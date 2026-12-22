@@ -194,7 +194,7 @@ namespace litl::import
             uint32_t normalMap{ constants::uint32_null_index };
             uint32_t occlusionMap{ constants::uint32_null_index };
             uint32_t roughnessMetallicMap{ constants::uint32_null_index };          // gltf pack roughness+metallic together in a single texture (.r = unused, .g = roughness, .b = metallic, .a = unused)
-            // ... todo add normal map, etc ...
+            uint32_t emissiveMap{ constants::uint32_null_index };
         };
 
         /// <summary>
@@ -274,6 +274,20 @@ namespace litl::import
                 }
             }
 
+            if (const auto* glEmissiveTexture = glMaterial.emissive_texture.texture; (glEmissiveTexture != nullptr) && (glEmissiveTexture->image != nullptr))
+            {
+                const auto glImageIndex = cgltf_image_index(glData, glEmissiveTexture->image);
+
+                if (glImageIndex < glImageIndexToModelTextureIndex.size())
+                {
+                    textureItemIndices.emissiveMap = glImageIndexToModelTextureIndex[glImageIndex];
+                }
+                else
+                {
+                    logWarning("Failed to link the 'emissiveMap' texture of GLB material '", nameOr(glMaterial.name, "UNKNOWN"), "' in model '", location, "' as the image index was invalid.");
+                }
+            }
+
             if (!litlMaterial->addProperty("tint", LitlMatPropertyType::Color, tint))
             {
                 logWarning("Failed to assign the 'tint' property to GLB material '", nameOr(glMaterial.name, "UNKNOWN"), "' in model '", location, "'");
@@ -297,6 +311,21 @@ namespace litl::import
             if (!litlMaterial->addProperty("metallicFactor", LitlMatPropertyType::Float, glMaterial.pbr_metallic_roughness.metallic_factor))
             {
                 logWarning("Failed to assign the 'metallic' property to GLB material '", nameOr(glMaterial.name, "UNKNOWN"), "' in model '", location, "'");
+            }
+
+            // glTF does not give emission a physical unit. By convention we treat factor * strength as nits (cd/m^2).
+            // The factor defaults to black, so materials that do not specify any emission do not emit.
+            const color emissiveColor{ glMaterial.emissive_factor[0], glMaterial.emissive_factor[1], glMaterial.emissive_factor[2], 1.0f };
+            const float emissiveStrength = glMaterial.has_emissive_strength ? glMaterial.emissive_strength.emissive_strength : 1.0f;      // KHR_materials_emissive_strength
+
+            if (!litlMaterial->addProperty("emissiveColor", LitlMatPropertyType::Color, emissiveColor))
+            {
+                logWarning("Failed to assign the 'emissiveColor' property to GLB material '", nameOr(glMaterial.name, "UNKNOWN"), "' in model '", location, "'");
+            }
+
+            if (!litlMaterial->addProperty("emissiveStrength", LitlMatPropertyType::Float, emissiveStrength))
+            {
+                logWarning("Failed to assign the 'emissiveStrength' property to GLB material '", nameOr(glMaterial.name, "UNKNOWN"), "' in model '", location, "'");
             }
 
             if (glMaterial.double_sided)
@@ -421,6 +450,21 @@ namespace litl::import
                 });
             }
 
+            if (textureItemIndices.emissiveMap != constants::uint32_null_index)
+            {
+                modelImportResult->textureLinks.push_back(MaterialTextureLink{
+                    .materialItemIndex = materialDataItemIndex,
+                    .textureItemIndex = textureItemIndices.emissiveMap,
+                    .textureChannel = TextureChannel::All,
+                    .propertyName = "emissiveMap"
+                });
+            }
+            else if (!litlMaterial->addProperty("emissiveMap", LitlMatPropertyType::Texture, std::string("white")))
+            {
+                // An unset texture samples the reserved pink texture, which would tint the emission of materials that only specify a factor.
+                logWarning("Failed to assign the default 'emissiveMap' property to GLB material '", materialName, "' in model '", location, "'");
+            }
+
             return materialIndex;
         }
 
@@ -485,9 +529,9 @@ namespace litl::import
             return textureDataItemIndex.value();
         }
 
-        [[nodiscard]] TextureImportSettings determineImportSettingsForTexture(cgltf_material* materials, cgltf_size materialsCount, cgltf_texture const& texture) noexcept
+        [[nodiscard]] TextureImportSettings determineImportSettingsForImage(cgltf_material const* materials, cgltf_size materialsCount, cgltf_image const* image) noexcept
         {
-            // Scan all materials. If the texture is used as a non-color texture (normal, roughness, metallic, occlusion) then return the appropriate import settings. AKA don't import a linear texture as SRGB.
+            // Scan all materials. If the image is used as a non-color texture (normal, roughness, metallic, occlusion) then return the appropriate import settings. AKA don't import a linear texture as SRGB. Base color and emissive are the color textures.
 
             bool usedAsNormal = false;
             bool usedAsLinearMippedColorData = false;
@@ -501,15 +545,15 @@ namespace litl::import
                 const auto* metallicRoughnessTexture = material.pbr_metallic_roughness.metallic_roughness_texture.texture;
                 const auto* occlusionTexture = material.occlusion_texture.texture;
 
-                if ((normalTexture != nullptr) && (normalTexture->image == texture.image))
+                if ((normalTexture != nullptr) && (normalTexture->image == image))
                 {
                     usedAsNormal = true;
                 }
-                else if ((metallicRoughnessTexture != nullptr) && (metallicRoughnessTexture->image == texture.image))
+                else if ((metallicRoughnessTexture != nullptr) && (metallicRoughnessTexture->image == image))
                 {
                     usedAsLinearMippedColorData = true;
                 }
-                else if ((occlusionTexture != nullptr) && (occlusionTexture->image == texture.image))
+                else if ((occlusionTexture != nullptr) && (occlusionTexture->image == image))
                 {
                     usedAsLinearNonMippedColorData = true;
                 }
@@ -604,7 +648,7 @@ namespace litl::import
 
         for (cgltf_size imgIdx = 0; imgIdx < data->images_count; ++imgIdx)
         {
-            const auto textureImportSettings = determineImportSettingsForTexture(data->materials, data->materials_count, data->textures[imgIdx]);
+            const auto textureImportSettings = determineImportSettingsForImage(data->materials, data->materials_count, &data->images[imgIdx]);
             glImageIndexToModelTextureIndex[imgIdx] = createTextureDataItem(data->images[imgIdx], modelImportResult, importedData, context, textureImportSettings);
         }
 

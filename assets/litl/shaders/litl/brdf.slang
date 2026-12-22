@@ -29,6 +29,7 @@ public struct SurfaceData
     public float occlusion;             // 
     public float roughness;             // Roughness value on the range [0, 1]
     public float metallic;              // Metallic value on the range [0, 1]
+    public float3 emissive;             // Luminance emitted by the surface in nits (cd/m^2). Not part of the BRDF, added after lighting.
 };
 
 // BRDF parameters derived once per fragment and reusedfor every light.

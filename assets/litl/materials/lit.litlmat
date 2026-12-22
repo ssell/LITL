@@ -6,8 +6,6 @@ fragment = { resource = "litl/shaders/lit", entry = "fragmentMain" }
 
 [properties]
 tint            = { type = "color", value = [1.0, 1.0, 1.0, 1.0] }
-roughnessFactor = { type = "float", value = 0.5 }
-metallic        = { type = "float", value = 0.0 }
 baseColor       = { type = "texture", value = "white" }                  # "white" is one of the reserved, globally present textures. Others include: "pink", "black", and "normal".
 normalMap       = { type = "texture", value = "normal" }
 normalFactor    = { type = "float", value = 1.0 }
@@ -17,6 +15,9 @@ roughnessMap    = { type = "texture", value = "white" }
 roughnessFactor = { type = "float", value = 1.0 }
 metallicMap     = { type = "texture", value = "white" }
 metallicFactor  = { type = "float", value = 0.0 }
+emissiveMap      = { type = "texture", value = "white" }
+emissiveColor    = { type = "color", value = [1.0, 1.0, 1.0, 1.0] }
+emissiveStrength = { type = "float", value = 0.0 }                        # In nits (cd/m^2). 0 = does not emit.
 alphaCutoff     = { type = "float", value = 1.0 }
 
 [blend]
