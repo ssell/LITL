@@ -201,13 +201,27 @@ The Sponza sample logs every 5 seconds. Code that wants the numbers directly (an
 
 ### Material variants
 
-A `Material` owns one pipeline per `MaterialVariantType`, created up front:
+A `Material` owns one pipeline per `MaterialVariantType`. All but `GBuffer` are created up front:
 
 - **`Color`** — the material's full shader set, scene attachment formats (`RGBA16_SFloat` color + swapchain depth format), and the material's blend state.
 - **`DepthOnly`** — vertex stage only, no color attachments, `D32_SFloat` depth.
 - **`Shadow`** — same as `DepthOnly`, plus `depthClampEnabled`, `depthBiasEnabled`, and depth bias as dynamic state. Only created when the material casts shadows.
+- **`GBuffer`** — the same shader stages as `Color`, but with the `fragmentGBuffer` entry point, the G-buffer formats from `getGBufferRenderFormats`, and no blending. Created the first time a pass asks for it. No pass does yet.
 
 `MaterialDescriptor::castsShadows` defaults to true and is forced to false for transparent materials.
+
+#### Supporting the deferred path
+
+A shader opts in by defining a fragment entry point named `fragmentGBuffer` (`Material::GBufferEntryPointName`) next to its forward one. The material finds it through reflection, so nothing changes in the `.litlmat`. `Material::supportsVariant(MaterialVariantType::GBuffer)` is true if the entry point exists and the material is opaque or masked. Everything else, such as `unlit` and all transparent materials, can only be rendered forward.
+
+The entry point fills in a `SurfaceData` and returns `packGBuffer(surface, _pc.passData)`. In `lit.slang` both entry points get their surface from the same `buildSurface`, which also does the alpha masking, so the two paths cannot disagree about it.
+
+| Target | Contents |
+|--------|----------|
+| `GBuffer0` | Base color, material occlusion |
+| `GBuffer1` | Octahedral world-space normal |
+| `GBuffer2` | Roughness, metallic, two channels reserved for the shading model and flags |
+| `GBuffer3` | Emissive, already exposed |
 
 ### Scene formats and HDR
 
@@ -508,7 +522,7 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 | `litl/core/src/litl-core/math/shadows.cpp` | Cascade splits and slice bounds (covered by `tests/src/litl-core/math/shadowsMath_tests.cpp`) |
 | `assets/litl/shaders/lit.slang` | The lit material: surface setup, shadow inputs |
 | `assets/litl/shaders/litl/lighting.slang` | Light structs, shadow gating, cascade selection and blending |
-| `assets/litl/shaders/litl/gbuffer.slang` | Position reconstruction from depth, octahedral normal encoding |
+| `assets/litl/shaders/litl/gbuffer.slang` | G-buffer packing, position reconstruction from depth, octahedral normal encoding |
 | `assets/litl/shaders/litl/brdf.slang` | The BRDF |
 | `assets/litl/shaders/litl/textures.slang` | Texture tables, the shadow-compare alias, 5×5 PCF |
 | `assets/litl/shaders/blit.slang`, `litl/tonemapping.slang` | Tone mapping, sRGB encode, depth visualization |

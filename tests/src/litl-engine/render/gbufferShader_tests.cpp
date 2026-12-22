@@ -10,6 +10,7 @@
 #include "litl-core/constants.hpp"
 #include "litl-core/file.hpp"
 #include "litl-core/math/types.hpp"
+#include "litl-engine/objects/material/material.hpp"
 #include "litl-engine/render/cameraTargets.hpp"
 #include "litl-engine/render/renderStructs.hpp"
 #include "litl-import/importService.hpp"
@@ -94,6 +95,22 @@ namespace litl::tests
 
                 fn(vec3{ radius * std::cos(phi), radius * std::sin(phi), z }.normalized());
             }
+        }
+
+        [[nodiscard]] bool importEngineShader(std::string_view path, import::ImportedData& data) noexcept
+        {
+            const File source(path);
+            const auto sourceBytes = source.readAllBytes();
+
+            if (!sourceBytes.has_value())
+            {
+                return false;
+            }
+
+            import::ImportService importer{};
+            const import::Result result = importer.importForMemory(import::ImportSourceType::ShaderSlang, path, *sourceBytes, {}, {}, data, true);
+
+            return result.success && (data.items.size() == 1u) && (data.items[0].getDataPtr<import::ShaderImportResult>() != nullptr);
         }
 
         struct ExpectedField
@@ -225,22 +242,12 @@ namespace litl::tests
     LITL_TEST_CASE("RenderPerPassData matches PerPassData", "[engine::render::gbufferShader]")
     {
         // Compiles the real lit.slang, which also imports gbuffer.slang through the library.
-        constexpr std::string_view sourceLocation = "assets/litl/shaders/lit.slang";
-        const File source(sourceLocation);
-        const auto sourceBytes = source.readAllBytes();
-
-        REQUIRE(sourceBytes.has_value() == true);
-
-        import::ImportService importer{};
         import::ImportedData data{};
-        const import::Result result = importer.importForMemory(import::ImportSourceType::ShaderSlang, sourceLocation, *sourceBytes, {}, {}, data, true);
 
-        REQUIRE(result.success == true);
-        REQUIRE(data.items.size() == 1);
+        REQUIRE(importEngineShader("assets/litl/shaders/lit.slang", data));
 
         const auto* shader = data.items[0].getDataPtr<import::ShaderImportResult>();
 
-        REQUIRE(shader != nullptr);
         REQUIRE(shader->intermediateShader != nullptr);
 
         const PushConstantReferenceProperty* passData = nullptr;
@@ -284,5 +291,45 @@ namespace litl::tests
             REQUIRE(field != passData->properties.end());
             REQUIRE(field->offset == expected.offset);
         }
+    } LITL_END_TEST_CASE
+
+    // -------------------------------------------------------------------------------------
+    // G-buffer entry point
+    // -------------------------------------------------------------------------------------
+
+    LITL_TEST_CASE("lit.slang writes every G-buffer target", "[engine::render::gbufferShader]")
+    {
+        import::ImportedData data{};
+
+        REQUIRE(importEngineShader("assets/litl/shaders/lit.slang", data));
+
+        const auto& reflection = data.items[0].getDataPtr<import::ShaderImportResult>()->intermediateShader->getReflection();
+        const auto entryPoint = reflection.getEntryPoint(Material::GBufferEntryPointName);
+
+        REQUIRE(entryPoint.has_value());
+        REQUIRE((*entryPoint)->stage == ShaderStage::Fragment);
+        REQUIRE((*entryPoint)->fragmentOutputs.size() == GBufferTargets.size());
+
+        for (uint32_t i = 0u; i < static_cast<uint32_t>(GBufferTargets.size()); ++i)
+        {
+            const bool written = std::ranges::any_of((*entryPoint)->fragmentOutputs, [i](ShaderInputOutputVariable const& output) { return output.location == i; });
+
+            INFO(getCameraTargetDescriptor(GBufferTargets[i]).name);
+            REQUIRE(written);
+        }
+
+        // The forward path is a separate entry point with one output
+        const auto forwardEntryPoint = reflection.getEntryPoint("fragmentMain");
+
+        REQUIRE(forwardEntryPoint.has_value());
+        REQUIRE((*forwardEntryPoint)->fragmentOutputs.size() == 1u);
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("unlit.slang is forward only", "[engine::render::gbufferShader]")
+    {
+        import::ImportedData data{};
+
+        REQUIRE(importEngineShader("assets/litl/shaders/unlit.slang", data));
+        REQUIRE(data.items[0].getDataPtr<import::ShaderImportResult>()->intermediateShader->getReflection().getEntryPoint(Material::GBufferEntryPointName).has_value() == false);
     } LITL_END_TEST_CASE
 }
