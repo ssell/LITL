@@ -361,6 +361,27 @@ namespace litl::tests
         }
     } LITL_END_TEST_CASE
 
+    LITL_TEST_CASE("bloom.slang declares what BloomPass binds", "[engine::render::bloom]")
+    {
+        import::ImportedData data{};
+
+        REQUIRE(importEngineShader("assets/litl/shaders/bloom.slang", data));
+
+        const auto& reflection = data.items[0].getDataPtr<import::ShaderImportResult>()->intermediateShader->getReflection();
+        const auto entryPoint = reflection.getEntryPoint("computeMain");
+
+        REQUIRE(entryPoint.has_value());
+        REQUIRE((*entryPoint)->stage == ShaderStage::Compute);
+        REQUIRE((*entryPoint)->computeInfo.has_value());
+        REQUIRE((*entryPoint)->computeInfo->localSizeZ == 1u);
+
+        for (std::string_view name : { std::string_view{ "g_Source" }, std::string_view{ "g_Output" } })
+        {
+            INFO(name);
+            REQUIRE(std::ranges::any_of((*entryPoint)->resources, [name](ResourceBinding const& resource) { return resource.name == name; }));
+        }
+    } LITL_END_TEST_CASE
+
     LITL_TEST_CASE("deferredLighting.slang matches DebugView", "[engine::render::gbufferShader]")
     {
         std::ifstream file{ "assets/litl/shaders/deferredLighting.slang", std::ios::binary };

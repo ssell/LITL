@@ -40,7 +40,7 @@ Render
         sort      → per-view entity lists (opaque by material/mesh, transparent back-to-front)
         upload    → PerFrameData, world matrices, PerPassData[], InstanceData[]
         targets   → acquire each camera view's CameraTargets
-        passes    → Shadow → DepthOnly → GBuffer → DeferredLighting → ForwardOpaque → ForwardTransparent → Composite
+        passes    → Shadow → DepthOnly → GBuffer → DeferredLighting → ForwardOpaque → ForwardTransparent → Bloom → Composite
                     (all inside a "Frame" GPU timestamp scope, one nested scope per pass)
 ```
 
@@ -153,6 +153,7 @@ Push constants survive pipeline binds because every pipeline layout shares the s
 | `DeferredLightingPass` | `Camera` on the deferred path | none (compute) | scene color as a storage image | every pixel written | Shades the G-buffer with the same functions as `lit.slang`. Pixels without a surface get the exposed clear color. |
 | `ForwardOpaquePass` | `Camera` | `Color` | color + depth: camera RT | clear / store (deferred path: load / store) | Forward path: all opaque and masked entities. Deferred path: only those without a `GBuffer` variant, such as `unlit`. |
 | `ForwardTransparentPass` | `Camera` | `Color` | color + depth: camera RT | load / color store, depth read-only | Transparent entities, sorted back to front. They test against the opaque depth but never write it: depth is attached read-only, and transparent `Color` pipelines have depth writes disabled. |
+| `BloomPass` | `Camera` with `Bloom`, unless it shows a debug view | none (compute) | mips of `BloomChain` as storage images | every pixel written | Downsamples scene color into the chain, one dispatch per mip. |
 | `ComputeTestPass` | `Camera` with `Bloom` | none (compute) | scene color as a storage image | read / write in place | Temporary v0.5 smoke test that tints scene color. Its `processPass` call is commented out. Remove before release. |
 | `CompositePass` | every view with a color or depth source | its own pipeline | swapchain color | clear / store | Tone mapping and sRGB encode for color (already exposed, see below); a linearized-depth visualization for depth-only views. Uses each camera's viewport. |
 
@@ -290,7 +291,12 @@ The value is `RenderPerPassData::exposure`, filled per view by `RenderManager`. 
 
 The corners always get the full intensity, whatever the shape. `getVignetteScale` calculates the shape on the CPU from the aspect ratio of the viewport on screen, not that of the render texture.
 
-**Bloom.** `BloomSettings` holds the `intensity` and `radius`, and `CameraFeatureFlagBits::Bloom` is what turns it on for a camera. Nothing draws it yet. The number of `BloomChain` mips to use comes from `getBloomMipCount`: the smallest is always 16 to 31 pixels high, so the glow covers about the same part of the image at any resolution.
+**Bloom.** `BloomSettings` holds the `intensity` and `radius`, and `CameraFeatureFlagBits::Bloom` is what turns it on for a camera. `BloomPass` fills the `BloomChain`, but `CompositePass` does not add it to the image yet.
+
+- Each mip is made from the one before it with a 13 sample filter (`bloom.slang`). There is no brightness threshold. An area with an even color stays exactly that color.
+- The first dispatch reads scene color. It replaces invalid values (NaN becomes black, infinity a large number), which would otherwise spread over the chain, and uses a Karis average so that a single very bright pixel does not become a flickering blob.
+
+The number of `BloomChain` mips to use comes from `getBloomMipCount`: the smallest is always 16 to 31 pixels high, so the glow covers about the same part of the image at any resolution.
 
 `CompositePass` decides at setup whether the swapchain format is sRGB. If it is, the hardware encodes on write and the shader outputs linear; otherwise the shader encodes with `linearToSRGB`.
 
@@ -572,4 +578,5 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 | `assets/litl/shaders/litl/gbuffer.slang` | G-buffer packing, position reconstruction from depth, octahedral normal encoding |
 | `assets/litl/shaders/litl/brdf.slang` | The BRDF |
 | `assets/litl/shaders/litl/textures.slang` | Texture tables, the shadow-compare alias, 5×5 PCF |
+| `assets/litl/shaders/bloom.slang` | Bloom downsample filters |
 | `assets/litl/shaders/composite.slang`, `litl/tonemapping.slang` | Tone mapping, vignette, sRGB encode, depth visualization |

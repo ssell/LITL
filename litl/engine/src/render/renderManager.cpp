@@ -17,6 +17,7 @@
 #include "litl-engine/render/renderPassContext.hpp"
 #include "litl-engine/render/renderView.hpp"
 #include "litl-engine/render/passes/passType.hpp"
+#include "litl-engine/render/passes/bloomPass.hpp"
 #include "litl-engine/render/passes/compositePass.hpp"
 #include "litl-engine/render/passes/deferredLightingPass.hpp"
 #include "litl-engine/render/passes/depthOnlyPass.hpp"
@@ -373,6 +374,7 @@ namespace litl
             passes[static_cast<uint32_t>(PassType::DeferredLighting)] = std::make_unique<DeferredLightingPass>();
             passes[static_cast<uint32_t>(PassType::ForwardOpaque)] = std::make_unique<ForwardOpaquePass>();
             passes[static_cast<uint32_t>(PassType::ForwardTransparent)] = std::make_unique<ForwardTransparentPass>();
+            passes[static_cast<uint32_t>(PassType::Bloom)] = std::make_unique<BloomPass>();
             passes[static_cast<uint32_t>(PassType::Composite)] = std::make_unique<CompositePass>();
 
             // ... temporary ...
@@ -510,6 +512,7 @@ namespace litl
                 processPass(PassType::ForwardOpaque, renderPassContext);
                 processPass(PassType::ForwardTransparent, renderPassContext);
                 //processPass(PassType::TestCompute, renderPassContext);
+                processPass(PassType::Bloom, renderPassContext);
                 processPass(PassType::Composite, renderPassContext);
             }
             else

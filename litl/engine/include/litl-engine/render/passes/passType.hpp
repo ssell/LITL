@@ -14,8 +14,9 @@ namespace litl
         DeferredLighting = 3u,
         ForwardOpaque = 4u,
         ForwardTransparent = 5u,
-        Composite = 6u,
-        TestCompute = 7u,
+        Bloom = 6u,
+        Composite = 7u,
+        TestCompute = 8u,
         Count
     };
 
@@ -32,6 +33,7 @@ namespace litl
         case PassType::DeferredLighting:    return "DeferredLighting";
         case PassType::ForwardOpaque:       return "ForwardOpaque";
         case PassType::ForwardTransparent:  return "ForwardTransparent";
+        case PassType::Bloom:               return "Bloom";
         case PassType::Composite:           return "Composite";
         case PassType::TestCompute:         return "TestCompute";
         default:                            return "Unknown";
