@@ -4,7 +4,7 @@
 #include "litl-engine/objects/objectPool.hpp"
 #include "litl-engine/render/renderManager.hpp"
 #include "litl-engine/render/renderPassContext.hpp"
-#include "litl-engine/render/passes/blitPass.hpp"
+#include "litl-engine/render/passes/compositePass.hpp"
 #include "litl-renderer/renderer.hpp"
 #include "litl-renderer/utility.hpp"
 
@@ -12,7 +12,7 @@ namespace litl
 {
     namespace
     {
-        struct BlitPushConstants
+        struct CompositePushConstants
         {
             enum class Mode : uint32_t
             {
@@ -29,9 +29,9 @@ namespace litl
             uint32_t tonemapper{ static_cast<uint32_t>(ToneMapper::None) };
             uint32_t convertSRGB{ 0u };
 
-            [[nodiscard]] static BlitPushConstants create(RenderView const& renderView, Texture* color, Texture* depth, ToneMapper tonemapper, bool convertSRGB) noexcept
+            [[nodiscard]] static CompositePushConstants create(RenderView const& renderView, Texture* color, Texture* depth, ToneMapper tonemapper, bool convertSRGB) noexcept
             {
-                BlitPushConstants pushConstants{};
+                CompositePushConstants pushConstants{};
 
                 if (color != nullptr)
                 {
@@ -58,20 +58,20 @@ namespace litl
         };
     }
 
-    void BlitPass::setup(ServiceProvider& services, RenderManager& renderManager, ObjectPool& objectPool) noexcept
+    void CompositePass::setup(ServiceProvider& services, RenderManager& renderManager, ObjectPool& objectPool) noexcept
     {
         RenderPass::setup(services, renderManager, objectPool);
         m_pAssetManager = services.get<AssetManager>().get();
-        m_shaderAssetHandle = m_pAssetManager->getShaderHandle("litl/shaders/blit");
+        m_shaderAssetHandle = m_pAssetManager->getShaderHandle("litl/shaders/composite");
 
         if (!dataFormatIsSRGB(renderManager.getRenderer()->getSwapchainImageFormat()))
         {
-            // Swapchain is not a _SRGB format, so we will need to manually convert during the blit.
+            // Swapchain is not a _SRGB format, so we will need to manually convert in the shader.
             m_requireManualSRGB = true;
         }
     }
 
-    void BlitPass::process(RenderPassContext const& context) noexcept
+    void CompositePass::process(RenderPassContext const& context) noexcept
     {
         // ---------------------------------------------------------------------------------
         // Barrier on each view's source RT
@@ -97,7 +97,7 @@ namespace litl
         }
 
         // ---------------------------------------------------------------------------------
-        // Barrier on swapchain and then blit each view's source RT onto it
+        // Barrier on swapchain and then draw each view's source RT onto it
 
         if (beginSwapchainRender(context))
         {
@@ -114,11 +114,11 @@ namespace litl
                     }
 
                     const ToneMapper tonemapper = (renderView.debugView == DebugView::None) ? renderView.toneMapper : ToneMapper::None;     // Debug views show plain values
-                    const BlitPushConstants pushConstants = BlitPushConstants::create(renderView, renderViewSources.color, renderViewSources.depth, tonemapper, m_requireManualSRGB);
+                    const CompositePushConstants pushConstants = CompositePushConstants::create(renderView, renderViewSources.color, renderViewSources.depth, tonemapper, m_requireManualSRGB);
 
                     m_pRenderer->cmdSetViewportAndScissor(context.commandBufferHandle, createSetViewportAndScissorCommand(renderView, true));
                     m_pRenderer->cmdBindGraphicsPipeline(context.commandBufferHandle, m_graphicsPipelineHandle);
-                    m_pRenderer->cmdPushConstants(context.commandBufferHandle, ShaderStage::All, generic_as_byte_span(&pushConstants, sizeof(BlitPushConstants)), PipelineBindType::Graphics);
+                    m_pRenderer->cmdPushConstants(context.commandBufferHandle, ShaderStage::All, generic_as_byte_span(&pushConstants, sizeof(CompositePushConstants)), PipelineBindType::Graphics);
                     m_pRenderer->cmdDraw(context.commandBufferHandle, 3u, 1u, 0u, 0u);
                 }
             }
@@ -127,7 +127,7 @@ namespace litl
         }
     }
 
-    bool BlitPass::beginSwapchainRender(RenderPassContext const& context) noexcept
+    bool CompositePass::beginSwapchainRender(RenderPassContext const& context) noexcept
     {
         constexpr RenderTargetOptions renderTargetOptions{
             .colorLoadOp = LoadOperationType::Clear,
@@ -136,7 +136,7 @@ namespace litl
             .hasDepthAttachment = false
         };
 
-        constexpr RenderView blitRenderView{
+        constexpr RenderView swapchainRenderView{
             .view = ResolvedView {
                 .colorEnabled = true,
                 .depthEnabled = false
@@ -144,13 +144,13 @@ namespace litl
             .renderTexture = nullptr
         };
 
-        return barrierAndBeginRender(context, blitRenderView, renderTargetOptions);
+        return barrierAndBeginRender(context, swapchainRenderView, renderTargetOptions);
     }
 
-    bool BlitPass::ensurePipelineExists() noexcept
+    bool CompositePass::ensurePipelineExists() noexcept
     {
         // We create our own graphics pipeline from a single shader module to avoid limitations of proper Materials.
-        // For example, Materials always provide a vertex input layout which we do not use for a full-screen triangle blit.
+        // For example, Materials always provide a vertex input layout which we do not use for a full-screen triangle.
 
         if (m_graphicsPipelineHandle.isValid())
         {
@@ -185,8 +185,8 @@ namespace litl
             .renderTargets = RenderTargetFormats{
                 .colorAttachments = { m_pRenderer->getSwapchainImageFormat() },
                 .colorAttachmentCount = 1u
-            },                                          // no depth targets for color-only blit
-            .vertexInput = {},                          // no vertex bindings or attributes for blit
+            },                                          // no depth targets when drawing to the swapchain
+            .vertexInput = {},                          // no vertex bindings or attributes for a full-screen triangle
             .rasterization = RasterizationState{
                 .cullMode = CullMode::None 
             },

@@ -91,7 +91,7 @@ public struct PushConstants<MatProps>
     }
 };
 
-// Every shader that writes scene color must pass its final linear color through this, because the tone map in blit.slang expects it to be exposed.
+// Every shader that writes scene color must pass its final linear color through this, because the tone map in composite.slang expects it to be exposed.
 // Never apply it to alpha.
 public float3 applyExposure(in float3 color, PerPassData* passData)
 {

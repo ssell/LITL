@@ -1,5 +1,5 @@
-#ifndef LITL_ENGINE_RENDER_BLIT_RENDER_PASS_H__
-#define LITL_ENGINE_RENDER_BLIT_RENDER_PASS_H__
+#ifndef LITL_ENGINE_RENDER_COMPOSITE_RENDER_PASS_H__
+#define LITL_ENGINE_RENDER_COMPOSITE_RENDER_PASS_H__
 
 #include <vector>
 
@@ -12,9 +12,9 @@ namespace litl
     class AssetManager;
 
     /// <summary>
-    /// The final pass that blits the ongoing render texture to the swapchain.
+    /// The final pass. Draws the render texture of each camera onto the swapchain, with the post effects that are applied per pixel (tone mapping).
     /// </summary>
-    class BlitPass : public RenderPass
+    class CompositePass : public RenderPass
     {
     public:
 

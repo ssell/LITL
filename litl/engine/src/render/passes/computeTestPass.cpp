@@ -45,7 +45,7 @@ namespace litl
             return;
         }
 
-        // The whole render texture, not the camera viewport: the viewport is only applied when blitting.
+        // The whole render texture, not the camera viewport: the viewport is only applied by CompositePass.
         const uint32_t w = view.renderTexture->getWidth();
         const uint32_t h = view.renderTexture->getHeight();
 

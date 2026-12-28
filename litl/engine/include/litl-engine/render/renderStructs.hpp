@@ -32,7 +32,7 @@ namespace litl
         mat4 invProjMatrix{};
         mat4 invViewProjMatrix{};
         vec4 cameraPosition{};
-        vec2 viewportSize{};                // Pixels. The whole render target, not the camera viewport, which is only applied when blitting. 0 for shadow views.
+        vec2 viewportSize{};                // Pixels. The whole render target, not the camera viewport, which is only applied by CompositePass. 0 for shadow views.
         vec2 invViewportSize{};             // 1 / viewportSize. 0 for shadow views.
         uint64_t shadowDataAddr{};
         float exposure{ 1.0f };             // Linear multiplier applied by every shader that writes scene color. See applyExposure in input.slang.

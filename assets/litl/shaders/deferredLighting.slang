@@ -59,7 +59,7 @@ float3 getCascadeDebugColor(in SurfaceData surface, in ShadowInputs shadow)
 }
 
 /**
- * The value to show for a debug view. Blit does not tone map it, but does encode it to sRGB.
+ * The value to show for a debug view. CompositePass does not tone map it, but does encode it to sRGB.
  * Values that are not colors are decoded first to cancel that out, so a stored 0.5 shows up as 0.5 (128) on screen.
  */
 float3 getDebugColor(uint debugView, in SurfaceData surface, float3 emissive, in ShadowInputs shadow)

@@ -9,7 +9,7 @@ namespace litl
 {
     /// <summary>
     /// A temporary test compute pass. To be removed before the release of v0.5.
-    /// Tints each qualifying camera's scene color in place, between ForwardTransparent and Blit, so the result is visible on screen.
+    /// Tints each qualifying camera's scene color in place, between ForwardTransparent and Composite, so the result is visible on screen.
     /// </summary>
     class ComputeTestPass : public ComputePass
     {

@@ -104,7 +104,7 @@ namespace litl
         ready &= bindTexture(commandBuffer, m_uses[DepthIndex].texture, "g_Depth"_sid, sampledView);
         ready &= bindTexture(commandBuffer, m_uses[OutputIndex].texture, "g_Output"_sid, TextureBindingView{ .kind = TextureViewKind::MipStorage, .index = 0u, .layout = ImageLayoutType::General });
 
-        // The whole render texture, not the camera viewport: the viewport is only applied when blitting.
+        // The whole render texture, not the camera viewport: the viewport is only applied by CompositePass.
         const uint32_t width = view.renderTexture->getWidth();
         const uint32_t height = view.renderTexture->getHeight();
 

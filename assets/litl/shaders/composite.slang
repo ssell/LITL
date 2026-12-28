@@ -1,19 +1,19 @@
 // -----------------------------------------------------------------------------------------
-// [blit.slang]
-// Used by BlitPass to blit the ongoing frame color render texture onto the swapchain as the final render step.
+// [composite.slang]
+// Used by CompositePass to draw the final image of each camera onto the swapchain, as the last render step.
 // It is inteded that this shader is used on its own and not as part of a Material.
 // -----------------------------------------------------------------------------------------
 
 import litl.library;
 import litl.tonemapping;
 
-static const uint BlitModeColor = 0;
-static const uint BlitModeDepthFinite = 1;
-static const uint BlitModeDepthInfinite = 2;
-static const uint BlitModeDepthOrthographic = 3;
+static const uint CompositeModeColor = 0;
+static const uint CompositeModeDepthFinite = 1;
+static const uint CompositeModeDepthInfinite = 2;
+static const uint CompositeModeDepthOrthographic = 3;
 
-// Must match BlitPushConstants defined in blitPass.cpp
-struct BlitPushConstants
+// Must match CompositePushConstants defined in compositePass.cpp
+struct CompositePushConstants
 {
     uint sourceTextureIndex;
     uint mode;
@@ -23,7 +23,7 @@ struct BlitPushConstants
     uint convertSRGB;
 };
 
-[[vk::push_constant]] ConstantBuffer<BlitPushConstants> _pc;
+[[vk::push_constant]] ConstantBuffer<CompositePushConstants> _pc;
 
 // -----------------------------------------------------------------------------------------
 // Vertex Shader (full-screen triangle)
@@ -71,7 +71,7 @@ float4 fragmentMain(VertexOutput input) : SV_Target
     const float4 sampled = sampleGlobalTexture(_pc.sourceTextureIndex, input.uv);
     float4 color = sampled;
 
-    if (_pc.mode == BlitModeColor)
+    if (_pc.mode == CompositeModeColor)
     {
         // Already exposed by the shaders that wrote it. See applyExposure in input.slang.
         color.rgb = applyTonemap(color.rgb, _pc.tonemapper);
@@ -87,15 +87,15 @@ float4 fragmentMain(VertexOutput input) : SV_Target
 
         switch (_pc.mode)
         {
-        case BlitModeDepthFinite:
+        case CompositeModeDepthFinite:
             viewZ = linearizeReverseZFinite(sampled.r, _pc.zNear, _pc.zFar);
             break;
 
-        case BlitModeDepthInfinite:
+        case CompositeModeDepthInfinite:
             viewZ = linearizeReverseZInfinite(sampled.r, _pc.zNear, _pc.zFar);
             break;
 
-        case BlitModeDepthOrthographic:
+        case CompositeModeDepthOrthographic:
             viewZ = linearizeReverseZOrthographic(sampled.r, _pc.zNear, _pc.zFar);
             break;
 

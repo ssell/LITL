@@ -12,7 +12,7 @@ Rendering is split across a handful of services and one ECS system:
 - **`ShadowManager`** — decides which shadow maps exist this frame, allocates layers for them in a shared pool texture, fits a light-space projection for each, and uploads the per-camera data the shaders sample with.
 - **`CullingSystem`** (`PreRender`) — frustum-culls renderables once for every view: each camera and each shadow map.
 - **`RenderManager`** — turns the culled results into `RenderView`s, uploads the per-view data, and runs the render passes in a fixed order.
-- **Passes** (`PassBase`) — the graphics `RenderPass` subclasses `ShadowPass`, `DepthOnlyPass`, `GBufferPass`, `ForwardOpaquePass`, `ForwardTransparentPass`, and `BlitPass`, plus `ComputePass` subclasses for per-camera compute work. Each picks the views it cares about and processes them.
+- **Passes** (`PassBase`) — the graphics `RenderPass` subclasses `ShadowPass`, `DepthOnlyPass`, `GBufferPass`, `ForwardOpaquePass`, `ForwardTransparentPass`, and `CompositePass`, plus `ComputePass` subclasses for per-camera compute work. Each picks the views it cares about and processes them.
 
 The governing idea: **everything that varies per frame is decided on the CPU before `Render` starts, and reaches the GPU as flat structs behind buffer device addresses.** Shaders get one push-constant block of addresses and never see an engine type.
 
@@ -40,7 +40,7 @@ Render
         sort      → per-view entity lists (opaque by material/mesh, transparent back-to-front)
         upload    → PerFrameData, world matrices, PerPassData[], InstanceData[]
         targets   → acquire each camera view's CameraTargets
-        passes    → Shadow → DepthOnly → GBuffer → DeferredLighting → ForwardOpaque → ForwardTransparent → Blit
+        passes    → Shadow → DepthOnly → GBuffer → DeferredLighting → ForwardOpaque → ForwardTransparent → Composite
                     (all inside a "Frame" GPU timestamp scope, one nested scope per pass)
 ```
 
@@ -70,8 +70,8 @@ A *view* is one thing being rendered from one point of view. There are three kin
 
 | `RenderViewType` | Comes from | Drawn by | Target |
 |------------------|------------|----------|--------|
-| `Camera` | a camera with color enabled | GBuffer and DeferredLighting (deferred path), ForwardOpaque, ForwardTransparent, Blit | the camera's `RenderTexture` |
-| `DepthOnly` | a camera whose color is disabled | DepthOnly, Blit (as a depth visualization) | the camera's `RenderTexture` depth |
+| `Camera` | a camera with color enabled | GBuffer and DeferredLighting (deferred path), ForwardOpaque, ForwardTransparent, Composite | the camera's `RenderTexture` |
+| `DepthOnly` | a camera whose color is disabled | DepthOnly, Composite (as a depth visualization) | the camera's `RenderTexture` depth |
 | `Shadow` | a `ShadowView` | Shadow | one layer of a shadow pool texture |
 
 A camera is culled only if it is active and has a render texture. Camera views with nothing visible are skipped. **Shadow views are never skipped**, even with no casters, because the pass is what clears the layer; a skipped layer would keep stale depth from an earlier frame.
@@ -154,7 +154,7 @@ Push constants survive pipeline binds because every pipeline layout shares the s
 | `ForwardOpaquePass` | `Camera` | `Color` | color + depth: camera RT | clear / store (deferred path: load / store) | Forward path: all opaque and masked entities. Deferred path: only those without a `GBuffer` variant, such as `unlit`. |
 | `ForwardTransparentPass` | `Camera` | `Color` | color + depth: camera RT | load / color store, depth read-only | Transparent entities, sorted back to front. They test against the opaque depth but never write it: depth is attached read-only, and transparent `Color` pipelines have depth writes disabled. |
 | `ComputeTestPass` | `Camera` with `Bloom` | none (compute) | scene color as a storage image | read / write in place | Temporary v0.5 smoke test that tints scene color. Its `processPass` call is commented out. Remove before release. |
-| `BlitPass` | every view with a color or depth source | its own pipeline | swapchain color | clear / store | Tone mapping and sRGB encode for color (already exposed, see below); a linearized-depth visualization for depth-only views. Uses each camera's viewport. |
+| `CompositePass` | every view with a color or depth source | its own pipeline | swapchain color | clear / store | Tone mapping and sRGB encode for color (already exposed, see below); a linearized-depth visualization for depth-only views. Uses each camera's viewport. |
 
 **Shading path.** Every `Camera` view takes one of two paths, stored in `RenderView::shadingPath`. `RenderManager` decides it once per frame, right after acquiring the camera targets, and the passes only read it.
 
@@ -167,7 +167,7 @@ Transparents are drawn on top in both. A camera opts in with `enableFeature(Came
 
 - They only affect cameras on the deferred path. `RenderView::debugView` is `None` for all others.
 - The forward passes skip the view, so forward-only and transparent entities are not shown. The background is black.
-- `BlitPass` does not tone map the view, and the shader cancels out the sRGB encode for values that are not colors. A stored roughness of 0.5 is 128 on screen.
+- `CompositePass` does not tone map the view, and the shader cancels out the sRGB encode for values that are not colors. A stored roughness of 0.5 is 128 on screen.
 - Linear depth goes from white at the camera to black at `DEBUG_DEPTH_RANGE` (30 units) in `deferredLighting.slang`.
 - Cascades 0 to 3 are red, green, blue and yellow. Gray is beyond the last cascade, or a view without shadows.
 
@@ -202,7 +202,7 @@ The `ResourceStateTracker` knows the layout and last access of every tracked tex
 | Camera targets | Tracked. Registered by the `CameraTargetRegistry`. |
 | Swapchain color and depth, shadow pool | Not tracked. Fixed `PipelineBarrier...` presets. The shadow pool ones cover fragment and compute reads, as both lighting paths sample it. |
 
-Graphics passes declare their attachments through `barrierAndBeginRender`, compute passes through `declareResources`, and `BlitPass` declares each view's source as `Sampled`. Never issue a manual barrier on a tracked texture, or the tracked state no longer matches the GPU.
+Graphics passes declare their attachments through `barrierAndBeginRender`, compute passes through `declareResources`, and `CompositePass` declares each view's source as `Sampled`. Never issue a manual barrier on a tracked texture, or the tracked state no longer matches the GPU.
 
 A `Clear` or `DontCare` load op discards the previous contents. Anything a later pass loads or samples must be stored: `ForwardOpaquePass` stores depth because `ForwardTransparentPass` tests against it.
 
@@ -244,7 +244,7 @@ The entry point fills in a `SurfaceData` and returns `packGBuffer(surface, _pc.p
 
 ### Scene formats and HDR
 
-Camera render textures use the *scene* formats, `RenderManager::getSceneRenderFormats()`: `RGBA16_SFloat` color and the swapchain's depth format. Lighting is computed and stored in linear HDR. Nothing is clamped until `BlitPass`:
+Camera render textures use the *scene* formats, `RenderManager::getSceneRenderFormats()`: `RGBA16_SFloat` color and the swapchain's depth format. Lighting is computed and stored in linear HDR. Nothing is clamped until `CompositePass`:
 
 ```
 shader color ─► × exposure ─► scene color (HDR) ─► tone map ─► (sRGB encode, if the swapchain is not an _SRGB format) ─► swapchain
@@ -264,7 +264,7 @@ exposure = 1 / (1.2 × 2^EV100)
 
 An EV100 of about -0.26 (`NeutralEV100`) is an exposure of 1. `ev100FromCamera` calculates it from an aperture, shutter time and ISO. Light intensities are not in physical units yet, so EV100 values from photography charts (around 15 for full sun) are far too dark for now.
 
-Scene color is **pre-exposed**: exposure is applied by whatever writes scene color, not by `BlitPass`.
+Scene color is **pre-exposed**: exposure is applied by whatever writes scene color, not by `CompositePass`.
 
 - **Shaders:** every shader that writes scene color passes its final linear color through `applyExposure(color, _pc.passData)` from `input.slang`, and leaves alpha alone. A custom material shader that skips it renders too dark at any exposure above 1.
 - **Clear color:** `RenderPass::resolveRenderTarget` multiplies it by `RenderView::exposure`, so the background matches the rest of the scene.
@@ -279,7 +279,7 @@ The value is `RenderPerPassData::exposure`, filled per view by `RenderManager`. 
 | `ACES` | ACES fitted (RRT + ODT approximation) | `DefaultPostProcessACES` (exposure 2.5) |
 | `KronosNeutralPBR` | Khronos PBR Neutral | `DefaultPostProcessKhronos` (exposure 2.0) |
 
-`BlitPass` decides at setup whether the swapchain format is sRGB. If it is, the hardware encodes on write and the shader outputs linear; otherwise the shader encodes with `linearToSRGB`.
+`CompositePass` decides at setup whether the swapchain format is sRGB. If it is, the hardware encodes on write and the shader outputs linear; otherwise the shader encodes with `linearToSRGB`.
 
 ---
 
@@ -488,7 +488,7 @@ View-space +Z points forward, so a fragment's view depth is `mul(view, positionW
 | `encodeOctahedral` / `decodeOctahedral` | Unit normal to and from two values on [0, 1] |
 | `packGBuffer` / `unpackGBuffer` | `SurfaceData` to and from the targets. Emission stays separate when unpacking, because it is already exposed |
 
-- **Size:** `viewportSize` is the whole render texture. A camera viewport is only applied by `BlitPass`, so it plays no part here. It is 0 for shadow views.
+- **Size:** `viewportSize` is the whole render texture. A camera viewport is only applied by `CompositePass`, so it plays no part here. It is 0 for shadow views.
 - **Background:** a depth of 0 is the background and has no surface to reconstruct. Check for it first.
 - **Precision:** `GBuffer1` is `RG16_UNorm`, which keeps a decoded normal within 0.006° of the original. Read it unfiltered, since encoded normals do not interpolate across the folds of the octahedron.
 - **C++ mirror:** the math is repeated in `gbufferShader_tests.cpp`, so change both together.
@@ -502,7 +502,7 @@ These are declared on both sides and must match exactly. Each C++ struct is padd
 | `RenderPerFrameData`, `RenderPerPassData`, `RenderInstanceData`, `RenderPushConstants` (`renderStructs.hpp`) | `input.slang` |
 | `LightData`, `DirectionalLightData` | `lighting.slang` |
 | `ShadowRenderViewData` | `lighting.slang` |
-| `BlitPushConstants` (`blitPass.cpp`) | `blit.slang` |
+| `CompositePushConstants` (`compositePass.cpp`) | `composite.slang` |
 | `ToneMapper` values | `tonemapping.slang` |
 | `constants::MaxShadowCascades` | `MAX_SHADOW_CASCADES` |
 | `CascadeBlendFraction` (`shadowManager.cpp`) | `CASCADE_BLEND_FRACTION` |
@@ -528,7 +528,7 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 - **Alpha-masked shadows.** The `Shadow` and `DepthOnly` variants are vertex-only, so masked materials cast (and depth-test) as if fully opaque.
 - **Per-light bias override.** `DirectionalLight::shadowBias` / `overridesDepthBias` aren't carried into the light list yet, so every light uses `defaultDirectionalBias`.
 - **Image-based lighting and screen-space ambient occlusion.** Ambient is a flat color, only darkened by the occlusion map of a material.
-- **A post-processing stack.** Tone mapping is a fixed step in `BlitPass`; a configurable stack is planned for v0.5.
+- **A post-processing stack.** Tone mapping is a fixed step in `CompositePass`; a configurable stack is planned for v0.5.
 - **Light direction lags by a frame.** `DirectionalLightSystem` runs in `LateUpdate` and reads world matrices that are only recomputed in `PreRender`, so the light uses last frame's transform. Invisible for a static sun, but visible on a light rotated every frame.
 - **`DirectionalLightData::shadowIndex`** is reserved and always null; the camera → light link is `ShadowRenderViewData::lightIndex`.
 - **A GPU timing overlay.** Pass timings are only logged.
@@ -559,4 +559,4 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 | `assets/litl/shaders/litl/gbuffer.slang` | G-buffer packing, position reconstruction from depth, octahedral normal encoding |
 | `assets/litl/shaders/litl/brdf.slang` | The BRDF |
 | `assets/litl/shaders/litl/textures.slang` | Texture tables, the shadow-compare alias, 5×5 PCF |
-| `assets/litl/shaders/blit.slang`, `litl/tonemapping.slang` | Tone mapping, sRGB encode, depth visualization |
+| `assets/litl/shaders/composite.slang`, `litl/tonemapping.slang` | Tone mapping, sRGB encode, depth visualization |
