@@ -384,7 +384,7 @@ namespace litl::tests
         REQUIRE((*entryPoint)->computeInfo->localSizeZ == 1u);
 
         // Bound by name, so a rename on either side would only show up as a runtime error.
-        constexpr std::array<std::string_view, GBufferTargets.size() + 3u> expected{ "g_GBuffer0", "g_GBuffer1", "g_GBuffer2", "g_GBuffer3", "g_Depth", "g_Output", "g_Ssao" };
+        constexpr std::array<std::string_view, GBufferTargets.size() + 4u> expected{ "g_GBuffer0", "g_GBuffer1", "g_GBuffer2", "g_GBuffer3", "g_Depth", "g_Output", "g_Ssao", "g_SsaoDepth" };
 
         for (std::string_view name : expected)
         {

@@ -15,10 +15,13 @@ static const float MAX_SCREEN_RADIUS = 0.2f;        // Part of the image height 
 static const float MIN_RADIUS_PIXELS = 1.0f;        // Half resolution pixels. A surface so far away that its radius is smaller than this has no occlusion.
 static const float FALLOFF_RANGE = 0.6f;            // Part of the radius, from its end, over which occluders fade out
 static const uint NOISE_FRAMES = 64;                // The noise repeats after this many frames, which is longer than the TAA history remembers
+static const int BLUR_RADIUS = 2;                   // Pixels. A wider blur has less noise, but also less detail.
+static const float BLUR_DEPTH_TOLERANCE = 0.005f;   // How far off the surface a neighbor can be before it is ignored, as part of the distance to the camera
 
 // Must match SsaoMode in ssaoPass.cpp
 static const uint SsaoModeDownsampleDepth = 0;
 static const uint SsaoModeOcclusion = 1;
+static const uint SsaoModeBlur = 2;
 
 // Must match SsaoArgs in ssaoPass.cpp
 struct SsaoArgs
@@ -32,8 +35,8 @@ struct SsaoArgs
 
 [[vk::push_constant]] ConstantBuffer<ComputePushConstants<SsaoArgs>> _pc;
 
-[[vk::binding(0, BindSetPerObject)]] Texture2D<float> g_Depth;          // DownsampleDepth: depth buffer. Occlusion: half resolution view depth.
-[[vk::binding(1, BindSetPerObject)]] Texture2D<float4> g_Input;         // DownsampleDepth: not used. Occlusion: GBuffer1.
+[[vk::binding(0, BindSetPerObject)]] Texture2D<float> g_Depth;          // DownsampleDepth: depth buffer. Others: half resolution view depth.
+[[vk::binding(1, BindSetPerObject)]] Texture2D<float4> g_Input;         // DownsampleDepth: not used. Occlusion: GBuffer1. Blur: result of Occlusion.
 [[vk::binding(2, BindSetPerObject)]] RWTexture2D<float> g_Output;
 
 /**
@@ -181,7 +184,73 @@ float calcVisibility(uint2 pixel)
 
     // The average over all directions is 1 for a surface with nothing in the way, but that of just a few is not. Dividing by what these few
     // would be without occluders makes it exactly 1, so that flat surfaces have no noise.
-    return pow(saturate(visibility / max(unoccluded, 1e-5f)), _pc.args.intensity);
+    return saturate(visibility / max(unoccluded, 1e-5f));
+}
+
+/**
+ * 1 / view depth, which unlike the view depth itself changes at a constant rate over a flat surface. 0 is the background.
+ */
+float loadInverseDepth(int2 pixel)
+{
+    const float viewDepth = g_Depth[clamp(pixel, int2(0), int2(_pc.args.outputSize) - 1)];
+    return (viewDepth > 0.0f) ? (1.0f / viewDepth) : 0.0f;
+}
+
+/**
+ * How much the inverse depth changes per pixel. Uses the side with the smallest change, as the other one may be a different surface.
+ */
+float getInverseDepthSlope(int2 pixel, int2 axis, float center)
+{
+    const float forward = loadInverseDepth(pixel + axis) - center;
+    const float backward = center - loadInverseDepth(pixel - axis);
+
+    return (abs(forward) < abs(backward)) ? forward : backward;
+}
+
+/**
+ * Averages the noisy visibility with that of the neighbors on the same surface, and applies the intensity.
+ *
+ * Comparing depths directly would not work for surfaces seen at a sharp angle, where neighbors are far apart.
+ * Instead, each neighbor is compared with the depth it would have if the surface continued in a straight line.
+ */
+float blurVisibility(uint2 pixel)
+{
+    const int2 center = int2(pixel);
+    const float centerDepth = loadInverseDepth(center);
+
+    if (centerDepth <= 0.0f)
+    {
+        return 1.0f;
+    }
+
+    const float2 slope = float2(getInverseDepthSlope(center, int2(1, 0), centerDepth), getInverseDepthSlope(center, int2(0, 1), centerDepth));
+
+    float sum = g_Input[center].r;
+    float totalWeight = 1.0f;
+
+    for (int y = -BLUR_RADIUS; y <= BLUR_RADIUS; ++y)
+    {
+        for (int x = -BLUR_RADIUS; x <= BLUR_RADIUS; ++x)
+        {
+            const int2 neighbor = center + int2(x, y);
+
+            if (all(neighbor == center) || any(neighbor < 0) || any(neighbor >= int2(_pc.args.outputSize)))
+            {
+                continue;
+            }
+
+            const float expectedDepth = centerDepth + dot(slope, float2(x, y));
+            const float error = abs(loadInverseDepth(neighbor) - expectedDepth) / centerDepth;
+            const float2 closeness = 1.0f - (abs(float2(x, y)) / float(BLUR_RADIUS + 1));       // Closer neighbors count for more, which keeps detail
+            const float weight = closeness.x * closeness.y * saturate(1.0f - (error / BLUR_DEPTH_TOLERANCE));
+
+            sum += g_Input[neighbor].r * weight;
+            totalWeight += weight;
+        }
+    }
+
+    // After averaging, as the average of a power is not the power of the average.
+    return pow(sum / totalWeight, _pc.args.intensity);
 }
 
 [shader("compute")]
@@ -193,5 +262,23 @@ void computeMain(uint3 id: SV_DispatchThreadID)
         return;
     }
 
-    g_Output[id.xy] = (_pc.args.mode == SsaoModeDownsampleDepth) ? downsampleDepth(id.xy) : calcVisibility(id.xy);
+    float result;
+
+    switch (_pc.args.mode)
+    {
+    case SsaoModeDownsampleDepth:
+        result = downsampleDepth(id.xy);
+        break;
+
+    case SsaoModeOcclusion:
+        result = calcVisibility(id.xy);
+        break;
+
+    case SsaoModeBlur:
+    default:
+        result = blurVisibility(id.xy);
+        break;
+    }
+
+    g_Output[id.xy] = result;
 }

@@ -28,7 +28,7 @@ struct DeferredLightingArgs
     uint2 outputSize;               // Pixels. The whole render target, not the camera viewport.
     float4 clearColor;              // Written where there is no surface. Already exposed.
     uint debugView;                 // One of the DebugView constants
-    uint hasSsao;                   // If LITL_FALSE then g_Ssao is not the SSAO target
+    uint hasSsao;                   // If LITL_FALSE then g_Ssao and g_SsaoDepth are not the SSAO targets
 };
 
 [[vk::push_constant]] ConstantBuffer<ComputePushConstants<DeferredLightingArgs>> _pc;
@@ -40,6 +40,39 @@ struct DeferredLightingArgs
 [[vk::binding(4, BindSetPerObject)]] Texture2D<float> g_Depth;
 [[vk::binding(5, BindSetPerObject)]] RWTexture2D<float4> g_Output;
 [[vk::binding(6, BindSetPerObject)]] Texture2D<float> g_Ssao;             // Half resolution
+[[vk::binding(7, BindSetPerObject)]] Texture2D<float> g_SsaoDepth;        // Half resolution view depth
+
+/**
+ * The half resolution SSAO at a full resolution pixel. Blends the closest four pixels like a bilinear filter would,
+ * but mostly ignores those that are on another surface, so that occlusion does not bleed over edges.
+ *
+ * Half resolution pixel N was calculated for full resolution pixel 2N, see toFullPixel in ssao.slang.
+ */
+float upsampleSsao(uint2 pixel, float viewDepth)
+{
+    const uint2 lastPixel = ((_pc.args.outputSize + 1) / 2) - 1;
+    const uint2 base = pixel / 2;
+    const float2 f = float2(pixel % 2) * 0.5f;
+
+    float sum = 0.0f;
+    float totalWeight = 0.0f;
+
+    for (uint i = 0; i < 4; ++i)
+    {
+        const uint2 offset = uint2(i % 2, i / 2);
+        const uint2 halfPixel = min(base + offset, lastPixel);
+        const float2 bilinear = lerp(1.0f - f, f, float2(offset));
+        const float error = (g_SsaoDepth[halfPixel] - viewDepth) / viewDepth;
+
+        // Never 0, so that there is a result even if none of the four are on this surface.
+        const float weight = ((bilinear.x * bilinear.y) + 0.001f) / ((error * error) + 0.0002f);
+
+        sum += g_Ssao[halfPixel] * weight;
+        totalWeight += weight;
+    }
+
+    return sum / totalWeight;
+}
 
 float3 getCascadeDebugColor(in SurfaceData surface, in ShadowInputs shadow)
 {
@@ -114,7 +147,7 @@ void computeMain(uint3 id: SV_DispatchThreadID)
     shadowInput.viewDepth = reconstructViewDepth(depth, _pc.passData);
 
     const float3 emissive = g_GBuffer3.Load(texel);         // Already exposed
-    const float ssao = (_pc.args.hasSsao == LITL_TRUE) ? g_Ssao[pixel / 2] : 1.0f;        // Only shown in the debug view for now
+    const float ssao = (_pc.args.hasSsao == LITL_TRUE) ? upsampleSsao(pixel, shadowInput.viewDepth) : 1.0f;        // Only shown in the debug view for now
 
     if (_pc.args.debugView != DebugViewNone)
     {

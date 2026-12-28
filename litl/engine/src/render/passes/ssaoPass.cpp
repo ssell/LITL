@@ -14,7 +14,8 @@ namespace litl
         enum class SsaoMode : uint32_t
         {
             DownsampleDepth = 0u,
-            Occlusion = 1u
+            Occlusion = 1u,
+            Blur = 2u
         };
 
         // Must match SsaoArgs in ssao.slang
@@ -126,6 +127,18 @@ namespace litl
             resolveTextureResource(view.targets->get(CameraTargetId::SsaoRaw)));
 
         issueBarriers(context, m_uses);
-        dispatchMode(SsaoMode::Occlusion);
+
+        if (!dispatchMode(SsaoMode::Occlusion))
+        {
+            return;
+        }
+
+        setUses(
+            halfDepth->getTextureResourceHandle(),
+            resolveTextureResource(view.targets->get(CameraTargetId::SsaoRaw)),
+            resolveTextureResource(view.targets->get(CameraTargetId::SsaoBlurred)));
+
+        issueBarriers(context, m_uses);
+        dispatchMode(SsaoMode::Blur);
     }
 }

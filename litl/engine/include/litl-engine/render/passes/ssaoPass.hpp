@@ -9,8 +9,8 @@ namespace litl
 {
     /// <summary>
     /// Screen-space ambient occlusion (GTAO) for camera views with the Ssao feature. Runs after GBufferPass and before DeferredLightingPass.
-    /// First stores the view depth of every other pixel in HalfDepth, and then calculates the occlusion from that and the G-buffer normals.
-    /// The result in SsaoRaw is noisy: 1 = all ambient light reaches the pixel, 0 = none does.
+    /// Stores the view depth of every other pixel in HalfDepth, calculates the occlusion from that and the G-buffer normals, and then blurs away the noise.
+    /// The result is in SsaoBlurred, at half resolution: 1 = all ambient light reaches the pixel, 0 = none does.
     /// </summary>
     class SsaoPass : public ComputePass
     {

@@ -94,7 +94,12 @@ namespace litl
         }
 
         m_uses[SsaoIndex] = PassResourceUse{
-            .texture = resolveTextureResource(view.targets->get(CameraTargetId::SsaoRaw)),
+            .texture = resolveTextureResource(view.targets->get(CameraTargetId::SsaoBlurred)),
+            .access = PassResourceAccess::Sampled
+        };
+
+        m_uses[SsaoDepthIndex] = PassResourceUse{
+            .texture = resolveTextureResource(view.targets->get(CameraTargetId::HalfDepth)),
             .access = PassResourceAccess::Sampled
         };
 
@@ -118,6 +123,7 @@ namespace litl
 
         // Something has to be bound even if the shader does not read it.
         ready &= bindTexture(commandBuffer, m_uses[view.hasSsao ? SsaoIndex : DepthIndex].texture, "g_Ssao"_sid, sampledView);
+        ready &= bindTexture(commandBuffer, m_uses[view.hasSsao ? SsaoDepthIndex : DepthIndex].texture, "g_SsaoDepth"_sid, sampledView);
 
         // The whole render texture, not the camera viewport: the viewport is only applied by CompositePass.
         const uint32_t width = view.renderTexture->getWidth();

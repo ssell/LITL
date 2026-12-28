@@ -31,12 +31,13 @@ namespace litl
 
     private:
 
-        // G-buffer targets, then scene depth, then scene color, then SSAO if the view has it
+        // G-buffer targets, then scene depth, then scene color, then SSAO and its depth if the view has it
         static constexpr std::size_t DepthIndex = GBufferTargets.size();
         static constexpr std::size_t OutputIndex = DepthIndex + 1u;
         static constexpr std::size_t SsaoIndex = OutputIndex + 1u;
+        static constexpr std::size_t SsaoDepthIndex = SsaoIndex + 1u;
 
-        std::array<PassResourceUse, SsaoIndex + 1u> m_uses{};
+        std::array<PassResourceUse, SsaoDepthIndex + 1u> m_uses{};
         bool m_warnedUnsupportedFormat{ false };
     };
 }
