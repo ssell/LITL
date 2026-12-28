@@ -122,7 +122,7 @@ namespace litl
             LITL_FATAL_ASSERT_MSG((config != nullptr), "Failed to inject Configuration into ShadowManager");
             
             shadowConfig = config->shadow;
-            shadowViews.reserve(constants::MaxShadowCameras * constants::MaxShadowCascades);
+            shadowViews.reserve((constants::MaxShadowCameras * constants::MaxShadowCascades) + (constants::MaxShadowedPointLights * PointShadowFaceCount));
         }
 
         void destroy() noexcept
@@ -251,7 +251,7 @@ namespace litl
                 }
             }
             
-            assignPointShadows(frame.frameCount);
+            buildPointShadows(frame.frameCount);
 
             // Anything not acquired this frame(camera disabled shadows, light stopped casting, ...) is retired and becomes reusable framesInFlight frames from now.
             allocator.releaseUnused(frame.frameCount);
@@ -382,10 +382,10 @@ namespace litl
         }
 
         /// <summary>
-        /// Chooses which point lights have a shadow this frame, and assigns them layers of the point shadow pool.
+        /// Chooses which point lights have a shadow this frame, assigns them layers of the point shadow pool, and adds the views to render them.
         /// These do not depend on a camera. All cameras share the shadows of the same lights.
         /// </summary>
-        void assignPointShadows(uint32_t frameCount) noexcept
+        void buildPointShadows(uint32_t frameCount) noexcept
         {
             const auto candidates = lightManager->getPointShadowCandidates();
             pointLights.assign(candidates.begin(), candidates.end());
@@ -416,9 +416,30 @@ namespace litl
                 if (acquired.has_value())
                 {
                     lightManager->setPointLightShadowIndex({}, light.lightIndex, acquired->allocation.range.first);
+                    addPointShadowViews(light, acquired->allocation.range.first);
                 }
 
                 // Otherwise too many lights were swapped at once. It has no shadow until the layers of the previous lights are free again.
+            }
+        }
+
+        void addPointShadowViews(PointShadowCandidate const& light, uint32_t firstLayer) noexcept
+        {
+            for (uint32_t faceIndex = 0u; faceIndex < PointShadowFaceCount; ++faceIndex)
+            {
+                const auto face = createPointShadowFace(light.positionWS, light.range, shadowConfig.pointResolution, faceIndex);
+
+                shadowViews.push_back(ShadowView{
+                    .cullFrustum = bounds::Frustum::fromViewProjection(face.viewProj, bounds::FrustumExtractionOptions{ .reverseZ = true }),
+                    .viewMatrix = face.view,
+                    .projMatrix = face.proj,
+                    .viewProjMatrix = face.viewProj,
+                    .eyePosition = light.positionWS,
+                    .type = ShadowCasterType::Point,
+                    .layer = firstLayer + faceIndex,
+                    .resolution = shadowConfig.pointResolution,
+                    .bias = shadowConfig.defaultPointBias
+                });
             }
         }
 

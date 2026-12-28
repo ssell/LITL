@@ -15,7 +15,7 @@ namespace litl
         color color{ colors::White };       // Color of the light.
         float intensity{ 100.0f };          // Luminous intensity in candela. Roughly 1 for a candle and 65 for an 800 lumen bulb (lumen / 4 pi).
         float range{ 10.0f };               // Distance in world units (meters) at which the light has faded to nothing. Not affected by the scale of the entity.
-        bool castsShadows{ false };         // Should this light cast shadows? Reserved: shadow maps are assigned, but nothing renders or samples them yet.
+        bool castsShadows{ false };         // Should this light cast shadows? Unfinished: its shadow maps are rendered, but not sampled yet.
     };
 
     /// <summary>

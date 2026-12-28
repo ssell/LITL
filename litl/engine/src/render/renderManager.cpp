@@ -912,8 +912,12 @@ namespace litl
                         renderView.depthTargetOverrideLayer = shadowView->layer;
                         break;
 
-                    case ShadowCasterType::Spot:
                     case ShadowCasterType::Point:
+                        renderView.depthTargetOverrideHandle = shadowManager->getPointShadowTexture();
+                        renderView.depthTargetOverrideLayer = shadowView->layer;
+                        break;
+
+                    case ShadowCasterType::Spot:
                     default:
                         logError("Unhandled ShadowCasterType of ", static_cast<uint32_t>(shadowView->type), " encountered while building render views.");
                         continue;

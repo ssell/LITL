@@ -22,7 +22,8 @@ namespace litl
     constexpr uint32_t PointShadowBorderTexels = 4u;
 
     /// <summary>
-    /// Casters closer to the light than this do not cast a shadow, in world units.
+    /// Distance of the near plane of the faces from the light, in world units. Objects that are entirely closer than this do not cast a shadow.
+    /// The closer parts of larger objects still do, as the shadow pipelines clamp depth instead of clipping it.
     /// </summary>
     constexpr float PointShadowNearPlane = 0.05f;
 
