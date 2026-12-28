@@ -9,6 +9,7 @@
 #include "litl-renderer/renderer.hpp"
 #include "litl-engine/render/renderAttachmentFormats.hpp"
 #include "litl-engine/objects/objectHandles.hpp"
+#include "litl-engine/render/debugView.hpp"
 #include "litl-engine/render/tonemapping.hpp"
 
 namespace litl
@@ -79,6 +80,14 @@ namespace litl
         /// Returns the exposure that scene color is currently being written with.
         /// </summary>
         [[nodiscard]] float getToneMapExposure() const noexcept;
+
+        /// <summary>
+        /// Shows part of the G-buffer (or the shadow cascades) instead of the shaded scene. Applies to every camera on the Deferred shading path.
+        /// Cameras that are shaded forward are not affected. Out of range values are treated as None.
+        /// </summary>
+        void setDebugView(DebugView view) noexcept;
+
+        [[nodiscard]] DebugView getDebugView() const noexcept;
 
         /// <summary>
         /// Releases the camera's intermediate render targets. Called by the ObjectPool when the camera is destroyed.

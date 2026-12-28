@@ -10,7 +10,7 @@ namespace litl
     {
         for (const RenderView& renderView : context.renderViews)
         {
-            if (renderView.type == RenderViewType::Camera)
+            if ((renderView.type == RenderViewType::Camera) && (renderView.debugView == DebugView::None))
             {
                 render(context, renderView);
             }

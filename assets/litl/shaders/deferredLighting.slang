@@ -7,12 +7,26 @@
 import litl.library;
 import litl.compute;
 
+// Must match DebugView in litl-engine/render/debugView.hpp
+static const uint DebugViewNone = 0;
+static const uint DebugViewBaseColor = 1;
+static const uint DebugViewNormal = 2;
+static const uint DebugViewRoughness = 3;
+static const uint DebugViewMetallic = 4;
+static const uint DebugViewOcclusion = 5;
+static const uint DebugViewEmissive = 6;
+static const uint DebugViewLinearDepth = 7;
+static const uint DebugViewCascadeIndex = 8;
+
+static const float DEBUG_DEPTH_RANGE = 30.0f;       // View depth that is shown as black
+
 // Must match DeferredLightingArgs in deferredLightingPass.cpp
 struct DeferredLightingArgs
 {
     LightData* lightData;
     uint2 outputSize;               // Pixels. The whole render target, not the camera viewport.
     float4 clearColor;              // Written where there is no surface. Already exposed.
+    uint debugView;                 // One of the DebugView constants
 };
 
 [[vk::push_constant]] ConstantBuffer<ComputePushConstants<DeferredLightingArgs>> _pc;
@@ -23,6 +37,46 @@ struct DeferredLightingArgs
 [[vk::binding(3, BindSetPerObject)]] Texture2D<float3> g_GBuffer3;
 [[vk::binding(4, BindSetPerObject)]] Texture2D<float> g_Depth;
 [[vk::binding(5, BindSetPerObject)]] RWTexture2D<float4> g_Output;
+
+float3 getCascadeDebugColor(in SurfaceData surface, in ShadowInputs shadow)
+{
+    static const float3 colors[MAX_SHADOW_CASCADES] = { float3(1.0f, 0.2f, 0.2f), float3(0.2f, 1.0f, 0.2f), float3(0.2f, 0.4f, 1.0f), float3(1.0f, 1.0f, 0.2f) };
+
+    float3 color = float3(0.5f);
+
+    if (shadow.data != nullptr)
+    {
+        const uint cascade = calcDirectionalLightShadowCascadeIndex(shadow);
+
+        if (cascade < min(shadow.data->cascadeCount, MAX_SHADOW_CASCADES))
+        {
+            color = colors[cascade];
+        }
+    }
+
+    // Keep some of the surface, so that it is clear where in the scene a cascade ends.
+    return color * (0.3f + (0.7f * dot(surface.baseColor, float3(0.2126f, 0.7152f, 0.0722f))));
+}
+
+/**
+ * The value to show for a debug view. Blit does not tone map it, but does encode it to sRGB.
+ * Values that are not colors are decoded first to cancel that out, so a stored 0.5 shows up as 0.5 (128) on screen.
+ */
+float3 getDebugColor(uint debugView, in SurfaceData surface, float3 emissive, in ShadowInputs shadow)
+{
+    switch (debugView)
+    {
+    case DebugViewBaseColor:        return surface.baseColor;
+    case DebugViewNormal:           return sRGBToLinear((surface.normal * 0.5f) + 0.5f);
+    case DebugViewRoughness:        return sRGBToLinear(float3(surface.roughness));
+    case DebugViewMetallic:         return sRGBToLinear(float3(surface.metallic));
+    case DebugViewOcclusion:        return sRGBToLinear(float3(surface.occlusion));
+    case DebugViewEmissive:         return emissive;
+    case DebugViewLinearDepth:      return sRGBToLinear(float3(1.0f - saturate(shadow.viewDepth / DEBUG_DEPTH_RANGE)));
+    case DebugViewCascadeIndex:     return getCascadeDebugColor(surface, shadow);
+    default:                        return float3(0.0f);
+    }
+}
 
 [shader("compute")]
 [numthreads(8, 8, 1)]
@@ -41,7 +95,7 @@ void computeMain(uint3 id: SV_DispatchThreadID)
     if (depth <= 0.0f)
     {
         // Reverse-Z: the depth is still at its clear value, so nothing was drawn here.
-        g_Output[pixel] = _pc.args.clearColor;
+        g_Output[pixel] = (_pc.args.debugView == DebugViewNone) ? _pc.args.clearColor : float4(0.0f, 0.0f, 0.0f, 1.0f);
         return;
     }
 
@@ -55,9 +109,16 @@ void computeMain(uint3 id: SV_DispatchThreadID)
     shadowInput.geometricNormal = surface.normal;
     shadowInput.viewDepth = reconstructViewDepth(depth, _pc.passData);
 
+    const float3 emissive = g_GBuffer3.Load(texel);         // Already exposed
+
+    if (_pc.args.debugView != DebugViewNone)
+    {
+        g_Output[pixel] = float4(getDebugColor(_pc.args.debugView, surface, emissive, shadowInput), 1.0f);
+        return;
+    }
+
     const float3 lighting = shadeLights(_pc.args.lightData, surface, shadowInput);
     const float3 ambient  = shadeAmbient(_pc.args.lightData, surface);
-    const float3 emissive = g_GBuffer3.Load(texel);         // Already exposed
 
     g_Output[pixel] = float4(applyExposure(lighting + ambient, _pc.passData) + emissive, 1.0f);
 }

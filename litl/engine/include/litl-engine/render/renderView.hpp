@@ -7,6 +7,7 @@
 
 #include "litl-core/math/types.hpp"
 #include "litl-core/math/bounds.hpp"
+#include "litl-engine/render/debugView.hpp"
 #include "litl-engine/render/renderableEntity.hpp"
 #include "litl-engine/objects/renderTexture.hpp"
 #include "litl-engine/lights/shadows/shadowView.hpp"
@@ -88,6 +89,12 @@ namespace litl
         /// Forward while deferred shading is not available for it, see DeferredLightingPass::supportsView.
         /// </summary>
         ShadingPath shadingPath{ ShadingPath::Forward };
+
+        /// <summary>
+        /// What to show instead of the shaded scene. Always None on the Forward shading path. If set, then scene color holds plain values:
+        /// nothing is drawn on top of it, and it is not tone mapped.
+        /// </summary>
+        DebugView debugView{ DebugView::None };
 
         /// <summary>
         /// The clear color as it is written to scene color. The background is exposed like everything drawn on top of it.

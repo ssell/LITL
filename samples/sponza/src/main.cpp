@@ -130,6 +130,18 @@ namespace litl::samples
 
                 return InputCallbackResult::Continue;
             }, InputCallbackPriority::Debug);
+
+        callbacks.inputCallbacks->registerKeyCallback(Key::D4, [](ServiceProvider& services, Key key, bool pressed, bool released, bool down)
+            {
+                if (released)
+                {
+                    auto renderer = services.get<RenderManager>();
+                    renderer->setDebugView(static_cast<DebugView>((static_cast<uint32_t>(renderer->getDebugView()) + 1u) % static_cast<uint32_t>(DebugView::Count)));
+                    logInfo("Debug view: ", getDebugViewName(renderer->getDebugView()));
+                }
+
+                return InputCallbackResult::Continue;
+            }, InputCallbackPriority::Debug);
     }
 
     void cameraBootstrap(EntityCommands& commands, std::shared_ptr<ObjectPool> objectPool, std::shared_ptr<SceneView> sceneView, std::shared_ptr<AssetManager> assets, bool addAltCamera) noexcept

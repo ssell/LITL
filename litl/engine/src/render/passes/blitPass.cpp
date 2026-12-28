@@ -123,7 +123,8 @@ namespace litl
                         continue;
                     }
 
-                    const BlitPushConstants pushConstants = BlitPushConstants::create(renderView, renderViewSources.color, renderViewSources.depth, m_tonemapper, m_requireManualSRGB);
+                    const ToneMapper tonemapper = (renderView.debugView == DebugView::None) ? m_tonemapper : ToneMapper::None;     // Debug views show plain values
+                    const BlitPushConstants pushConstants = BlitPushConstants::create(renderView, renderViewSources.color, renderViewSources.depth, tonemapper, m_requireManualSRGB);
 
                     m_pRenderer->cmdSetViewportAndScissor(context.commandBufferHandle, createSetViewportAndScissorCommand(renderView, true));
                     m_pRenderer->cmdBindGraphicsPipeline(context.commandBufferHandle, m_graphicsPipelineHandle);

@@ -16,10 +16,12 @@ namespace litl
             uint32_t outputWidth{ 0u };
             uint32_t outputHeight{ 0u };
             color clearColor{};
+            uint32_t debugView{ static_cast<uint32_t>(DebugView::None) };
         };
 
-        static_assert(sizeof(DeferredLightingArgs) == 32u);
+        static_assert(sizeof(DeferredLightingArgs) == 40u);
         static_assert(offsetof(DeferredLightingArgs, clearColor) == 16u);
+        static_assert(offsetof(DeferredLightingArgs, debugView) == 32u);
         static_assert(offsetof(ComputePushConstants<DeferredLightingArgs>, perPassArgs) == 16u);
 
         // Entry N is the shader's name for GBufferTargets[N].
@@ -99,9 +101,8 @@ namespace litl
             ready &= bindTexture(commandBuffer, m_uses[i].texture, GBufferShaderNames[i], sampledView);
         }
 
-        ready = 
-            bindTexture(commandBuffer, m_uses[DepthIndex].texture, "g_Depth"_sid, sampledView) &&
-            bindTexture(commandBuffer, m_uses[OutputIndex].texture, "g_Output"_sid, TextureBindingView{ .kind = TextureViewKind::MipStorage, .index = 0u, .layout = ImageLayoutType::General });
+        ready &= bindTexture(commandBuffer, m_uses[DepthIndex].texture, "g_Depth"_sid, sampledView);
+        ready &= bindTexture(commandBuffer, m_uses[OutputIndex].texture, "g_Output"_sid, TextureBindingView{ .kind = TextureViewKind::MipStorage, .index = 0u, .layout = ImageLayoutType::General });
 
         // The whole render texture, not the camera viewport: the viewport is only applied when blitting.
         const uint32_t width = view.renderTexture->getWidth();
@@ -114,7 +115,8 @@ namespace litl
                 .lightDataAddr = context.pushConstants.lightDataAddr,
                 .outputWidth = width,
                 .outputHeight = height,
-                .clearColor = view.getExposedClearColor()
+                .clearColor = view.getExposedClearColor(),
+                .debugView = static_cast<uint32_t>(view.debugView)
             }
         });
 

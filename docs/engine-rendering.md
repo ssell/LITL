@@ -163,6 +163,14 @@ Push constants survive pipeline binds because every pipeline layout shares the s
 
 Transparents are drawn on top in both. A camera opts in with `enableFeature(CameraFeatureFlagBits::Deferred)`, which can be toggled at any time. It still renders forward while `DeferredLightingPass::supportsView` is false: until the lighting shader has loaded, or if the color format of its render texture cannot be a storage image (sRGB, BGRA8; logged once).
 
+**Debug views.** `RenderManager::setDebugView` makes `DeferredLightingPass` write one part of the surface instead of shading it: base color, normal, roughness, metallic, occlusion, emissive, linear depth, or shadow cascade. See `DebugView` in `debugView.hpp`.
+
+- They only affect cameras on the deferred path. `RenderView::debugView` is `None` for all others.
+- The forward passes skip the view, so forward-only and transparent entities are not shown. The background is black.
+- `BlitPass` does not tone map the view, and the shader cancels out the sRGB encode for values that are not colors. A stored roughness of 0.5 is 128 on screen.
+- Linear depth goes from white at the camera to black at `DEBUG_DEPTH_RANGE` (30 units) in `deferredLighting.slang`.
+- Cascades 0 to 3 are red, green, blue and yellow. Gray is beyond the last cascade, or a view without shadows.
+
 **Skipped entities.** `isValidRenderPassMaterial` lets a pass reject a material. `compileRenderList` ends the current instance run at a rejected entity, so a draw never covers instances that belong to another material.
 
 When there are no views at all, `RenderManager` skips the passes and just clears the swapchain.
@@ -509,7 +517,6 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 - **Per-light bias override.** `DirectionalLight::shadowBias` / `overridesDepthBias` aren't carried into the light list yet, so every light uses `defaultDirectionalBias`.
 - **Image-based lighting and screen-space ambient occlusion.** Ambient is a flat color, only darkened by the occlusion map of a material.
 - **A post-processing stack.** Tone mapping is a fixed step in `BlitPass`; a configurable stack is planned for v0.5.
-- **Shadow debug views.** Cascade visualization is a commented-out block in `lit.slang`, not a runtime toggle.
 - **Light direction lags by a frame.** `DirectionalLightSystem` runs in `LateUpdate` and reads world matrices that are only recomputed in `PreRender`, so the light uses last frame's transform. Invisible for a static sun, but visible on a light rotated every frame.
 - **`DirectionalLightData::shadowIndex`** is reserved and always null; the camera → light link is `ShadowRenderViewData::lightIndex`.
 - **A GPU timing overlay.** Pass timings are only logged.

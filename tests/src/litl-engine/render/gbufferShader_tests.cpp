@@ -2,6 +2,9 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <fstream>
+#include <iterator>
+#include <string>
 #include <string_view>
 
 #include <glm/gtc/packing.hpp>
@@ -12,6 +15,7 @@
 #include "litl-core/math/types.hpp"
 #include "litl-engine/objects/material/material.hpp"
 #include "litl-engine/render/cameraTargets.hpp"
+#include "litl-engine/render/debugView.hpp"
 #include "litl-engine/render/renderStructs.hpp"
 #include "litl-import/importService.hpp"
 
@@ -354,6 +358,22 @@ namespace litl::tests
         {
             INFO(name);
             REQUIRE(std::ranges::any_of((*entryPoint)->resources, [name](ResourceBinding const& resource) { return resource.name == name; }));
+        }
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("deferredLighting.slang matches DebugView", "[engine::render::gbufferShader]")
+    {
+        std::ifstream file{ "assets/litl/shaders/deferredLighting.slang", std::ios::binary };
+        REQUIRE(file.is_open());
+
+        const std::string source{ std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>() };
+
+        for (uint32_t i = 0u; i < static_cast<uint32_t>(DebugView::Count); ++i)
+        {
+            const std::string expected = "DebugView" + std::string{ getDebugViewName(static_cast<DebugView>(i)) } + " = " + std::to_string(i) + ";";
+
+            INFO(expected);
+            REQUIRE(source.find(expected) != std::string::npos);
         }
     } LITL_END_TEST_CASE
 }

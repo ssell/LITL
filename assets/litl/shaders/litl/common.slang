@@ -58,3 +58,10 @@ public float3 linearToSRGB(float3 c)
     const float3 hi = 1.055f * pow(c, 1.0f / 2.4f) - 0.055f;
     return select(c <= 0.0031308f, lo, hi);
 }
+
+public float3 sRGBToLinear(float3 c)
+{
+    const float3 lo = c / 12.92f;
+    const float3 hi = pow((c + 0.055f) / 1.055f, 2.4f);
+    return select(c <= 0.04045f, lo, hi);
+}

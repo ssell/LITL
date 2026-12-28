@@ -222,6 +222,7 @@ namespace litl
         CameraTargetRegistry cameraTargets{};
         GpuTimingLog gpuTimingLog{};
         float sceneExposure{ 1.0f };
+        DebugView debugView{ DebugView::None };
 
         void setup(RenderManager* self, ServiceProvider& services) noexcept
         {
@@ -795,6 +796,7 @@ namespace litl
                     frame);
 
                 renderView.shadingPath = deferredLighting.supportsView(renderView) ? ShadingPath::Deferred : ShadingPath::Forward;
+                renderView.debugView = (renderView.shadingPath == ShadingPath::Deferred) ? debugView : DebugView::None;
             }
 
             cameraTargets.releaseUnused(frame);
@@ -1169,6 +1171,16 @@ namespace litl
     float RenderManager::getToneMapExposure() const noexcept
     {
         return m_pImpl->sceneExposure;
+    }
+
+    void RenderManager::setDebugView(DebugView view) noexcept
+    {
+        m_pImpl->debugView = (view < DebugView::Count) ? view : DebugView::None;
+    }
+
+    DebugView RenderManager::getDebugView() const noexcept
+    {
+        return m_pImpl->debugView;
     }
 
     void RenderManager::releaseCameraTargets(Authority<ObjectPool> auth, CameraHandle camera) noexcept
