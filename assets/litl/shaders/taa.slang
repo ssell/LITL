@@ -2,12 +2,15 @@
 // [taa.slang]
 // Used by TaaPass to blend the scene color, which is jittered by less than a pixel each frame, with the result of the previous frame.
 // Over several frames that averages many samples per pixel.
+//
+// Based on "High Quality Temporal Supersampling" (Karis, 2014) and "An Excursion in Temporal Supersampling" (Salvi, 2016).
 // -----------------------------------------------------------------------------------------
 
 import litl.library;
 import litl.compute;
 
 static const float HISTORY_WEIGHT = 0.9f;           // The rest is the new frame. Higher is smoother, but takes longer to adapt.
+static const float CLIP_DEVIATIONS = 1.25f;         // How far the history may be from the colors around the pixel. Lower leaves less of a trail, but shimmers more.
 static const float MAX_TAA_COLOR = 65000.0f;        // Just below the largest value that a 16-bit float can store
 
 // Must match TaaArgs in taaPass.cpp
@@ -26,8 +29,58 @@ struct TaaArgs
 [[vk::binding(2, BindSetPerObject)]] Texture2D<float4> g_History;
 [[vk::binding(3, BindSetPerObject)]] RWTexture2D<float4> g_Output;
 
+// -----------------------------------------------------------------------------------------
+// Color
+// -----------------------------------------------------------------------------------------
+
+float getLuminance(float3 color)
+{
+    return dot(color, float3(0.2126f, 0.7152f, 0.0722f));
+}
+
 /**
- * Where the surface seen at uv was in the previous frame. Returns false if that was outside of the image.
+ * Compresses a color to [0, 1), so that a few very bright samples can not outweigh all others and make an edge look jagged again.
+ * Blending compressed colors is the same as weighing each color by 1 / (1 + luminance).
+ */
+float3 compress(float3 color)
+{
+    return color / (1.0f + getLuminance(color));
+}
+
+float3 decompress(float3 color)
+{
+    return color / max(1.0f - getLuminance(color), 1.0f / MAX_TAA_COLOR);
+}
+
+// Brightness is separate from color in YCoCg, which makes for a tighter box around similar colors than RGB does.
+float3 toYCoCg(float3 color)
+{
+    return float3(
+        dot(color, float3( 0.25f, 0.5f,  0.25f)),
+        dot(color, float3( 0.5f,  0.0f, -0.5f)),
+        dot(color, float3(-0.25f, 0.5f, -0.25f)));
+}
+
+float3 fromYCoCg(float3 color)
+{
+    return float3(color.x + color.y - color.z, color.x + color.z, color.x - color.y - color.z);
+}
+
+/**
+ * The scene color, compressed. An invalid value would otherwise stay in the history forever.
+ */
+float3 loadScene(int2 pixel)
+{
+    const float3 color = g_SceneColor[pixel].rgb;
+    return compress(any(isnan(color)) ? float3(0.0f) : clamp(color, 0.0f, MAX_TAA_COLOR));
+}
+
+// -----------------------------------------------------------------------------------------
+// History
+// -----------------------------------------------------------------------------------------
+
+/**
+ * Where the surface seen at uv was in the previous frame. Returns false if that was behind the camera.
  *
  * Uses the center of the pixel, and not the jittered position that was drawn. The history has no jitter,
  * so with a still camera this has to return uv itself.
@@ -40,12 +93,69 @@ bool reproject(float2 uv, float depth, out float2 previousUV)
     if (previous.w <= 0.0f)
     {
         previousUV = uv;
-        return false;       // Was behind the camera
+        return false;
     }
 
     previousUV = ((previous.xy / previous.w) + 1.0f) * 0.5f;
-    return all(previousUV >= 0.0f) && all(previousUV <= 1.0f);
+    return true;
 }
+
+/**
+ * Samples the history with a Catmull-Rom filter, which stays sharp where bilinear blurs a bit more every frame that the camera moves.
+ * 16 pixels in 5 bilinear samples. The four corners are left out, as they hardly contribute.
+ */
+float3 sampleHistory(float2 uv)
+{
+    const float2 size = float2(_pc.args.outputSize);
+    const float2 position = uv * size;
+    const float2 center = floor(position - 0.5f) + 0.5f;        // Of the upper-left of the middle four pixels
+    const float2 f = position - center;
+
+    const float2 w0 = f * (-0.5f + (f * (1.0f - (0.5f * f))));
+    const float2 w1 = 1.0f + (f * f * (-2.5f + (1.5f * f)));
+    const float2 w2 = f * (0.5f + (f * (2.0f - (1.5f * f))));
+    const float2 w3 = f * f * (-0.5f + (0.5f * f));
+
+    // The middle two are combined into a single bilinear sample
+    const float2 w12 = w1 + w2;
+    const float2 uv0 = (center - 1.0f) / size;
+    const float2 uv3 = (center + 2.0f) / size;
+    const float2 uv12 = (center + (w2 / w12)) / size;
+
+    const SamplerState linearClamp = getGlobalSampler(DefaultSamplerIndex_LinearClampNoMip);
+
+    const float weightCenter = w12.x * w12.y;
+    const float weightLeft = w0.x * w12.y;
+    const float weightRight = w3.x * w12.y;
+    const float weightUp = w12.x * w0.y;
+    const float weightDown = w12.x * w3.y;
+
+    const float3 sum =
+        (g_History.SampleLevel(linearClamp, uv12, 0.0f).rgb * weightCenter) +
+        (g_History.SampleLevel(linearClamp, float2(uv0.x, uv12.y), 0.0f).rgb * weightLeft) +
+        (g_History.SampleLevel(linearClamp, float2(uv3.x, uv12.y), 0.0f).rgb * weightRight) +
+        (g_History.SampleLevel(linearClamp, float2(uv12.x, uv0.y), 0.0f).rgb * weightUp) +
+        (g_History.SampleLevel(linearClamp, float2(uv12.x, uv3.y), 0.0f).rgb * weightDown);
+
+    // The filter has negative weights, so it can go below 0 next to something bright
+    return max(sum / (weightCenter + weightLeft + weightRight + weightUp + weightDown), 0.0f);
+}
+
+/**
+ * Moves a color towards the center of a box until it is inside.
+ */
+float3 clipToBox(float3 color, float3 center, float3 extents)
+{
+    const float3 offset = color - center;
+    const float3 ratio = abs(offset) / max(extents, 1e-5f);
+    const float largest = max(ratio.x, max(ratio.y, ratio.z));
+
+    return (largest > 1.0f) ? (center + (offset / largest)) : color;
+}
+
+// -----------------------------------------------------------------------------------------
+// Resolve
+// -----------------------------------------------------------------------------------------
 
 [shader("compute")]
 [numthreads(8, 8, 1)]
@@ -56,22 +166,59 @@ void computeMain(uint3 id: SV_DispatchThreadID)
         return;
     }
 
-    const float4 scene = g_SceneColor[id.xy];
+    const int2 pixel = int2(id.xy);
+    const int2 lastPixel = int2(_pc.args.outputSize) - 1;
+    const float2 texelSize = 1.0f / float2(_pc.args.outputSize);
 
-    // An invalid value would otherwise stay in the history forever.
-    float3 color = any(isnan(scene.rgb)) ? float3(0.0f) : clamp(scene.rgb, 0.0f, MAX_TAA_COLOR);
+    float3 color = loadScene(pixel);
 
     if (_pc.args.historyValid == LITL_TRUE)
     {
-        const float2 uv = (float2(id.xy) + 0.5f) / float2(_pc.args.outputSize);
-        float2 previousUV;
+        float3 mean = float3(0.0f);
+        float3 meanOfSquares = float3(0.0f);
+        float closestDepth = -1.0f;
+        int2 closestPixel = pixel;
 
-        if (reproject(uv, g_Depth[id.xy], previousUV))
+        for (int y = -1; y <= 1; ++y)
         {
-            const float3 history = g_History.SampleLevel(getGlobalSampler(DefaultSamplerIndex_LinearClampNoMip), previousUV, 0.0f).rgb;
-            color = lerp(color, min(history * _pc.args.historyExposureScale, MAX_TAA_COLOR), HISTORY_WEIGHT);
+            for (int x = -1; x <= 1; ++x)
+            {
+                const int2 neighbor = clamp(pixel + int2(x, y), int2(0), lastPixel);
+                const float3 neighborColor = toYCoCg(loadScene(neighbor));
+                const float depth = g_Depth[neighbor];
+
+                mean += neighborColor;
+                meanOfSquares += neighborColor * neighborColor;
+
+                if (depth > closestDepth)       // Reverse-Z
+                {
+                    closestDepth = depth;
+                    closestPixel = neighbor;
+                }
+            }
+        }
+
+        mean /= 9.0f;
+        meanOfSquares /= 9.0f;
+
+        // Follow the movement of the closest surface, so that the smooth edge of an object moves along with it instead of with the background.
+        const float2 uv = (float2(pixel) + 0.5f) * texelSize;
+        const float2 closestUV = (float2(closestPixel) + 0.5f) * texelSize;
+        float2 closestPreviousUV;
+
+        const bool wasInFront = reproject(closestUV, closestDepth, closestPreviousUV);
+        const float2 previousUV = uv + (closestPreviousUV - closestUV);
+
+        if (wasInFront && all(previousUV >= 0.0f) && all(previousUV <= 1.0f))
+        {
+            // Something else may have been here in the previous frame. Its color is then usually unlike anything around the pixel now.
+            const float3 deviation = sqrt(max(meanOfSquares - (mean * mean), 0.0f));
+            float3 history = compress(min(sampleHistory(previousUV) * _pc.args.historyExposureScale, MAX_TAA_COLOR));
+
+            history = fromYCoCg(clipToBox(toYCoCg(history), mean, deviation * CLIP_DEVIATIONS));
+            color = lerp(color, max(history, 0.0f), HISTORY_WEIGHT);
         }
     }
 
-    g_Output[id.xy] = float4(color, scene.a);
+    g_Output[pixel] = float4(min(decompress(color), MAX_TAA_COLOR), g_SceneColor[pixel].a);
 }

@@ -198,6 +198,25 @@ namespace litl::samples
 
                 return InputCallbackResult::Continue;
             }, InputCallbackPriority::Debug);
+
+        callbacks.inputCallbacks->registerKeyCallback(Key::D7, [](ServiceProvider& services, Key key, bool pressed, bool released, bool down)
+            {
+                auto* camera = released ? services.get<SceneView>()->getMainCamera() : nullptr;
+
+                if (camera != nullptr)
+                {
+                    if ((camera->getFeatures() & CameraFeatureFlagBits::Taa) == CameraFeatureFlagBits::Taa)
+                    {
+                        camera->disableFeature(CameraFeatureFlagBits::Taa);
+                    }
+                    else
+                    {
+                        camera->enableFeature(CameraFeatureFlagBits::Taa);
+                    }
+                }
+
+                return InputCallbackResult::Continue;
+            }, InputCallbackPriority::Debug);
     }
 
     void cameraBootstrap(EntityCommands& commands, std::shared_ptr<ObjectPool> objectPool, std::shared_ptr<SceneView> sceneView, std::shared_ptr<AssetManager> assets, bool addAltCamera) noexcept
@@ -205,6 +224,8 @@ namespace litl::samples
         auto* mainCamera = createMainCamera(color{ 30.0f / 255.0f, 70.0f / 255.0f, 128.0f / 255.0f }, vec3(-5.0f, 1.5f, 0.25f), vec3(5.0f, 1.5f, 0.25f), vec3::up(), *objectPool, *sceneView, true);
         mainCamera->enableFeature(CameraFeatureFlagBits::Deferred);
         mainCamera->enableFeature(CameraFeatureFlagBits::Bloom);
+        mainCamera->enableFeature(CameraFeatureFlagBits::Taa);
+
         commands.addComponent<FreeFlyController>(mainCamera->getEntity());
         commands.addComponent<PendingModelInstance>(mainCamera->getEntity(), createModelInstance("litl/models/sphere", "litl/materials/lit", *assets));
         commands.addComponent<LocalBounds>(mainCamera->getEntity());

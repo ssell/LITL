@@ -28,6 +28,7 @@ Note that free-fly controls are not activated until the user clicks into the win
 | `4`          | Cycle through the debug views (deferred only) |
 | `5`          | Toggle the vignette                           |
 | `6`          | Toggle bloom                                  |
+| `7`          | Toggle temporal anti-aliasing (TAA)           |
 
 ### Gamepad
 
@@ -55,6 +56,7 @@ _Not yet implemented._
     * The exposure controls now change the EV100 of the main camera.
     * Added a control to toggle the vignette.
     * Bloom is enabled for the main camera. Added a control to toggle it.
+    * TAA is enabled for the main camera. Added a control to toggle it.
 * LITL v0.4:
     * Added controls for tonemapping.
     * Added directional light source.

@@ -105,7 +105,11 @@ Beyond its `RenderTexture` (scene color + depth), a `Camera` view may own **inte
 - **Reprojection** is one matrix (`RenderView::taa.reprojection`), from the clip space of this frame to that of the previous one. Both sides are unjittered, so a still camera maps every pixel exactly onto itself. History that was off screen is not used.
 - **Exposure**: the history is already exposed, so it is multiplied by `historyExposureScale` to follow changes of the EV100.
 - **`RenderView::finalColor`** is what `BloomPass` and `CompositePass` read: the scene color of the render texture, or the TAA result if there is one. Passes that draw into the scene use the render texture.
-- **Not handled yet**: moving objects leave a trail, as only camera movement is followed. Areas that were hidden in the previous frame show what was in front of them for a few frames, and the image is softer while the camera moves.
+- **Which surface to follow**: the closest of the 3x3 pixels around each one, so that the smooth edge of an object moves with the object and not with the background.
+- **Sampling the history** uses a Catmull-Rom filter. Bilinear would blur the image a bit more every frame that the camera moves.
+- **Clipping**: history is pulled to within `CLIP_DEVIATIONS` standard deviations of the 3x3 colors around the pixel, in YCoCg. That removes most of what was in front of a surface that just came into view. Lower values leave less of a trail but shimmer more.
+- **Bright pixels**: colors are weighed by `1 / (1 + luminance)` in the blend and the clipping, so that a very bright sample does not make its edge jagged again. It also makes tiny, very bright lights slightly dimmer.
+- **Not handled yet**: only camera movement is followed, so moving objects are smoothed by the clipping alone and may leave a faint trail.
 
 Passes read targets through `RenderView::targets` each frame and never keep the handles. Two `Camera` views sharing one render texture would share nothing here (each camera has its own targets, sized to the whole texture); that setup is not supported once the deferred path lands.
 
