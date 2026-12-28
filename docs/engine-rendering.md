@@ -38,7 +38,7 @@ PreRender systems
 Render
     RenderManager::onRender
         sort      → per-view entity lists (opaque by material/mesh, transparent back-to-front)
-        upload    → PerFrameData, world matrices
+        upload    → PerFrameData, world matrices (current and previous)
         views     → create the RenderViews, acquire CameraTargets, decide which passes each view gets
         upload    → PerPassData[], InstanceData[]
         passes    → Shadow → DepthOnly → GBuffer → SSAO → DeferredLighting → ForwardOpaque → ForwardTransparent → TAA → Bloom → Composite
@@ -127,10 +127,13 @@ All engine shader inputs are reached through buffer device addresses in one push
 | `worldMatricesAddr` | every tracked entity's world matrix, indexed by GPU index | per frame |
 | `materialPropertiesAddr` | the bound material's property array | per draw item |
 | `lightDataAddr` | `LightData` | per frame |
+| `prevWorldMatricesAddr` | the same as `worldMatricesAddr`, but as of the previous frame | per frame |
 
 `RenderPerPassData` carries the view, projection, and view-projection matrices, the eye position, and `shadowDataAddr`, the address of this camera's `ShadowRenderViewData` (see [Shadows](#shadows)). Shadow views fill the same struct from their `ShadowView`; their `shadowDataAddr` is left 0.
 
 Every one of these buffers is a persistent-mapped, frame-buffered (`GpuBufferingStrategy::Frame`) BDA buffer, so the CPU writes frame N+1 while the GPU reads frame N. Per-view and per-instance buffers grow on demand.
+
+`prevWorldMatricesAddr` is what object motion will be derived from (`getPreviousWorldMatrix` in `input.slang`). Nothing reads it yet. Both arrays use the GPU index of the current frame, so one index fits both, and an entity without motion has the exact same matrix in each. See [`scene.md`](./scene.md) for how it is tracked and when to call `SceneView::resetMotion`.
 
 ### Instance data
 

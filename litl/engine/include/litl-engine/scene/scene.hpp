@@ -136,6 +136,23 @@ namespace litl
         [[nodiscard]] std::span<mat4 const> getWorldMatrices() const noexcept;
 
         /// <summary>
+        /// Returns a read-only span of all entity world matrices as of the previous frame, in the same order as getWorldMatrices.
+        /// Equal to the current world matrix for an entity that is new to the scene, or whose motion was reset.
+        /// </summary>
+        /// <returns></returns>
+        [[nodiscard]] std::span<mat4 const> getPreviousWorldMatrices() const noexcept;
+
+        /// <summary>
+        /// Call when moving an entity somewhere else at once, such as a teleport or respawn. Otherwise it is treated as having travelled
+        /// the whole distance within a frame, and temporal effects would smear it. Descendants of the entity are included.
+        /// 
+        /// Applies to the next update of the world matrices, so call it in the same frame as changing the Transform and
+        /// before the PreRender group. Not needed for new entities. May be called from a parallel system.
+        /// </summary>
+        /// <param name="entity"></param>
+        void resetMotion(Entity entity) noexcept;
+
+        /// <summary>
         /// Invoked once per-frame immediately before the PreRender ECS group.
         /// Updates scene hierarchy, world transforms, and spatial partition.
         /// </summary>

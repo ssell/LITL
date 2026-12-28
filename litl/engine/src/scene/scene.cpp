@@ -120,10 +120,21 @@ namespace litl
         return m_transforms.getWorldMatrices();
     }
 
+    std::span<mat4 const> Scene::getPreviousWorldMatrices() const noexcept
+    {
+        return m_transforms.getPreviousWorldMatrices();
+    }
+
+    void Scene::resetMotion(Entity entity) noexcept
+    {
+        m_transforms.resetMotion(entity);
+    }
+
     void Scene::onPreRender(Authority<SceneManager> authority) noexcept
     {
         m_graph.update();           // Update the graph to account for structural changes: create, destroy, reparent.
         m_transforms.reserve(m_graph.count());
+        m_transforms.beginFrame();
 
         std::visit([&](auto& partition) { partition.preUpdate(); }, m_partition);
 
@@ -138,11 +149,12 @@ namespace litl
                 // Calculate the new world matrix for the entity
                 mat4 worldMatrix = localTransform->getWorldMatrix();
                 uint32_t parentIndex = m_graph.m_nodeParent[sortedIndex];
+                uint32_t parentGpuIndex = constants::uint32_null_index;
 
                 if (parentIndex != constants::uint32_null_index)
                 {
                     // This node has a parent. Use it to calculate the world transform.
-                    uint32_t parentGpuIndex = m_graph.m_nodeGpuIndex[parentIndex];
+                    parentGpuIndex = m_graph.m_nodeGpuIndex[parentIndex];
 
                     if (parentGpuIndex != constants::uint32_null_index)
                     {
@@ -155,7 +167,7 @@ namespace litl
 
                 if (gpuIndex != constants::uint32_null_index)
                 {
-                    m_transforms.setWorldMatrix(gpuIndex, worldMatrix);
+                    m_transforms.setWorldMatrix(entity, gpuIndex, parentGpuIndex, worldMatrix);
                 }
 
                 // Update the entity bounds in the scene partition

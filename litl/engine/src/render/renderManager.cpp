@@ -200,6 +200,7 @@ namespace litl
         {
             // data for this is stored in SceneTransforms
             GpuBufferHandle handle{};
+            GpuBufferHandle previousHandle{};
         };
 
         std::chrono::steady_clock::time_point startTime;
@@ -291,10 +292,21 @@ namespace litl
                 .canResize = true
             });
 
+            worldMatrices.previousHandle = objectPool->createGpuBuffer(GpuBufferDescriptor{
+                .objectInfo = ObjectDescriptor { .name = "LITL_INTERNAL_Buffer_PreviousWorldMatrices" },
+                .type = BufferTypeFlagBits::BufferDeviceAddress,
+                .memoryUsage = BufferMemoryUsage::PersistentMap,
+                .bufferStrategy = GpuBufferingStrategy::Frame,
+                .bytes = sizeof(mat4) * 1024u,
+                .itemBytes = sizeof(mat4),
+                .canResize = true
+            });
+
             LITL_FATAL_ASSERT_MSG(frameData.handle.isValid(), "Failed to create Frame Data buffer.");
             LITL_FATAL_ASSERT_MSG(passData.handle.isValid(), "Failed to create Pass Data buffer.");
             LITL_FATAL_ASSERT_MSG(instanceData.handle.isValid(), "Failed to create Instance Data buffer.");
             LITL_FATAL_ASSERT_MSG(worldMatrices.handle.isValid(), "Failed to create World Matrices buffer.");
+            LITL_FATAL_ASSERT_MSG(worldMatrices.previousHandle.isValid(), "Failed to create Previous World Matrices buffer.");
 
             createRenderPasses(self, services);
             createDefaultTextures();
@@ -650,27 +662,15 @@ namespace litl
         }
 
         /// <summary>
-        /// Updates the world matrix SSBO whose source is the active SceneTransforms.
+        /// Updates the world matrix SSBOs, of this frame and the previous one, whose source is the active SceneTransforms.
         /// </summary>
         void updateWorldMatrices(CommandBufferHandle commandBuffer) noexcept
         {
-            auto currWorldMatrices = sceneView->getWorldMatrices();
-            auto* worldMatrixBuffer = objectPool->getGpuBuffer(worldMatrices.handle);
-            LITL_ASSERT_MSG((worldMatrixBuffer != nullptr), "Attempting to render without a valid WorldMatrices buffer.", );
+            const std::span<mat4 const> current = sceneView->getWorldMatrices();
+            const std::span<mat4 const> previous = sceneView->getPreviousWorldMatrices();
 
-            worldMatrixBuffer->swapBuffers(frameData.data.frameIndex);
-
-            if (worldMatrixBuffer->getItemCapacity() < currWorldMatrices.size())
-            {
-                if (!worldMatrixBuffer->resizeItems(currWorldMatrices.size(), 2u, false, true))
-                {
-                    logError("Failed to resize internal WorldMatrix GPU Buffer.");
-                    return;
-                }
-            }
-
-            worldMatrixBuffer->setDataImmediate(generic_as_byte_span(currWorldMatrices.data(), currWorldMatrices.size_bytes()), commandBuffer);
-            pushConstants.worldMatricesAddr = worldMatrixBuffer->getBufferDeviceAddress().value();
+            pushConstants.worldMatricesAddr = uploadFrameBuffer(commandBuffer, worldMatrices.handle, generic_as_byte_span(current.data(), current.size_bytes()), current.size());
+            pushConstants.prevWorldMatricesAddr = uploadFrameBuffer(commandBuffer, worldMatrices.previousHandle, generic_as_byte_span(previous.data(), previous.size_bytes()), previous.size());
         }
 
         /// <summary>
@@ -680,6 +680,7 @@ namespace litl
         {
             LITL_ASSERT_MSG(pushConstants.perFrameDataAddr != 0ull, "Attempting to render with an invalid PerFrameData address.", false);
             LITL_ASSERT_MSG(pushConstants.worldMatricesAddr != 0ull, "Attempting to render with an invalid WorldMatrices address.", false);
+            LITL_ASSERT_MSG(pushConstants.prevWorldMatricesAddr != 0ull, "Attempting to render with an invalid PreviousWorldMatrices address.", false);
 
             return true;
         }

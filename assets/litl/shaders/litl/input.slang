@@ -55,6 +55,7 @@ public struct PushConstants<MatProps>
     public float4x4* worldMatrices;
     public MatProps* materialProperties;
     public LightData* lightData;
+    public float4x4* previousWorldMatrices;
 
     public uint getGpuIndex(in uint globalInstanceId)
     {
@@ -64,6 +65,12 @@ public struct PushConstants<MatProps>
     public float4x4 getWorldMatrix(in uint globalInstanceId)
     {
         return worldMatrices[getGpuIndex(globalInstanceId)];
+    }
+
+    // That of the previous frame. Equal to getWorldMatrix if the entity did not move, is new, or was teleported.
+    public float4x4 getPreviousWorldMatrix(in uint globalInstanceId)
+    {
+        return previousWorldMatrices[getGpuIndex(globalInstanceId)];
     }
 
     public float4x4 getViewMatrix()

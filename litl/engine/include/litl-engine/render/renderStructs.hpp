@@ -67,8 +67,11 @@ namespace litl
         uint64_t worldMatricesAddr = 0ull;
         uint64_t materialPropertiesAddr = 0ull;
         uint64_t lightDataAddr = 0ull;
+        uint64_t prevWorldMatricesAddr = 0ull;
     };
 
+    // Must match PushConstants in input.slang. Only add to the end, as shaders that declare their own copy may leave out the last members.
+    static_assert(sizeof(RenderPushConstants) == 56);
     static_assert(sizeof(RenderPushConstants) <= constants::MaxPushConstantSize);
 
     template<typename T>

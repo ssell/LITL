@@ -329,6 +329,45 @@ namespace litl::tests
         }
     } LITL_END_TEST_CASE
 
+    LITL_TEST_CASE("RenderPushConstants matches PushConstants", "[engine::render::gbufferShader]")
+    {
+        import::ImportedData data{};
+
+        REQUIRE(importEngineShader("assets/litl/shaders/lit.slang", data));
+
+        const auto* shader = data.items[0].getDataPtr<import::ShaderImportResult>();
+
+        REQUIRE(shader->intermediateShader != nullptr);
+
+        constexpr std::array expectedFields{
+            ExpectedField{ "frameData", offsetof(RenderPushConstants, perFrameDataAddr) },
+            ExpectedField{ "passData", offsetof(RenderPushConstants, perPassDataAddr) },
+            ExpectedField{ "instanceData", offsetof(RenderPushConstants, instanceDataAddr) },
+            ExpectedField{ "worldMatrices", offsetof(RenderPushConstants, worldMatricesAddr) },
+            ExpectedField{ "materialProperties", offsetof(RenderPushConstants, materialPropertiesAddr) },
+            ExpectedField{ "lightData", offsetof(RenderPushConstants, lightDataAddr) },
+            ExpectedField{ "previousWorldMatrices", offsetof(RenderPushConstants, prevWorldMatricesAddr) }
+        };
+
+        const auto& entryPoints = shader->intermediateShader->getReflection().entryPoints;
+
+        REQUIRE(!entryPoints.empty());
+        REQUIRE(!entryPoints[0].pushConstants.empty());
+
+        const auto& properties = entryPoints[0].pushConstants[0].properties;
+
+        REQUIRE(properties.size() == expectedFields.size());
+
+        for (const auto& expected : expectedFields)
+        {
+            const auto field = std::ranges::find_if(properties, [&expected](ResourceProperty const& property) { return property.name == expected.name; });
+
+            INFO(expected.name);
+            REQUIRE(field != properties.end());
+            REQUIRE(field->offset == expected.offset);
+        }
+    } LITL_END_TEST_CASE
+
     // -------------------------------------------------------------------------------------
     // G-buffer entry point
     // -------------------------------------------------------------------------------------

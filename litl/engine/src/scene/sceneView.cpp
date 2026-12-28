@@ -76,6 +76,18 @@ namespace litl
         return m_pActiveScene->getWorldMatrices();
     }
 
+    std::span<mat4 const> SceneView::getPreviousWorldMatrices() const noexcept
+    {
+        LITL_ASSERT_MSG((m_pActiveScene != nullptr), "Attempting to use SceneView::getPreviousWorldMatrices on a null scene.", {});
+        return m_pActiveScene->getPreviousWorldMatrices();
+    }
+
+    void SceneView::resetMotion(Entity entity) noexcept
+    {
+        LITL_ASSERT_MSG((m_pActiveScene != nullptr), "Attempting to use SceneView::resetMotion on a null scene.", );
+        m_pActiveScene->resetMotion(entity);
+    }
+
     vec3 SceneView::getWorldPosition(Entity entity) const noexcept
     {
         return m_pActiveScene->getWorldMatrix(entity).position();

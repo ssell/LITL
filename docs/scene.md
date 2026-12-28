@@ -16,7 +16,7 @@ The pieces:
 - **`SceneManager`** — the public entry point. Owns one or more `Scene`s, tracks the active one, and routes ECS changes into it.
 - **`Scene`** — a single world's tracked entities: a `SceneGraph`, a `ScenePartition`, a `SceneTransforms` buffer, and `SceneCameras`. Not thread-safe; mutated only at sync points and in its once-per-frame `onPreRender`.
 - **`SceneGraph`** — the parent/child hierarchy in flattened parallel arrays, plus the per-entity GPU-buffer (world-matrix) index and a topological sort.
-- **`SceneTransforms`** — the per-frame world matrices, indexed by each entity's GPU-buffer index.
+- **`SceneTransforms`** — the per-frame world matrices of this frame and the previous one, indexed by each entity's GPU-buffer index.
 - **`SceneCameras`** — the cameras in the `ObjectPool`, sorted by process order, plus the designated main camera.
 - **`ScenePartition`** — a compile-time concept for spatial acceleration; `UniformGridPartition` is the real implementation, `NullPartition` the no-op.
 - **`SceneView`** — a parallel-safe handle to the active scene, for use inside systems.
@@ -111,7 +111,7 @@ The gathered set is deduplicated (a child may have been both explicitly destroye
 `Scene` is constructed from a `SceneConfiguration` (partition type + `UniformGridOptions`) along with the `Renderer`, `ObjectPool`, and `World`, and holds its members directly:
 
 ```cpp
-SceneTransforms      m_transforms;   // world matrices, indexed by GPU-buffer index
+SceneTransforms      m_transforms;   // world matrices (current and previous), indexed by GPU-buffer index
 SceneGraph           m_graph;
 ScenePartitionVariant m_partition;   // std::variant<NullPartition, UniformGridPartition>
 SceneCameras         m_cameras;
@@ -136,12 +136,20 @@ void Scene::track(Entity entity, Transform const& transform, bounds::AABB bounds
 `Scene::onPreRender` runs once per frame, from the `PreRender` group's `onPreGroup` hook (before any `PreRender` system), and is the only place derived scene state is recomputed:
 
 1. **`m_graph.update()`** — re-sorts the hierarchy if anything dirtied it, (re)assigning GPU-buffer indices.
-2. **`m_transforms.reserve(m_graph.count())`**, then **`partition.preUpdate()`**.
+2. **`m_transforms.reserve(m_graph.count())`** and **`m_transforms.beginFrame()`**, then **`partition.preUpdate()`**.
 3. **World matrices** — walk `m_sortedNodes` front to back. For each entity: read its local `Transform`, multiply by the parent's already-computed world matrix if it has a parent, and store the result in `SceneTransforms` at the entity's GPU index. The parent-before-child sort order is what makes this a single pass.
 4. **World bounds** — if the entity has a `LocalBounds`, transform it by the world matrix, `update` the partition with the result, and `setComponent<WorldBounds>` (a no-op if the entity has no `WorldBounds`), stamping it with the transform's version.
 5. **Cameras** — refresh `SceneCameras` from the `ObjectPool`, set the main camera's aspect ratio from the swapchain, and update each camera with its entity's world matrix.
 
 Because this runs once per frame, `getWorldMatrix` / `getWorldPosition` reads made during groups that run before `PreRender` see the previous frame's values.
+
+### Previous world matrices
+
+`SceneTransforms` also keeps the world matrix that each entity had in the previous frame (`getPreviousWorldMatrices`), which temporal effects need to follow moving objects.
+
+- **Tracked by entity, stored by GPU index.** GPU indices change whenever an entity is added, removed, or reparented, so the last matrix is remembered per `Entity` and written to its current GPU index. Element N of both arrays is always the same entity.
+- **New entities have no motion**: their previous matrix is the current one. The same goes for one that reuses the index of a destroyed entity, or that was out of the scene for a frame.
+- **Teleports need `SceneView::resetMotion(entity)`**, or the entity is treated as having travelled the whole distance in one frame. It includes all descendants, applies to the next `onPreRender`, and may be called from a parallel system. Call it in the same frame as changing the `Transform`, before the `PreRender` group.
 
 ### Cameras
 
