@@ -22,8 +22,8 @@ Note that free-fly controls are not activated until the user clicks into the win
 | `Shift`      | Sprint                                        |
 | `Escape`     | Release mouse                                 |
 | `~`          | Toggle tonemaps (None, ACES, Khronos Neutral) |
-| `1`          | Decrease tonemap exposure by 0.1              |
-| `2`          | Increase tonemap exposure by 0.1              |
+| `1`          | Darken the exposure by 1/3 EV                 |
+| `2`          | Brighten the exposure by 1/3 EV               |
 | `3`          | Toggle deferred and forward shading           |
 | `4`          | Cycle through the debug views (deferred only) |
 
@@ -50,6 +50,7 @@ _Not yet implemented._
 * LITL v0.5:
     * The main camera uses deferred shading. Added a control to switch to forward shading.
     * Added a control to show the G-buffer and shadow cascades.
+    * The exposure controls now change the EV100 of the main camera.
 * LITL v0.4:
     * Added controls for tonemapping.
     * Added directional light source.

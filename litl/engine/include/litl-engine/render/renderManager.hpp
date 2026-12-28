@@ -9,11 +9,11 @@
 #include "litl-renderer/renderer.hpp"
 #include "litl-engine/render/renderAttachmentFormats.hpp"
 #include "litl-engine/objects/objectHandles.hpp"
-#include "litl-engine/render/debugView.hpp"
-#include "litl-engine/render/tonemapping.hpp"
+#include "litl-engine/render/postProcessSettings.hpp"
 
 namespace litl
 {
+    class Camera;
     class Engine;
     class EngineCallbacks;
     class ObjectPool;
@@ -61,33 +61,10 @@ namespace litl
         [[nodiscard]] TextureHandle getDefaultTextureHandle(TextureTableReservedIndices textureIndex) const noexcept;
 
         /// <summary>
-        /// Sets the tone map used by the final blit pass to pushes to the swapchain.
+        /// Returns the settings that the camera is rendered with: its own, or EngineConfiguration::postProcess if it has none.
+        /// To change them, pass the modified settings to Camera::setPostProcessSettings.
         /// </summary>
-        void setToneMap(ToneMapper tonemapper) noexcept;
-
-        /// <summary>
-        /// Sets the exposure that scene color is written with. It is applied by the passes that write scene color, ahead of the tone map in the final blit pass.
-        /// </summary>
-        /// <param name="exposure">Linear multiplier. Negative values are clamped to 0.</param>
-        void setToneMapExposure(float exposure) noexcept;
-
-        /// <summary>
-        /// Returns the tonemapper currently being used.
-        /// </summary>
-        [[nodiscard]] ToneMapper getToneMapper() const noexcept;
-
-        /// <summary>
-        /// Returns the exposure that scene color is currently being written with.
-        /// </summary>
-        [[nodiscard]] float getToneMapExposure() const noexcept;
-
-        /// <summary>
-        /// Shows part of the G-buffer (or the shadow cascades) instead of the shaded scene. Applies to every camera on the Deferred shading path.
-        /// Cameras that are shaded forward are not affected. Out of range values are treated as None.
-        /// </summary>
-        void setDebugView(DebugView view) noexcept;
-
-        [[nodiscard]] DebugView getDebugView() const noexcept;
+        [[nodiscard]] PostProcessSettings getPostProcessSettings(Camera const& camera) const noexcept;
 
         /// <summary>
         /// Releases the camera's intermediate render targets. Called by the ObjectPool when the camera is destroyed.

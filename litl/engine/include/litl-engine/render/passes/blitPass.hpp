@@ -5,7 +5,6 @@
 
 #include "litl-engine/assets/assetHandle.hpp"
 #include "litl-engine/render/passes/renderPass.hpp"
-#include "litl-engine/render/tonemapping.hpp"
 #include "litl-renderer/resources/handles.hpp"
 #include "litl-renderer/resources/shaderModuleTypes.hpp"
 namespace litl
@@ -21,8 +20,6 @@ namespace litl
 
         void setup(ServiceProvider& services, RenderManager& renderManager, ObjectPool& objectPool) noexcept override;
         void process(RenderPassContext const& context) noexcept override;
-        void setToneMapper(ToneMapper tonemapper) noexcept;
-        [[nodiscard]] ToneMapper getToneMapper() const noexcept;
 
     private:
 
@@ -32,7 +29,6 @@ namespace litl
         AssetManager* m_pAssetManager{ nullptr };
         ShaderAssetHandle m_shaderAssetHandle{};
         GraphicsPipelineHandle m_graphicsPipelineHandle{};
-        ToneMapper m_tonemapper{ ToneMapper::None };
         bool m_requireManualSRGB{ false };
     };
 }

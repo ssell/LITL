@@ -5,6 +5,11 @@
 
 namespace litl::samples
 {
+    /// <summary>
+    /// How much one key press changes the exposure. Three presses double or halve the brightness.
+    /// </summary>
+    constexpr float EV100Step = 1.0f / 3.0f;
+
     [[nodiscard]] Configuration buildConfig() noexcept
     {
         return Configuration{
@@ -54,6 +59,22 @@ namespace litl::samples
         systems.addSystem<SpinSystem>(SystemGroup::Update);
     }
 
+    /// <summary>
+    /// Lets the callback modify the post process settings of the main camera.
+    /// </summary>
+    template<typename Callback>
+    void editMainCameraPostProcess(ServiceProvider& services, Callback&& callback) noexcept
+    {
+        auto* camera = services.get<SceneView>()->getMainCamera();
+
+        if (camera != nullptr)
+        {
+            PostProcessSettings settings = services.get<RenderManager>()->getPostProcessSettings(*camera);
+            callback(settings);
+            camera->setPostProcessSettings(settings);
+        }
+    }
+
     void configureCallbacks(BootstrapCallbacks& callbacks)
     {
         callbacks.inputCallbacks->registerActionMapCallback("ui"_sid, "click"_sid, [](ServiceProvider& services, ActionMapState actionState)
@@ -82,8 +103,10 @@ namespace litl::samples
             {
                 if (released)
                 {
-                    auto renderer = services.get<RenderManager>();
-                    renderer->setToneMap(static_cast<ToneMapper>((static_cast<uint32_t>(renderer->getToneMapper()) + 1u) % static_cast<uint32_t>(ToneMapper::Count)));
+                    editMainCameraPostProcess(services, [](PostProcessSettings& settings)
+                        {
+                            settings.toneMapper = static_cast<ToneMapper>((static_cast<uint32_t>(settings.toneMapper) + 1u) % static_cast<uint32_t>(ToneMapper::Count));
+                        });
                 }
                 
                 return InputCallbackResult::Continue;
@@ -93,8 +116,8 @@ namespace litl::samples
             {
                 if (released)
                 {
-                    auto renderer = services.get<RenderManager>();
-                    renderer->setToneMapExposure(renderer->getToneMapExposure() - 0.1f);
+                    // Exposing for a brighter scene makes the image darker.
+                    editMainCameraPostProcess(services, [](PostProcessSettings& settings) { settings.ev100 += EV100Step; });
                 }
 
                 return InputCallbackResult::Continue;
@@ -104,8 +127,7 @@ namespace litl::samples
             {
                 if (released)
                 {
-                    auto renderer = services.get<RenderManager>();
-                    renderer->setToneMapExposure(renderer->getToneMapExposure() + 0.1f);
+                    editMainCameraPostProcess(services, [](PostProcessSettings& settings) { settings.ev100 -= EV100Step; });
                 }
 
                 return InputCallbackResult::Continue;
@@ -135,9 +157,11 @@ namespace litl::samples
             {
                 if (released)
                 {
-                    auto renderer = services.get<RenderManager>();
-                    renderer->setDebugView(static_cast<DebugView>((static_cast<uint32_t>(renderer->getDebugView()) + 1u) % static_cast<uint32_t>(DebugView::Count)));
-                    logInfo("Debug view: ", getDebugViewName(renderer->getDebugView()));
+                    editMainCameraPostProcess(services, [](PostProcessSettings& settings)
+                        {
+                            settings.debugView = static_cast<DebugView>((static_cast<uint32_t>(settings.debugView) + 1u) % static_cast<uint32_t>(DebugView::Count));
+                            logInfo("Debug view: ", getDebugViewName(settings.debugView));
+                        });
                 }
 
                 return InputCallbackResult::Continue;

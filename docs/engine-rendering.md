@@ -163,7 +163,7 @@ Push constants survive pipeline binds because every pipeline layout shares the s
 
 Transparents are drawn on top in both. A camera opts in with `enableFeature(CameraFeatureFlagBits::Deferred)`, which can be toggled at any time. It still renders forward while `DeferredLightingPass::supportsView` is false: until the lighting shader has loaded, or if the color format of its render texture cannot be a storage image (sRGB, BGRA8; logged once).
 
-**Debug views.** `RenderManager::setDebugView` makes `DeferredLightingPass` write one part of the surface instead of shading it: base color, normal, roughness, metallic, occlusion, emissive, linear depth, or shadow cascade. See `DebugView` in `debugView.hpp`.
+**Debug views.** `PostProcessSettings::debugView` of a camera makes `DeferredLightingPass` write one part of the surface instead of shading it: base color, normal, roughness, metallic, occlusion, emissive, linear depth, or shadow cascade. See `DebugView` in `debugView.hpp`.
 
 - They only affect cameras on the deferred path. `RenderView::debugView` is `None` for all others.
 - The forward passes skip the view, so forward-only and transparent entities are not shown. The background is black.
@@ -250,9 +250,11 @@ Camera render textures use the *scene* formats, `RenderManager::getSceneRenderFo
 shader color ─► × exposure ─► scene color (HDR) ─► tone map ─► (sRGB encode, if the swapchain is not an _SRGB format) ─► swapchain
 ```
 
-The defaults come from `EngineConfiguration::postProcess`, a `PostProcessSettings` (`postProcessSettings.hpp`): tone mapper, EV100, vignette and debug view. They can be changed at runtime with `RenderManager::setToneMap`, `setToneMapExposure` and `setDebugView`.
+The defaults come from `EngineConfiguration::postProcess`, a `PostProcessSettings` (`postProcessSettings.hpp`): tone mapper, EV100, vignette and debug view.
 
-A camera can have its own through `CameraDescriptor::postProcess` or `Camera::setPostProcessSettings`. **These, and the vignette, are stored but not used yet**: every camera is still rendered with the global values.
+A camera can have its own through `CameraDescriptor::postProcess` or `Camera::setPostProcessSettings`, which can be called at any time. They replace the defaults as a whole. To change a single value, start from `RenderManager::getPostProcessSettings(camera)`, which returns whichever of the two is in use.
+
+`RenderManager` resolves the settings of each view once per frame into `RenderView` (`exposure`, `toneMapper`, `vignette`, `debugView`) and `RenderPerPassData::exposure`. The vignette is not drawn yet.
 
 **EV100** describes how bright the scene is that the camera is set up for, on a log2 scale: every step up is a scene twice as bright, and halves the exposure.
 
@@ -267,9 +269,9 @@ Scene color is **pre-exposed**: exposure is applied by whatever writes scene col
 - **Shaders:** every shader that writes scene color passes its final linear color through `applyExposure(color, _pc.passData)` from `input.slang`, and leaves alpha alone. A custom material shader that skips it renders too dark at any exposure above 1.
 - **Clear color:** `RenderPass::resolveRenderTarget` multiplies it by `RenderView::exposure`, so the background matches the rest of the scene.
 - **Blending that scales the scene:** `Multiply`, `Multiply2x` and `Screen` use the fragment color to scale scene color that is already exposed, so exposing the fragment too would apply it twice. Materials whose blend factors do this get `LITL_SC_SKIP_EXPOSURE`, which turns `applyExposure` into a no-op. `Screen` assumes colors in [0, 1], so its result does depend on when exposure is applied.
-- **Render textures used as material inputs** are already exposed, and are exposed again by the camera that draws them.
+- **Render textures used as material inputs** are already exposed, and are exposed again by the camera that draws them. Give the camera that renders the texture an EV100 of `NeutralEV100` to avoid that.
 
-The value is `RenderPerPassData::exposure`, filled per view by `RenderManager`. For now every camera with a render texture gets the same one.
+The value is `RenderPerPassData::exposure`, filled per view by `RenderManager`. It comes from the EV100 of the camera, or is 1 for a camera without a render texture.
 
 | `ToneMapper` | Behavior | Preset in `postProcessSettings.hpp` |
 |--------------|----------|-----------------------------|

@@ -7,7 +7,7 @@
 
 #include "litl-core/math/types.hpp"
 #include "litl-core/math/bounds.hpp"
-#include "litl-engine/render/debugView.hpp"
+#include "litl-engine/render/postProcessSettings.hpp"
 #include "litl-engine/render/renderableEntity.hpp"
 #include "litl-engine/objects/renderTexture.hpp"
 #include "litl-engine/lights/shadows/shadowView.hpp"
@@ -72,6 +72,13 @@ namespace litl
         /// The exposure that scene color is written with. Same value as RenderPerPassData::exposure.
         /// </summary>
         float exposure{ 1.0f };
+
+        /// <summary>
+        /// The tone mapper that scene color goes through on its way to the swapchain. Not used while a debug view is shown.
+        /// </summary>
+        ToneMapper toneMapper{ ToneMapper::None };
+
+        VignetteSettings vignette{};
 
         /// <summary>
         /// The camera this view renders from. Invalid for shadow views.

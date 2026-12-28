@@ -71,16 +71,6 @@ namespace litl
         }
     }
 
-    void BlitPass::setToneMapper(ToneMapper tonemapper) noexcept
-    {
-        m_tonemapper = tonemapper;
-    }
-
-    ToneMapper BlitPass::getToneMapper() const noexcept
-    {
-        return m_tonemapper;
-    }
-
     void BlitPass::process(RenderPassContext const& context) noexcept
     {
         // ---------------------------------------------------------------------------------
@@ -123,7 +113,7 @@ namespace litl
                         continue;
                     }
 
-                    const ToneMapper tonemapper = (renderView.debugView == DebugView::None) ? m_tonemapper : ToneMapper::None;     // Debug views show plain values
+                    const ToneMapper tonemapper = (renderView.debugView == DebugView::None) ? renderView.toneMapper : ToneMapper::None;     // Debug views show plain values
                     const BlitPushConstants pushConstants = BlitPushConstants::create(renderView, renderViewSources.color, renderViewSources.depth, tonemapper, m_requireManualSRGB);
 
                     m_pRenderer->cmdSetViewportAndScissor(context.commandBufferHandle, createSetViewportAndScissorCommand(renderView, true));

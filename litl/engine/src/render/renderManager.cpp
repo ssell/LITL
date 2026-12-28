@@ -221,8 +221,7 @@ namespace litl
         ResourceStateTracker resourceStateTracker{};
         CameraTargetRegistry cameraTargets{};
         GpuTimingLog gpuTimingLog{};
-        float sceneExposure{ 1.0f };
-        DebugView debugView{ DebugView::None };
+        PostProcessSettings defaultPostProcess{};       // For cameras without their own
 
         void setup(RenderManager* self, ServiceProvider& services) noexcept
         {
@@ -305,9 +304,7 @@ namespace litl
                 DataFormat::RGBA16_SFloat,            // For HDR. Swapchain is BGRA8_SRGB.
                 renderer->getSwapchainDepthFormat());
 
-            setToneMap(config->engine.postProcess.toneMapper);
-            setToneMapExposure(exposureFromEV100(config->engine.postProcess.ev100));
-            debugView = config->engine.postProcess.debugView;
+            defaultPostProcess = config->engine.postProcess;
 
             gpuTimingLog.setup(config->engine.gpuTimingLogIntervalSeconds);
         }
@@ -797,7 +794,7 @@ namespace litl
                     frame);
 
                 renderView.shadingPath = deferredLighting.supportsView(renderView) ? ShadingPath::Deferred : ShadingPath::Forward;
-                renderView.debugView = (renderView.shadingPath == ShadingPath::Deferred) ? debugView : DebugView::None;
+                renderView.debugView = (renderView.shadingPath == ShadingPath::Deferred) ? resolvePostProcess(*camera).debugView : DebugView::None;
             }
 
             cameraTargets.releaseUnused(frame);
@@ -943,6 +940,10 @@ namespace litl
                     {
                         renderView.view = ResolvedView::fromCamera(*preparedView.camera);
                         renderView.exposure = resolveExposure(*preparedView.camera);
+
+                        const PostProcessSettings postProcess = resolvePostProcess(*preparedView.camera);
+                        renderView.toneMapper = postProcess.toneMapper;
+                        renderView.vignette = postProcess.vignette;
                     }
                     else
                     {
@@ -1043,14 +1044,9 @@ namespace litl
             return gpuBuffer->getBufferDeviceAddress().value_or(0ull);
         }
 
-        void setToneMap(ToneMapper tonemap) noexcept
+        [[nodiscard]] PostProcessSettings resolvePostProcess(Camera const& camera) const noexcept
         {
-            static_cast<BlitPass*>(&getPass(PassType::Blit))->setToneMapper(tonemap);
-        }
-
-        void setToneMapExposure(float exposure) noexcept
-        {
-            sceneExposure = max(exposure, 0.0f);
+            return camera.getPostProcessSettings().value_or(defaultPostProcess);
         }
 
         /// <summary>
@@ -1059,7 +1055,7 @@ namespace litl
         /// </summary>
         [[nodiscard]] float resolveExposure(Camera const& camera) const noexcept
         {
-            return (objectPool->getRenderTexture(camera.getRenderTextureHandle()) != nullptr) ? sceneExposure : 1.0f;
+            return (objectPool->getRenderTexture(camera.getRenderTextureHandle()) != nullptr) ? exposureFromEV100(resolvePostProcess(camera).ev100) : 1.0f;
         }
 
         /// <summary>
@@ -1154,34 +1150,9 @@ namespace litl
         return m_pImpl->defaultTextures[index];
     }
 
-    void RenderManager::setToneMap(ToneMapper tonemap) noexcept
+    PostProcessSettings RenderManager::getPostProcessSettings(Camera const& camera) const noexcept
     {
-        m_pImpl->setToneMap(tonemap);
-    }
-
-    void RenderManager::setToneMapExposure(float exposure) noexcept
-    {
-        m_pImpl->setToneMapExposure(exposure);
-    }
-
-    ToneMapper RenderManager::getToneMapper() const noexcept
-    {
-        return static_cast<BlitPass*>(&m_pImpl->getPass(PassType::Blit))->getToneMapper();
-    }
-
-    float RenderManager::getToneMapExposure() const noexcept
-    {
-        return m_pImpl->sceneExposure;
-    }
-
-    void RenderManager::setDebugView(DebugView view) noexcept
-    {
-        m_pImpl->debugView = (view < DebugView::Count) ? view : DebugView::None;
-    }
-
-    DebugView RenderManager::getDebugView() const noexcept
-    {
-        return m_pImpl->debugView;
+        return m_pImpl->resolvePostProcess(camera);
     }
 
     void RenderManager::releaseCameraTargets(Authority<ObjectPool> auth, CameraHandle camera) noexcept
