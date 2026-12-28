@@ -4,7 +4,7 @@
 #include <cstdint>
 
 #include "litl-renderer/rendererConfiguration.hpp"
-#include "litl-engine/render/tonemapping.hpp"
+#include "litl-engine/render/postProcessSettings.hpp"
 #include "litl-engine/scene/sceneConfiguration.hpp"
 #include "litl-engine/lights/shadows/shadowConfiguration.hpp"
 #include "litl-platform/platformConfiguration.hpp"
@@ -39,9 +39,9 @@ namespace litl
         uint32_t taskThreadCount{ 2u };
 
         /// <summary>
-        /// Tonemapping settings.
+        /// The post process settings of every camera that does not have its own. See CameraDescriptor::postProcess.
         /// </summary>
-        ToneMappingConfiguration tonemapping{};
+        PostProcessSettings postProcess{};
 
         /// <summary>
         /// How often, in seconds, to log the average GPU time of each render pass. 0 disables the log.

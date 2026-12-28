@@ -29,6 +29,8 @@ namespace litl
             logWarning("Engine settings 'gpuTimingLogIntervalSeconds' is negative. Disabling the GPU timing log.");
             gpuTimingLogIntervalSeconds = 0.0f;
         }
+
+        postProcess.sanitize();
     }
 
     void Configuration::sanitize() noexcept

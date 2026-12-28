@@ -98,7 +98,8 @@ add_executable(litl-tests
 	"src/litl-renderer/frameBufferedSlotWrites_tests.cpp"
 	"src/litl-renderer/gpuTimestampScopes_tests.cpp"
 	"src/litl-engine/render/cameraTargets_tests.cpp"
-	"src/litl-engine/render/gbufferShader_tests.cpp")
+	"src/litl-engine/render/gbufferShader_tests.cpp"
+	"src/litl-engine/render/postProcessSettings_tests.cpp")
 
 target_link_libraries(litl-tests
 	PRIVATE

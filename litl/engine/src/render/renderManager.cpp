@@ -305,8 +305,9 @@ namespace litl
                 DataFormat::RGBA16_SFloat,            // For HDR. Swapchain is BGRA8_SRGB.
                 renderer->getSwapchainDepthFormat());
 
-            setToneMap(config->engine.tonemapping.tonemapper);
-            setToneMapExposure(config->engine.tonemapping.exposure);
+            setToneMap(config->engine.postProcess.toneMapper);
+            setToneMapExposure(exposureFromEV100(config->engine.postProcess.ev100));
+            debugView = config->engine.postProcess.debugView;
 
             gpuTimingLog.setup(config->engine.gpuTimingLogIntervalSeconds);
         }

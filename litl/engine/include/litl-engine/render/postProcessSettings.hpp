@@ -1,0 +1,81 @@
+#ifndef LITL_ENGINE_RENDER_POST_PROCESS_SETTINGS_H__
+#define LITL_ENGINE_RENDER_POST_PROCESS_SETTINGS_H__
+
+#include "litl-engine/render/debugView.hpp"
+#include "litl-engine/render/tonemapping.hpp"
+
+namespace litl
+{
+    /// <summary>
+    /// The EV100 that results in an exposure of 1, so colors are left as they are. log2(1 / 1.2).
+    /// </summary>
+    inline constexpr float NeutralEV100 = -0.263034406f;
+
+    /// <summary>
+    /// Converts an EV100 to the linear multiplier that scene color is exposed with: 1 / (1.2 * 2^EV100).
+    /// The scale is chosen so that the brightest luminance the camera is set up for, 1.2 * 2^EV100 nits, ends up at 1.
+    /// Raising the EV100 by one halves the result: it describes how bright the scene is, so a higher value gives a darker image.
+    /// </summary>
+    [[nodiscard]] float exposureFromEV100(float ev100) noexcept;
+
+    /// <summary>
+    /// Calculates the EV100 of a physical camera. Returns NeutralEV100 if any of the values is not positive and finite.
+    /// </summary>
+    /// <param name="aperture">The f-number, for example 16 for f/16.</param>
+    /// <param name="shutterSeconds">For example 1/125.</param>
+    /// <param name="iso">Sensor sensitivity, for example 100.</param>
+    [[nodiscard]] float ev100FromCamera(float aperture, float shutterSeconds, float iso) noexcept;
+
+    struct VignetteSettings
+    {
+        /// <summary>
+        /// How dark the corners get. 0 disables the vignette, 1 fades them to black.
+        /// </summary>
+        float intensity{ 0.0f };
+
+        /// <summary>
+        /// Width of the fade. 0 is a hard edge, 1 fades all the way from the center.
+        /// </summary>
+        float smoothness{ 0.5f };
+
+        /// <summary>
+        /// 0 follows the shape of the camera viewport, 1 is a circle.
+        /// </summary>
+        float roundness{ 0.0f };
+    };
+
+    /// <summary>
+    /// How the image of a camera is processed after it has been shaded.
+    /// Has no enable flags for effects that need render targets (bloom, TAA, SSAO), those are camera features. See CameraFeatureFlagBits.
+    /// </summary>
+    struct PostProcessSettings
+    {
+        static constexpr float MinEV100 = -16.0f;
+        static constexpr float MaxEV100 = 24.0f;
+
+        ToneMapper toneMapper{ ToneMapper::None };
+
+        /// <summary>
+        /// The scene brightness to expose for. On the range [MinEV100, MaxEV100]. See exposureFromEV100.
+        /// </summary>
+        float ev100{ NeutralEV100 };
+
+        VignetteSettings vignette{};
+
+        /// <summary>
+        /// Only affects cameras on the Deferred shading path.
+        /// </summary>
+        DebugView debugView{ DebugView::None };
+
+        /// <summary>
+        /// Clamps values that are out of range, and resets those that are not a number or not a known enum value.
+        /// </summary>
+        void sanitize() noexcept;
+    };
+
+    inline constexpr PostProcessSettings DefaultPostProcessNone{};
+    inline constexpr PostProcessSettings DefaultPostProcessACES{ .toneMapper = ToneMapper::ACES, .ev100 = -1.584962501f };                      // Exposure 2.5
+    inline constexpr PostProcessSettings DefaultPostProcessKhronos{ .toneMapper = ToneMapper::KronosNeutralPBR, .ev100 = -1.263034406f };       // Exposure 2.0
+}
+
+#endif

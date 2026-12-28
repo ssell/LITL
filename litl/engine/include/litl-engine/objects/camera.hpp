@@ -1,6 +1,8 @@
 #ifndef LITL_ENGINE_OBJECTS_CAMERA_H__
 #define LITL_ENGINE_OBJECTS_CAMERA_H__
 
+#include <optional>
+
 #include "litl-core/authority.hpp"
 #include "litl-core/math/types.hpp"
 #include "litl-core/math/bounds.hpp"
@@ -8,6 +10,7 @@
 #include "litl-engine/objects/objectDescriptor.hpp"
 #include "litl-engine/objects/objectHandles.hpp"
 #include "litl-engine/render/cameraTargets.hpp"
+#include "litl-engine/render/postProcessSettings.hpp"
 
 namespace litl
 {
@@ -173,6 +176,11 @@ namespace litl
         uint32_t priority = static_cast<uint32_t>(CameraPriority::Medium);
 
         CameraShadowSettings shadows{};
+
+        /// <summary>
+        /// Exposure, tone mapping, and post effects of the camera. If not set, then EngineConfiguration::postProcess is used.
+        /// </summary>
+        std::optional<PostProcessSettings> postProcess{};
     };
 
     class Camera
@@ -447,6 +455,17 @@ namespace litl
         /// Returns all enabled features on this camera.
         /// </summary>
         [[nodiscard]] CameraFeatureFlag getFeatures() const noexcept;
+
+        /// <summary>
+        /// Sets the post process settings of this camera. Out of range values are clamped.
+        /// Pass std::nullopt to go back to EngineConfiguration::postProcess.
+        /// </summary>
+        void setPostProcessSettings(std::optional<PostProcessSettings> const& settings) noexcept;
+
+        /// <summary>
+        /// Returns the settings of this camera, or std::nullopt if it uses EngineConfiguration::postProcess.
+        /// </summary>
+        [[nodiscard]] std::optional<PostProcessSettings> const& getPostProcessSettings() const noexcept;
 
     private:
 

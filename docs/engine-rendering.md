@@ -250,7 +250,17 @@ Camera render textures use the *scene* formats, `RenderManager::getSceneRenderFo
 shader color ─► × exposure ─► scene color (HDR) ─► tone map ─► (sRGB encode, if the swapchain is not an _SRGB format) ─► swapchain
 ```
 
-The tone mapper and exposure come from `EngineConfiguration::tonemapping` and can be changed at runtime with `RenderManager::setToneMap` / `setToneMapExposure`.
+The defaults come from `EngineConfiguration::postProcess`, a `PostProcessSettings` (`postProcessSettings.hpp`): tone mapper, EV100, vignette and debug view. They can be changed at runtime with `RenderManager::setToneMap`, `setToneMapExposure` and `setDebugView`.
+
+A camera can have its own through `CameraDescriptor::postProcess` or `Camera::setPostProcessSettings`. **These, and the vignette, are stored but not used yet**: every camera is still rendered with the global values.
+
+**EV100** describes how bright the scene is that the camera is set up for, on a log2 scale: every step up is a scene twice as bright, and halves the exposure.
+
+```
+exposure = 1 / (1.2 × 2^EV100)
+```
+
+An EV100 of about -0.26 (`NeutralEV100`) is an exposure of 1. `ev100FromCamera` calculates it from an aperture, shutter time and ISO. Light intensities are not in physical units yet, so EV100 values from photography charts (around 15 for full sun) are far too dark for now.
 
 Scene color is **pre-exposed**: exposure is applied by whatever writes scene color, not by `BlitPass`.
 
@@ -261,11 +271,11 @@ Scene color is **pre-exposed**: exposure is applied by whatever writes scene col
 
 The value is `RenderPerPassData::exposure`, filled per view by `RenderManager`. For now every camera with a render texture gets the same one.
 
-| `ToneMapper` | Behavior | Preset in `tonemapping.hpp` |
+| `ToneMapper` | Behavior | Preset in `postProcessSettings.hpp` |
 |--------------|----------|-----------------------------|
-| `None` | `saturate` | `DefaultToneMapNone` (exposure 1.0) |
-| `ACES` | ACES fitted (RRT + ODT approximation) | `DefaultToneMapACES` (exposure 2.5) |
-| `KronosNeutralPBR` | Khronos PBR Neutral | `DefaultToneMapKhronos` (exposure 2.0) |
+| `None` | `saturate` | `DefaultPostProcessNone` (exposure 1.0) |
+| `ACES` | ACES fitted (RRT + ODT approximation) | `DefaultPostProcessACES` (exposure 2.5) |
+| `KronosNeutralPBR` | Khronos PBR Neutral | `DefaultPostProcessKhronos` (exposure 2.0) |
 
 `BlitPass` decides at setup whether the swapchain format is sRGB. If it is, the hardware encodes on write and the shader outputs linear; otherwise the shader encodes with `linearToSRGB`.
 

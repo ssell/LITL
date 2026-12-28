@@ -16,6 +16,7 @@ namespace litl
     void Camera::create(Authority<ObjectPool> auth, CameraDescriptor const& descriptor, ObjectPool& objectPool, World& world, SceneView& sceneView, CameraHandle handle) noexcept
     {
         m_descriptor = descriptor;
+        setPostProcessSettings(descriptor.postProcess);
         m_entity = world.createImmediate();
         m_pWorld = &world;
         m_renderTextureHandle = m_descriptor.renderTexture;
@@ -369,5 +370,20 @@ namespace litl
     CameraFeatureFlag Camera::getFeatures() const noexcept
     {
         return m_cameraFeatures;
+    }
+
+    void Camera::setPostProcessSettings(std::optional<PostProcessSettings> const& settings) noexcept
+    {
+        m_descriptor.postProcess = settings;
+
+        if (m_descriptor.postProcess.has_value())
+        {
+            m_descriptor.postProcess->sanitize();
+        }
+    }
+
+    std::optional<PostProcessSettings> const& Camera::getPostProcessSettings() const noexcept
+    {
+        return m_descriptor.postProcess;
     }
 }

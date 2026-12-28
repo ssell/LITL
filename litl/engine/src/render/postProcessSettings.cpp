@@ -1,0 +1,69 @@
+#include <cmath>
+#include <string_view>
+
+#include "litl-core/logging/logging.hpp"
+#include "litl-core/math/common.hpp"
+#include "litl-engine/render/postProcessSettings.hpp"
+
+namespace litl
+{
+    namespace
+    {
+        void sanitizeValue(float& value, std::string_view name, float min, float max, float fallback) noexcept
+        {
+            if (std::isnan(value))
+            {
+                // Clamping does not get rid of a NaN.
+                logWarning("Post process setting '", name, "' is not a number. Using ", fallback, ".");
+                value = fallback;
+            }
+            else if (!between(value, min, max))
+            {
+                logWarning("Post process setting '", name, "' is outside of acceptable range of [", min, ", ", max, "]. Clamping.");
+                value = clamp(value, min, max);
+            }
+        }
+
+        [[nodiscard]] bool isPositiveFinite(float value) noexcept
+        {
+            return std::isfinite(value) && (value > 0.0f);
+        }
+    }
+
+    float exposureFromEV100(float ev100) noexcept
+    {
+        return 1.0f / (1.2f * std::exp2(ev100));
+    }
+
+    float ev100FromCamera(float aperture, float shutterSeconds, float iso) noexcept
+    {
+        if (!isPositiveFinite(aperture) || !isPositiveFinite(shutterSeconds) || !isPositiveFinite(iso))
+        {
+            return NeutralEV100;
+        }
+
+        return std::log2(((aperture * aperture) / shutterSeconds) * (100.0f / iso));
+    }
+
+    void PostProcessSettings::sanitize() noexcept
+    {
+        constexpr PostProcessSettings defaults{};
+
+        if (toneMapper >= ToneMapper::Count)
+        {
+            logWarning("Post process setting 'toneMapper' is not a known tone mapper. Disabling tone mapping.");
+            toneMapper = ToneMapper::None;
+        }
+
+        if (debugView >= DebugView::Count)
+        {
+            logWarning("Post process setting 'debugView' is not a known debug view. Disabling it.");
+            debugView = DebugView::None;
+        }
+
+        sanitizeValue(ev100, "ev100", MinEV100, MaxEV100, defaults.ev100);
+        sanitizeValue(vignette.intensity, "vignette.intensity", 0.0f, 1.0f, defaults.vignette.intensity);
+        sanitizeValue(vignette.smoothness, "vignette.smoothness", 0.0f, 1.0f, defaults.vignette.smoothness);
+        sanitizeValue(vignette.roundness, "vignette.roundness", 0.0f, 1.0f, defaults.vignette.roundness);
+    }
+}
