@@ -1,6 +1,7 @@
 #ifndef LITL_ENGINE_RENDER_POST_PROCESS_SETTINGS_H__
 #define LITL_ENGINE_RENDER_POST_PROCESS_SETTINGS_H__
 
+#include "litl-core/math/types.hpp"
 #include "litl-engine/render/debugView.hpp"
 #include "litl-engine/render/tonemapping.hpp"
 
@@ -34,7 +35,7 @@ namespace litl
         float intensity{ 0.0f };
 
         /// <summary>
-        /// Width of the fade. 0 is a hard edge, 1 fades all the way from the center.
+        /// How far the fade reaches in from the corners. 0 only touches the very corners, 1 starts at the center.
         /// </summary>
         float smoothness{ 0.5f };
 
@@ -43,6 +44,14 @@ namespace litl
         /// </summary>
         float roundness{ 0.0f };
     };
+
+    /// <summary>
+    /// What the distance from the center of the viewport, on the range [-1, 1] per axis, has to be multiplied with to get the vignette shape.
+    /// The length of the result is 0 in the center and always 1 in the corners, whatever the roundness or aspect ratio.
+    /// </summary>
+    /// <param name="roundness">See VignetteSettings::roundness.</param>
+    /// <param name="aspectRatio">Width / height of the camera viewport on the screen, in pixels.</param>
+    [[nodiscard]] vec2 getVignetteScale(float roundness, float aspectRatio) noexcept;
 
     /// <summary>
     /// How the image of a camera is processed after it has been shaded.

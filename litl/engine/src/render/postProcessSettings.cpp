@@ -45,6 +45,15 @@ namespace litl
         return std::log2(((aperture * aperture) / shutterSeconds) * (100.0f / iso));
     }
 
+    vec2 getVignetteScale(float roundness, float aspectRatio) noexcept
+    {
+        // Stretching x by the aspect ratio makes both axes cover the same number of pixels per unit, which turns the ellipse into a circle.
+        const float x = std::lerp(1.0f, isPositiveFinite(aspectRatio) ? aspectRatio : 1.0f, roundness);
+        const float cornerDistance = std::sqrt((x * x) + 1.0f);
+
+        return vec2{ x / cornerDistance, 1.0f / cornerDistance };
+    }
+
     void PostProcessSettings::sanitize() noexcept
     {
         constexpr PostProcessSettings defaults{};

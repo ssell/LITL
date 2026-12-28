@@ -247,14 +247,14 @@ The entry point fills in a `SurfaceData` and returns `packGBuffer(surface, _pc.p
 Camera render textures use the *scene* formats, `RenderManager::getSceneRenderFormats()`: `RGBA16_SFloat` color and the swapchain's depth format. Lighting is computed and stored in linear HDR. Nothing is clamped until `CompositePass`:
 
 ```
-shader color ─► × exposure ─► scene color (HDR) ─► tone map ─► (sRGB encode, if the swapchain is not an _SRGB format) ─► swapchain
+shader color ─► × exposure ─► scene color (HDR) ─► tone map ─► vignette ─► (sRGB encode, if the swapchain is not an _SRGB format) ─► swapchain
 ```
 
 The defaults come from `EngineConfiguration::postProcess`, a `PostProcessSettings` (`postProcessSettings.hpp`): tone mapper, EV100, vignette and debug view.
 
 A camera can have its own through `CameraDescriptor::postProcess` or `Camera::setPostProcessSettings`, which can be called at any time. They replace the defaults as a whole. To change a single value, start from `RenderManager::getPostProcessSettings(camera)`, which returns whichever of the two is in use.
 
-`RenderManager` resolves the settings of each view once per frame into `RenderView` (`exposure`, `toneMapper`, `vignette`, `debugView`) and `RenderPerPassData::exposure`. The vignette is not drawn yet.
+`RenderManager` resolves the settings of each view once per frame into `RenderView` (`exposure`, `toneMapper`, `vignette`, `debugView`) and `RenderPerPassData::exposure`.
 
 **EV100** describes how bright the scene is that the camera is set up for, on a log2 scale: every step up is a scene twice as bright, and halves the exposure.
 
@@ -278,6 +278,16 @@ The value is `RenderPerPassData::exposure`, filled per view by `RenderManager`. 
 | `None` | `saturate` | `DefaultPostProcessNone` (exposure 1.0) |
 | `ACES` | ACES fitted (RRT + ODT approximation) | `DefaultPostProcessACES` (exposure 2.5) |
 | `KronosNeutralPBR` | Khronos PBR Neutral | `DefaultPostProcessKhronos` (exposure 2.0) |
+
+**Vignette.** `composite.slang` darkens the tone mapped color towards the corners of the camera viewport. It is off by default, and is skipped for debug views and depth-only cameras.
+
+| `VignetteSettings` | 0 | 1 |
+|---|---|---|
+| `intensity` | off | corners are black |
+| `smoothness` | only touches the very corners | the fade starts at the center |
+| `roundness` | follows the shape of the viewport | a circle on screen |
+
+The corners always get the full intensity, whatever the shape. `getVignetteScale` calculates the shape on the CPU from the aspect ratio of the viewport on screen, not that of the render texture.
 
 `CompositePass` decides at setup whether the swapchain format is sRGB. If it is, the hardware encodes on write and the shader outputs linear; otherwise the shader encodes with `linearToSRGB`.
 
@@ -528,7 +538,7 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 - **Alpha-masked shadows.** The `Shadow` and `DepthOnly` variants are vertex-only, so masked materials cast (and depth-test) as if fully opaque.
 - **Per-light bias override.** `DirectionalLight::shadowBias` / `overridesDepthBias` aren't carried into the light list yet, so every light uses `defaultDirectionalBias`.
 - **Image-based lighting and screen-space ambient occlusion.** Ambient is a flat color, only darkened by the occlusion map of a material.
-- **A post-processing stack.** Tone mapping is a fixed step in `CompositePass`; a configurable stack is planned for v0.5.
+- **More post effects.** Exposure, tone mapping and vignette are per camera. Bloom, TAA and SSAO are planned for v0.5.
 - **Light direction lags by a frame.** `DirectionalLightSystem` runs in `LateUpdate` and reads world matrices that are only recomputed in `PreRender`, so the light uses last frame's transform. Invisible for a static sun, but visible on a light rotated every frame.
 - **`DirectionalLightData::shadowIndex`** is reserved and always null; the camera → light link is `ShadowRenderViewData::lightIndex`.
 - **A GPU timing overlay.** Pass timings are only logged.
@@ -559,4 +569,4 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 | `assets/litl/shaders/litl/gbuffer.slang` | G-buffer packing, position reconstruction from depth, octahedral normal encoding |
 | `assets/litl/shaders/litl/brdf.slang` | The BRDF |
 | `assets/litl/shaders/litl/textures.slang` | Texture tables, the shadow-compare alias, 5×5 PCF |
-| `assets/litl/shaders/composite.slang`, `litl/tonemapping.slang` | Tone mapping, sRGB encode, depth visualization |
+| `assets/litl/shaders/composite.slang`, `litl/tonemapping.slang` | Tone mapping, vignette, sRGB encode, depth visualization |

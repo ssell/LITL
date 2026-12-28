@@ -1,3 +1,4 @@
+#include <cmath>
 #include <limits>
 
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -69,6 +70,30 @@ namespace litl::tests
         REQUIRE(settings.vignette.smoothness == 1.0f);
         REQUIRE(settings.vignette.roundness == VignetteSettings{}.roundness);
         REQUIRE(settings.debugView == DebugView::None);
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Vignette scale", "[engine::render::postProcessSettings]")
+    {
+        const auto distance = [](vec2 scale, float x, float y) { return std::sqrt((scale.x() * scale.x() * x * x) + (scale.y() * scale.y() * y * y)); };
+
+        for (float aspectRatio : { 0.5f, 1.0f, 16.0f / 9.0f })
+        {
+            for (float roundness : { 0.0f, 0.5f, 1.0f })
+            {
+                INFO(aspectRatio << " " << roundness);
+                REQUIRE_THAT(distance(getVignetteScale(roundness, aspectRatio), 1.0f, 1.0f), Catch::Matchers::WithinAbs(1.0f, 1e-5f));
+            }
+
+            // Follows the viewport: the middle of every side is equally far away
+            const vec2 ellipse = getVignetteScale(0.0f, aspectRatio);
+            REQUIRE_THAT(distance(ellipse, 1.0f, 0.0f), Catch::Matchers::WithinAbs(distance(ellipse, 0.0f, 1.0f), 1e-5f));
+
+            // Circle: points that are the same number of pixels from the center are equally far away
+            const vec2 circle = getVignetteScale(1.0f, aspectRatio);
+            REQUIRE_THAT(distance(circle, 0.1f, 0.0f), Catch::Matchers::WithinAbs(distance(circle, 0.0f, 0.1f * aspectRatio), 1e-5f));
+        }
+
+        REQUIRE(getVignetteScale(1.0f, std::numeric_limits<float>::quiet_NaN()) == getVignetteScale(1.0f, 1.0f));       // Minimized window
     } LITL_END_TEST_CASE
 
     LITL_TEST_CASE("Engine defaults are sanitized", "[engine::render::postProcessSettings]")

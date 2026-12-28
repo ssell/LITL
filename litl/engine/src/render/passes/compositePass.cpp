@@ -1,3 +1,5 @@
+#include <cstddef>
+
 #include "litl-core/math/common.hpp"
 #include "litl-core/services/serviceProvider.hpp"
 #include "litl-engine/assets/assetManager.hpp"
@@ -28,8 +30,11 @@ namespace litl
             float zFar{ 0.0f };
             uint32_t tonemapper{ static_cast<uint32_t>(ToneMapper::None) };
             uint32_t convertSRGB{ 0u };
+            float vignetteIntensity{ 0.0f };
+            float vignetteSmoothness{ 0.0f };
+            vec2 vignetteScale{};
 
-            [[nodiscard]] static CompositePushConstants create(RenderView const& renderView, Texture* color, Texture* depth, ToneMapper tonemapper, bool convertSRGB) noexcept
+            [[nodiscard]] static CompositePushConstants create(RenderView const& renderView, Texture* color, Texture* depth, bool convertSRGB, vec2 swapchainSize) noexcept
             {
                 CompositePushConstants pushConstants{};
 
@@ -50,12 +55,25 @@ namespace litl
                     pushConstants.zFar = renderView.view.far;
                 }
 
-                pushConstants.tonemapper = static_cast<uint32_t>(tonemapper);
                 pushConstants.convertSRGB = convertSRGB;
+
+                if (renderView.debugView == DebugView::None)        // Debug views show plain values
+                {
+                    // The aspect ratio of what is seen on screen, which is not that of the render texture if the camera has its own viewport.
+                    const vec2 screenSize{ swapchainSize.x() * renderView.view.viewport.extents.x(), swapchainSize.y() * renderView.view.viewport.extents.y() };
+
+                    pushConstants.tonemapper = static_cast<uint32_t>(renderView.toneMapper);
+                    pushConstants.vignetteIntensity = renderView.vignette.intensity;
+                    pushConstants.vignetteSmoothness = renderView.vignette.smoothness;
+                    pushConstants.vignetteScale = getVignetteScale(renderView.vignette.roundness, screenSize.x() / screenSize.y());
+                }
 
                 return pushConstants;
             }
         };
+
+        static_assert(offsetof(CompositePushConstants, vignetteScale) == 32u);
+        static_assert(sizeof(CompositePushConstants) == 40u);
     }
 
     void CompositePass::setup(ServiceProvider& services, RenderManager& renderManager, ObjectPool& objectPool) noexcept
@@ -103,6 +121,9 @@ namespace litl
         {
             if (ensurePipelineExists())
             {
+                const auto swapchain = m_pRenderer->getSwapchainDimensions();
+                const vec2 swapchainSize{ static_cast<float>(swapchain.width), static_cast<float>(swapchain.height) };
+
                 for (uint32_t i = 0u; i < static_cast<uint32_t>(context.renderViews.size()); ++i)
                 {
                     const RenderView& renderView = context.renderViews[i];
@@ -113,8 +134,7 @@ namespace litl
                         continue;
                     }
 
-                    const ToneMapper tonemapper = (renderView.debugView == DebugView::None) ? renderView.toneMapper : ToneMapper::None;     // Debug views show plain values
-                    const CompositePushConstants pushConstants = CompositePushConstants::create(renderView, renderViewSources.color, renderViewSources.depth, tonemapper, m_requireManualSRGB);
+                    const CompositePushConstants pushConstants = CompositePushConstants::create(renderView, renderViewSources.color, renderViewSources.depth, m_requireManualSRGB, swapchainSize);
 
                     m_pRenderer->cmdSetViewportAndScissor(context.commandBufferHandle, createSetViewportAndScissorCommand(renderView, true));
                     m_pRenderer->cmdBindGraphicsPipeline(context.commandBufferHandle, m_graphicsPipelineHandle);

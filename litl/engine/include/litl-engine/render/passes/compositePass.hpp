@@ -12,7 +12,7 @@ namespace litl
     class AssetManager;
 
     /// <summary>
-    /// The final pass. Draws the render texture of each camera onto the swapchain, with the post effects that are applied per pixel (tone mapping).
+    /// The final pass. Draws the render texture of each camera onto the swapchain, with the post effects that are applied per pixel (tone mapping, vignette).
     /// </summary>
     class CompositePass : public RenderPass
     {

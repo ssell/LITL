@@ -21,6 +21,9 @@ struct CompositePushConstants
     float zFar;
     uint tonemapper;
     uint convertSRGB;
+    float vignetteIntensity;        // 0 = off
+    float vignetteSmoothness;
+    float2 vignetteScale;           // See getVignetteScale in postProcessSettings.hpp
 };
 
 [[vk::push_constant]] ConstantBuffer<CompositePushConstants> _pc;
@@ -65,6 +68,17 @@ float linearizeReverseZOrthographic(float depth, float near, float far)
     return depth;
 }
 
+/**
+ * What to multiply the tone mapped color with. 1 in the center, and 1 - intensity in the corners.
+ */
+float calculateVignette(float2 uv)
+{
+    const float distance = length(((uv * 2.0f) - 1.0f) * _pc.vignetteScale);        // 1 in the corners
+    const float start = 1.0f - max(_pc.vignetteSmoothness, 0.001f);                 // smoothstep is undefined if both edges are the same
+
+    return 1.0f - (_pc.vignetteIntensity * smoothstep(start, 1.0f, distance));
+}
+
 [shader("fragment")]
 float4 fragmentMain(VertexOutput input) : SV_Target
 {
@@ -75,6 +89,7 @@ float4 fragmentMain(VertexOutput input) : SV_Target
     {
         // Already exposed by the shaders that wrote it. See applyExposure in input.slang.
         color.rgb = applyTonemap(color.rgb, _pc.tonemapper);
+        color.rgb *= calculateVignette(input.uv);
 
         if (_pc.convertSRGB == LITL_TRUE)
         {

@@ -166,6 +166,16 @@ namespace litl::samples
 
                 return InputCallbackResult::Continue;
             }, InputCallbackPriority::Debug);
+
+        callbacks.inputCallbacks->registerKeyCallback(Key::D5, [](ServiceProvider& services, Key key, bool pressed, bool released, bool down)
+            {
+                if (released)
+                {
+                    editMainCameraPostProcess(services, [](PostProcessSettings& settings) { settings.vignette.intensity = (settings.vignette.intensity > 0.0f) ? 0.0f : 0.6f; });
+                }
+
+                return InputCallbackResult::Continue;
+            }, InputCallbackPriority::Debug);
     }
 
     void cameraBootstrap(EntityCommands& commands, std::shared_ptr<ObjectPool> objectPool, std::shared_ptr<SceneView> sceneView, std::shared_ptr<AssetManager> assets, bool addAltCamera) noexcept
