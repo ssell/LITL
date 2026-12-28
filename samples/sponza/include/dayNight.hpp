@@ -3,6 +3,8 @@
 
 #include <atomic>
 #include <cmath>
+#include <cstdint>
+#include <string_view>
 
 #include "litl-ecs/register.hpp"
 #include "litl-engine/ecs/common.hpp"
@@ -12,9 +14,55 @@
 namespace litl::samples
 {
     /// <summary>
-    /// Is it night? Set by a key callback, which runs before the systems below. So everything changes in the same frame.
+    /// What lights the scene. In the order that the key goes through them.
     /// </summary>
-    inline constinit std::atomic<bool> IsNight{ false };
+    enum class LightingMode : uint32_t
+    {
+        Day = 0u,
+        NightLanterns,
+        NightFireflies,
+        NightLanternsAndFireflies,
+        Count
+    };
+
+    /// <summary>
+    /// Set by a key callback, which runs before the systems below. So everything changes in the same frame.
+    /// </summary>
+    inline constinit std::atomic<LightingMode> CurrentLightingMode{ LightingMode::Day };
+
+    [[nodiscard]] constexpr LightingMode getNextLightingMode(LightingMode mode) noexcept
+    {
+        return static_cast<LightingMode>((static_cast<uint32_t>(mode) + 1u) % static_cast<uint32_t>(LightingMode::Count));
+    }
+
+    [[nodiscard]] constexpr bool isNight(LightingMode mode) noexcept
+    {
+        return mode != LightingMode::Day;
+    }
+
+    [[nodiscard]] constexpr bool hasLanterns(LightingMode mode) noexcept
+    {
+        return (mode == LightingMode::NightLanterns) || (mode == LightingMode::NightLanternsAndFireflies);
+    }
+
+    [[nodiscard]] constexpr bool hasFireflies(LightingMode mode) noexcept
+    {
+        return (mode == LightingMode::NightFireflies) || (mode == LightingMode::NightLanternsAndFireflies);
+    }
+
+    [[nodiscard]] constexpr std::string_view getLightingModeName(LightingMode mode) noexcept
+    {
+        switch (mode)
+        {
+        case LightingMode::Day:                         return "Day";
+        case LightingMode::NightLanterns:               return "Night with lanterns";
+        case LightingMode::NightFireflies:              return "Night with fireflies";
+        case LightingMode::NightLanternsAndFireflies:   return "Night with lanterns and fireflies";
+        case LightingMode::Count:                       break;
+        }
+
+        return "Unknown";
+    }
 
     /// <summary>
     /// Makes a directional light the sun during the day, and the moon at night.
@@ -26,7 +74,7 @@ namespace litl::samples
     };
 
     /// <summary>
-    /// Lights that are only there at night wait at this height during the day, far below the scene.
+    /// Lights that are switched off wait at this height, far below the scene.
     /// </summary>
     constexpr float HiddenHeight = -1000.0f;
 
@@ -37,12 +85,12 @@ namespace litl::samples
 
         void update(SystemData const& data, Entity entity, DirectionalLight& light, SunMoon const& sunMoon)
         {
-            light.intensity = IsNight ? sunMoon.nightLux : sunMoon.dayLux;
+            light.intensity = isNight(CurrentLightingMode) ? sunMoon.nightLux : sunMoon.dayLux;
         }
     };
 
     /// <summary>
-    /// A small light that drifts around its home. Only there at night.
+    /// A small light that drifts around its home. Only there in the modes with fireflies.
     /// </summary>
     struct Firefly
     {
@@ -60,7 +108,7 @@ namespace litl::samples
 
         void update(SystemData const& data, Entity entity, Transform& transform, PointLight& light, Firefly const& firefly)
         {
-            if (!IsNight)
+            if (!hasFireflies(CurrentLightingMode))
             {
                 if (light.intensity > 0.0f)
                 {
@@ -79,7 +127,7 @@ namespace litl::samples
     };
 
     /// <summary>
-    /// A flame in one of the hanging bowls. Only lit at night.
+    /// A flame in one of the hanging bowls. Only lit in the modes with lanterns.
     /// </summary>
     struct Lantern
     {
@@ -97,7 +145,7 @@ namespace litl::samples
 
         void update(SystemData const& data, Entity entity, Transform& transform, PointLight& light, Lantern const& lantern)
         {
-            if (!IsNight)
+            if (!hasLanterns(CurrentLightingMode))
             {
                 if (light.intensity > 0.0f)
                 {

@@ -92,9 +92,9 @@ namespace litl::samples
     }
 
     /// <summary>
-    /// Switches between day and night. The lights follow in the systems of dayNight.hpp.
+    /// Switches to the next LightingMode. The lights follow in the systems of dayNight.hpp.
     /// </summary>
-    void toggleNight(ServiceProvider& services) noexcept
+    void cycleLightingMode(ServiceProvider& services) noexcept
     {
         auto* camera = services.get<SceneView>()->getMainCamera();
 
@@ -103,18 +103,26 @@ namespace litl::samples
             return;
         }
 
-        const bool isNight = !IsNight;
-        IsNight = isNight;
+        const LightingMode previousMode = CurrentLightingMode;
+        const LightingMode mode = getNextLightingMode(previousMode);
+        CurrentLightingMode = mode;
 
-        // An offset instead of a fixed value, so that changes made with the exposure keys are kept.
-        constexpr float offset = NightEV100 - DefaultPostProcessACES.ev100;
-        editMainCameraPostProcess(services, [isNight](PostProcessSettings& settings) { settings.ev100 += isNight ? offset : -offset; });
+        const bool night = isNight(mode);
 
-        camera->setClearColor(isNight ? NightSkyColor : DaySkyColor);
-        services.get<LightManager>()->setAmbientColor(isNight ? NightAmbientColor : DayAmbientColor);
+        if (night != isNight(previousMode))
+        {
+            // An offset instead of a fixed value, so that changes made with the exposure keys are kept.
+            constexpr float offset = NightEV100 - DefaultPostProcessACES.ev100;
+            editMainCameraPostProcess(services, [night](PostProcessSettings& settings) { settings.ev100 += night ? offset : -offset; });
 
-        // Nothing in the new image looks like the old one, so this is a camera cut as far as TAA is concerned.
+            camera->setClearColor(night ? NightSkyColor : DaySkyColor);
+            services.get<LightManager>()->setAmbientColor(night ? NightAmbientColor : DayAmbientColor);
+        }
+
+        // The light is different everywhere, so this is a camera cut as far as TAA is concerned.
         services.get<RenderManager>()->invalidateCameraHistory(camera->getHandle());
+
+        logInfo("Lighting mode: ", getLightingModeName(mode));
     }
 
     void configureCallbacks(BootstrapCallbacks& callbacks)
@@ -280,7 +288,7 @@ namespace litl::samples
             {
                 if (released)
                 {
-                    toggleNight(services);
+                    cycleLightingMode(services);
                 }
 
                 return InputCallbackResult::Continue;

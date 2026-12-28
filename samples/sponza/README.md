@@ -30,7 +30,14 @@ Note that free-fly controls are not activated until the user clicks into the win
 | `6`          | Toggle bloom                                  |
 | `7`          | Toggle temporal anti-aliasing (TAA)           |
 | `8`          | Toggle ambient occlusion (deferred only)      |
-| `9`          | Toggle night, with 260 point lights           |
+| `9`          | Cycle through the lighting modes (see below)  |
+
+The lighting modes are, in order:
+
+1. Day
+2. Night with lanterns, which cast shadows
+3. Night with fireflies, 256 small moving lights
+4. Night with lanterns and fireflies
 
 ### Gamepad
 
@@ -61,7 +68,7 @@ _Not yet implemented._
     * Bloom is enabled for the main camera. Added a control to toggle it.
     * TAA is enabled for the main camera. Added a control to toggle it.
     * SSAO is enabled for the main camera. Added a control to toggle it.
-    * Added a control to switch between day and night. Point lights drift through the hall at night.
+    * Added a control to cycle through a day and three night lighting modes. Point lights drift through the hall at night.
     * Four lanterns light the hall at night. These point lights cast shadows.
 * LITL v0.4:
     * Added controls for tonemapping.
