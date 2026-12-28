@@ -407,6 +407,8 @@ namespace litl
                 return;
             }
 
+            setPointShadowCameraData();
+
             for (const auto& light : pointLights)
             {
                 previousPointLights.push_back(light.entity);
@@ -420,6 +422,26 @@ namespace litl
                 }
 
                 // Otherwise too many lights were swapped at once. It has no shadow until the layers of the previous lights are free again.
+            }
+        }
+
+        /// <summary>
+        /// Tells the cameras that show shadows where the point light shadows are. Which layers belong to a light is stored with the light.
+        /// </summary>
+        void setPointShadowCameraData() noexcept
+        {
+            const uint32_t textureIndex = objectPool->getTexture(pointShadowTextureHandle)->getTextureTableIndex();
+            const auto cameras = sceneView->getCameras();
+            const uint32_t slotCount = min(static_cast<uint32_t>(cameras.size()), constants::MaxSceneCameras);
+
+            for (uint32_t slot = 0u; slot < slotCount; ++slot)
+            {
+                if (ShadowManager::cameraValidForShadows(cameras[slot]))
+                {
+                    cameraShadowData[slot].pointShadowArrayIndex = textureIndex;
+                    cameraShadowData[slot].pointShadowResolution = static_cast<float>(shadowConfig.pointResolution);
+                    cameraShadowData[slot].pointShadowNormalOffset = shadowConfig.defaultPointBias.normalOffsetTexels;
+                }
             }
         }
 
@@ -451,7 +473,7 @@ namespace litl
                 LITL_ASSERT_MSG(pointShadowTextureHandle.isValid(), "Failed to create point shadow array texture.", false);
             }
 
-            return true;
+            return (objectPool->getTexture(pointShadowTextureHandle) != nullptr);
         }
 
         void upload(uint32_t frameInFlightIndex) noexcept

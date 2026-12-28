@@ -20,10 +20,14 @@ namespace litl
         uint32_t firstLayer{ 0u };
         uint32_t cascadeCount{ 1u };
         uint32_t lightIndex{ 0u };
-        uint32_t padding[2]{ 0u, 0u };
+        uint32_t pointShadowArrayIndex{ constants::uint32_null_index };     // Null if the camera does not show point light shadows, or if there are none.
+        float pointShadowResolution{ 512.0f };
+        float pointShadowNormalOffset{ 0.0f };                              // In texels, as their size in the world grows with the distance to the light.
+        uint32_t padding[3]{ 0u, 0u, 0u };
     };
 
     static_assert(sizeof(ShadowRenderViewData) % 16 == 0);
+    static_assert(sizeof(ShadowRenderViewData) == 336);
 }
 
 #endif

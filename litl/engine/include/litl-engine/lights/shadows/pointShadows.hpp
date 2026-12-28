@@ -19,12 +19,14 @@ namespace litl
     /// Texels on each side of a face that lie beyond its 90 degrees. They repeat what the neighboring faces see,
     /// so that the shadow filter (5x5, plus the receiver normal offset) never has to read past the edge of a face.
     /// </summary>
+    // Must match POINT_SHADOW_BORDER_TEXELS in lighting.slang
     constexpr uint32_t PointShadowBorderTexels = 4u;
 
     /// <summary>
     /// Distance of the near plane of the faces from the light, in world units. Objects that are entirely closer than this do not cast a shadow.
     /// The closer parts of larger objects still do, as the shadow pipelines clamp depth instead of clipping it.
     /// </summary>
+    // Must match POINT_SHADOW_NEAR_PLANE in lighting.slang
     constexpr float PointShadowNearPlane = 0.05f;
 
     /// <summary>

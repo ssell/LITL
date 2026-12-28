@@ -379,7 +379,7 @@ struct PointLight
     color color{ colors::White };
     float intensity{ 100.0f };          // candela
     float range{ 10.0f };               // world units (meters)
-    bool castsShadows{ false };         // the maps are rendered but not used yet, see Point light shadows
+    bool castsShadows{ false };         // only the most important ones get one, see Point light shadows
 };
 ```
 
@@ -439,7 +439,7 @@ struct PointLightData                  // one per active light
     vec3 positionWS;
     float range;
     vec3 colorIntensity;               // rgb × intensity
-    uint32_t shadowIndex;              // first layer in the point shadow pool, or the null index. Not read by the shaders yet
+    uint32_t shadowIndex;              // first layer in the point shadow pool, or the null index.
 };
 ```
 
@@ -468,7 +468,7 @@ Emission is `emissiveMap × emissiveColor × emissiveStrength`, added after ligh
 
 ### Scope
 
-- **Directional lights only, for now.** Point light shadows are being added: the maps are rendered, but not sampled yet (see [Point light shadows](#point-light-shadows)). Spot shadows are planned; their allocator slot (`ShadowCasterType::Spot`) has capacity 0.
+- **Directional and point lights.** This section is about directional lights unless it says otherwise. For the other kind see [Point light shadows](#point-light-shadows). Spot shadows are planned; their allocator slot (`ShadowCasterType::Spot`) has capacity 0.
 - **One shadowed directional light.** The first active light with `castsShadows` set is the one that gets shadows. Others still light the scene, unshadowed.
 - **Per-camera opt-in.** A camera gets shadows when it is active, is a `CameraType::Standard` camera, and has `CameraDescriptor::shadows.enabled` set (`ShadowManager::cameraValidForShadows`). `shadows.cascadeCount` (1 to `MaxShadowCascades`, 4) sets its cascade count. Each camera gets its own cascades, fitted to its own frustum.
 
@@ -526,7 +526,10 @@ struct ShadowRenderViewData            // one per camera slot; shadowDataAddr po
     uint32_t firstLayer;
     uint32_t cascadeCount;
     uint32_t lightIndex;               // which directional light this shadows
-    uint32_t padding[2];
+    uint32_t pointShadowArrayIndex;    // texture-table index of the point shadow pool; null index = no point light shadows
+    float pointShadowResolution;
+    float pointShadowNormalOffset;     // in texels
+    uint32_t padding[3];
 };
 ```
 
@@ -567,12 +570,14 @@ The comparison uses `SamplerPredefines::ShadowCompare` (`DefaultSamplerIndex_Sha
 
 ### Point light shadows
 
-**Unfinished:** the maps are rendered every frame but not sampled yet, so `PointLight::castsShadows` costs GPU time without a visible effect.
+Set `PointLight::castsShadows` to give a light shadows. They work in deferred, forward and transparent shading, on every camera that shows shadows.
 
 - **Six faces.** A light has one square map per direction, in the order +X, -X, +Y, -Y, +Z, -Z, stored as six consecutive layers of a second pool texture. They are aligned to the world axes and do not depend on a camera, so all cameras share them (`ShadowKey::camera` stays empty).
 - **Slightly wider than 90°.** Each face has `PointShadowBorderTexels` (4) extra texels on every side that repeat what its neighbors see. The shadow filter then never reads past the edge of a face, which would leave bright seams.
 - **Depth.** Reverse-Z from `getPointShadowNear` (0.05 units, less for tiny lights) to the range of the light. Objects entirely closer than that are culled. The closer parts of larger ones still cast, as the shadow pipelines clamp depth.
 - **Rendering.** `ShadowManager` adds one `ShadowView` per face, after those of the cascades, and `ShadowPass` renders them like any other. Each face culls its casters separately. `ShadowConfiguration::defaultPointBias` applies to all of them.
+- **Sampling.** `calcPointLightShadow` in `lighting.slang` needs no matrices. The longest axis of the direction from the light picks the face, and gives the depth to compare. The texture index, resolution and normal offset come from the `ShadowRenderViewData` of the camera, and the first layer from `PointLightData::shadowIndex`. If any of them is null then the light is unshadowed. The filter is the same as for cascades.
+- **Bias.** `defaultPointBias`, with the normal offset in texels of the face at that distance. Surfaces are also moved 0.1% closer to the light (`POINT_SHADOW_RECEIVER_BIAS`), because the other two are zero where light arrives head-on.
 - **Which lights.** Every frame, `selectPointShadowLights` picks up to `maxShadowedPointLights` of the lights with `castsShadows` set, by brightness over the squared distance to the closest camera with shadows. A light that already has a shadow counts for 25% more (`PointShadowKeepFactor`), so similar lights do not keep swapping. The rest shine without a shadow.
 - **One spare.** The pool holds one more light than can have a shadow, because layers can not be reused for `framesInFlight` frames after a light loses them. If several lights are swapped in the same frame, the extra ones go without a shadow for those frames.
 - **Memory** is `pointResolution² × 4 bytes × 6 × (maxShadowedPointLights + 1)`, 30 MiB by default. The pool is created when the first light is chosen, so projects without shadowed point lights do not pay for it.
@@ -652,6 +657,7 @@ These are declared on both sides and must match exactly. Each C++ struct is padd
 | `ToneMapper` values | `tonemapping.slang` |
 | `constants::MaxShadowCascades` | `MAX_SHADOW_CASCADES` |
 | `CascadeBlendFraction` (`shadowManager.cpp`) | `CASCADE_BLEND_FRACTION` |
+| `PointShadowNearPlane`, `PointShadowBorderTexels` (`pointShadows.hpp`) | `POINT_SHADOW_NEAR_PLANE`, `POINT_SHADOW_BORDER_TEXELS` |
 
 `MaxShadowCascades` is also capped at 4 because cascade splits and normal offsets travel as `vec4`s.
 
@@ -670,7 +676,6 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 ## What's not yet here
 
 - **Spot lights.**
-- **Point light shadows.** The maps are rendered, but not sampled yet.
 - **Cached point light shadows.** All six faces of every chosen light are rendered again each frame, even if nothing moved.
 - **Spot light shadows.** The caster type, pool slot, and `MaxCullViews` budget exist; the pool has zero capacity and nothing allocates from it.
 - **More than one shadowed directional light.** `ShadowRenderViewData` is one block per camera. Supporting more would make it one block per (camera, light).
