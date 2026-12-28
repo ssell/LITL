@@ -4,8 +4,10 @@
 #include "litl-core/services/serviceProvider.hpp"
 #include "litl-engine/assets/assetManager.hpp"
 #include "litl-engine/objects/objectPool.hpp"
+#include "litl-engine/render/cameraTargets.hpp"
 #include "litl-engine/render/renderManager.hpp"
 #include "litl-engine/render/renderPassContext.hpp"
+#include "litl-engine/render/resourceStateTracker.hpp"
 #include "litl-engine/render/passes/compositePass.hpp"
 #include "litl-renderer/renderer.hpp"
 #include "litl-renderer/utility.hpp"
@@ -33,8 +35,10 @@ namespace litl
             float vignetteIntensity{ 0.0f };
             float vignetteSmoothness{ 0.0f };
             vec2 vignetteScale{};
+            uint32_t bloomTextureIndex{ 0u };
+            float bloomIntensity{ 0.0f };           // 0 = off, bloomTextureIndex is not used
 
-            [[nodiscard]] static CompositePushConstants create(RenderView const& renderView, Texture* color, Texture* depth, bool convertSRGB, vec2 swapchainSize) noexcept
+            [[nodiscard]] static CompositePushConstants create(RenderView const& renderView, Texture* color, Texture* depth, Texture const* bloom, bool convertSRGB, vec2 swapchainSize) noexcept
             {
                 CompositePushConstants pushConstants{};
 
@@ -68,12 +72,27 @@ namespace litl
                     pushConstants.vignetteScale = getVignetteScale(renderView.vignette.roundness, screenSize.x() / screenSize.y());
                 }
 
+                if ((color != nullptr) && (bloom != nullptr))
+                {
+                    pushConstants.bloomTextureIndex = packTextureSlotSamplerIndex(bloom->getTextureTableIndex(), static_cast<uint32_t>(SamplerPredefines::LinearClampNoMip));
+                    pushConstants.bloomIntensity = renderView.bloom.intensity;
+                }
+
                 return pushConstants;
             }
         };
 
         static_assert(offsetof(CompositePushConstants, vignetteScale) == 32u);
-        static_assert(sizeof(CompositePushConstants) == 40u);
+        static_assert(offsetof(CompositePushConstants, bloomTextureIndex) == 40u);
+        static_assert(sizeof(CompositePushConstants) == 48u);
+
+        /// <summary>
+        /// The texture that BloomPass wrote for the view this frame, or null if there is none.
+        /// </summary>
+        [[nodiscard]] Texture const* getBloomTexture(RenderView const& renderView, ObjectPool& objectPool) noexcept
+        {
+            return (renderView.hasBloom && (renderView.targets != nullptr)) ? objectPool.getTexture(renderView.targets->get(CameraTargetId::BloomChain)) : nullptr;
+        }
     }
 
     void CompositePass::setup(ServiceProvider& services, RenderManager& renderManager, ObjectPool& objectPool) noexcept
@@ -92,7 +111,7 @@ namespace litl
     void CompositePass::process(RenderPassContext const& context) noexcept
     {
         // ---------------------------------------------------------------------------------
-        // Barrier on each view's source RT
+        // Barrier on the textures that are read for each view
 
         gatherSourceTexturesIntoScratch(context);
 
@@ -105,6 +124,18 @@ namespace litl
             if (source != nullptr)
             {
                 const PassResourceUse use{ .texture = source->getTextureResourceHandle(), .access = PassResourceAccess::Sampled };
+                context.resourceStateTracker->require(PipelineBindType::Graphics, { &use, 1u }, m_barrierScratch);
+            }
+        }
+
+        for (const auto& renderView : context.renderViews)
+        {
+            const Texture* bloom = getBloomTexture(renderView, *m_pObjectPool);
+
+            if (bloom != nullptr)
+            {
+                // Only the first mip is sampled, but the view in the texture table covers all of them.
+                const PassResourceUse use{ .texture = bloom->getTextureResourceHandle(), .access = PassResourceAccess::Sampled, .mipCount = ResourceStateTracker::AllRemainingMips };
                 context.resourceStateTracker->require(PipelineBindType::Graphics, { &use, 1u }, m_barrierScratch);
             }
         }
@@ -134,7 +165,13 @@ namespace litl
                         continue;
                     }
 
-                    const CompositePushConstants pushConstants = CompositePushConstants::create(renderView, renderViewSources.color, renderViewSources.depth, m_requireManualSRGB, swapchainSize);
+                    const CompositePushConstants pushConstants = CompositePushConstants::create(
+                        renderView,
+                        renderViewSources.color,
+                        renderViewSources.depth,
+                        getBloomTexture(renderView, *m_pObjectPool),
+                        m_requireManualSRGB,
+                        swapchainSize);
 
                     m_pRenderer->cmdSetViewportAndScissor(context.commandBufferHandle, createSetViewportAndScissorCommand(renderView, true));
                     m_pRenderer->cmdBindGraphicsPipeline(context.commandBufferHandle, m_graphicsPipelineHandle);

@@ -11,13 +11,18 @@ namespace litl
     /// Blurs the scene color into the BloomChain, for camera views with the Bloom feature. Runs after everything that writes scene color.
     /// Downsamples the scene into the first mip, and then each mip into the next. There is no brightness threshold.
     /// Then upsamples from the smallest mip back up, blending each into the one before it, which leaves the result in the first mip.
-    /// Views that show a debug view are skipped.
     /// </summary>
     class BloomPass : public ComputePass
     {
     public:
 
         BloomPass() noexcept;
+
+        /// <summary>
+        /// Returns true if the view gets bloom this frame. It needs the Bloom feature, an intensity above zero, and the bloom shader to have
+        /// finished loading. Views that show a debug view never do. The RenderManager uses this to set RenderView::hasBloom.
+        /// </summary>
+        [[nodiscard]] bool supportsView(RenderView const& view) noexcept;
 
     protected:
 

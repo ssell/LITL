@@ -48,12 +48,19 @@ namespace litl
 
     }
 
-    bool BloomPass::wantsView(RenderView const& view) const noexcept
+    bool BloomPass::supportsView(RenderView const& view) noexcept
     {
         return ComputePass::wantsView(view) &&
                (view.debugView == DebugView::None) &&
+               (view.bloom.intensity > 0.0f) &&
                (view.renderTexture != nullptr) &&
-               view.renderTexture->getColorTextureHandle().isValid();
+               view.renderTexture->getColorTextureHandle().isValid() &&
+               ensurePipelineExists();
+    }
+
+    bool BloomPass::wantsView(RenderView const& view) const noexcept
+    {
+        return view.hasBloom;
     }
 
     void BloomPass::setUses(TextureResourceHandle source, uint32_t sourceMip, TextureResourceHandle output, uint32_t outputMip, PassResourceAccess outputAccess) noexcept

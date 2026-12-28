@@ -85,7 +85,14 @@ namespace litl
         /// </summary>
         float ev100{ NeutralEV100 };
 
+        /// <summary>
+        /// Settings for the bloom post-process effect.
+        /// </summary>
         BloomSettings bloom{};
+
+        /// <summary>
+        /// Settings for the vignette post-process effect.
+        /// </summary>
         VignetteSettings vignette{};
 
         /// <summary>

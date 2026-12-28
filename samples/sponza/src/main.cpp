@@ -12,8 +12,11 @@ namespace litl::samples
 
     [[nodiscard]] Configuration buildConfig() noexcept
     {
+        auto postProcessSettings = DefaultPostProcessACES;
+        postProcessSettings.bloom.intensity = 0.1f;
+
         return Configuration{
-            .engine = EngineConfiguration { .postProcess = DefaultPostProcessACES, .gpuTimingLogIntervalSeconds = 5.0f },
+            .engine = EngineConfiguration { .postProcess = postProcessSettings, .gpuTimingLogIntervalSeconds = 5.0f },
             .platform = PlatformConfiguration {
                 .window = WindowConfiguration {
                     .title = "LITL - Sponza Sample"
@@ -176,12 +179,32 @@ namespace litl::samples
 
                 return InputCallbackResult::Continue;
             }, InputCallbackPriority::Debug);
+
+        callbacks.inputCallbacks->registerKeyCallback(Key::D6, [](ServiceProvider& services, Key key, bool pressed, bool released, bool down)
+            {
+                auto* camera = released ? services.get<SceneView>()->getMainCamera() : nullptr;
+
+                if (camera != nullptr)
+                {
+                    if ((camera->getFeatures() & CameraFeatureFlagBits::Bloom) == CameraFeatureFlagBits::Bloom)
+                    {
+                        camera->disableFeature(CameraFeatureFlagBits::Bloom);
+                    }
+                    else
+                    {
+                        camera->enableFeature(CameraFeatureFlagBits::Bloom);
+                    }
+                }
+
+                return InputCallbackResult::Continue;
+            }, InputCallbackPriority::Debug);
     }
 
     void cameraBootstrap(EntityCommands& commands, std::shared_ptr<ObjectPool> objectPool, std::shared_ptr<SceneView> sceneView, std::shared_ptr<AssetManager> assets, bool addAltCamera) noexcept
     {
         auto* mainCamera = createMainCamera(color{ 30.0f / 255.0f, 70.0f / 255.0f, 128.0f / 255.0f }, vec3(-5.0f, 1.5f, 0.25f), vec3(5.0f, 1.5f, 0.25f), vec3::up(), *objectPool, *sceneView, true);
         mainCamera->enableFeature(CameraFeatureFlagBits::Deferred);
+        mainCamera->enableFeature(CameraFeatureFlagBits::Bloom);
         commands.addComponent<FreeFlyController>(mainCamera->getEntity());
         commands.addComponent<PendingModelInstance>(mainCamera->getEntity(), createModelInstance("litl/models/sphere", "litl/materials/lit", *assets));
         commands.addComponent<LocalBounds>(mainCamera->getEntity());

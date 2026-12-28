@@ -81,7 +81,7 @@ namespace litl
         VignetteSettings vignette{};
 
         /// <summary>
-        /// Only used if the camera has the Bloom feature.
+        /// Only used if hasBloom is set.
         /// </summary>
         BloomSettings bloom{};
 
@@ -107,6 +107,12 @@ namespace litl
         /// nothing is drawn on top of it, and it is not tone mapped.
         /// </summary>
         DebugView debugView{ DebugView::None };
+
+        /// <summary>
+        /// Decided once per frame by the RenderManager, so that CompositePass only reads the BloomChain in frames that BloomPass writes it.
+        /// See BloomPass::supportsView.
+        /// </summary>
+        bool hasBloom{ false };
 
         /// <summary>
         /// The clear color as it is written to scene color. The background is exposed like everything drawn on top of it.

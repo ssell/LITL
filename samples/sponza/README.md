@@ -27,6 +27,7 @@ Note that free-fly controls are not activated until the user clicks into the win
 | `3`          | Toggle deferred and forward shading           |
 | `4`          | Cycle through the debug views (deferred only) |
 | `5`          | Toggle the vignette                           |
+| `6`          | Toggle bloom                                  |
 
 ### Gamepad
 
@@ -53,6 +54,7 @@ _Not yet implemented._
     * Added a control to show the G-buffer and shadow cascades.
     * The exposure controls now change the EV100 of the main camera.
     * Added a control to toggle the vignette.
+    * Bloom is enabled for the main camera. Added a control to toggle it.
 * LITL v0.4:
     * Added controls for tonemapping.
     * Added directional light source.

@@ -1020,14 +1020,6 @@ namespace litl::vulkan
         }
     }
 
-    /*
-     * Note to self (remove after bloom is in), cmdBindTexture usage will resemble the following with bloom effect:
-     *
-     * renderer.cmdBindTexture(cb, bloomTex, ids::Source, { .layout = ImageLayoutType::General }, false);
-     * renderer.cmdBindTexture(cb, bloomTex, ids::Dest, { .kind = TextureViewKind::MipStorage, .index = n, .layout = ImageLayoutType::General }, false);
-     * renderer.cmdDispatch(cb, groupsFor(mipExtent(n), 8, 8));
-     */
-
     RendererResult cmdBindTexture(litl::RendererContext* context, CommandBufferHandle commandBufferHandle, TextureResourceHandle textureHandle, StringId textureId, TextureBindingView view, PipelineBindType bindType) noexcept
     {
         auto* vulkanContext = unwrap(context);

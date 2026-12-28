@@ -773,6 +773,7 @@ namespace litl
         void acquireCameraTargets(std::vector<RenderView>& renderViews, uint32_t frame) noexcept
         {
             auto& deferredLighting = static_cast<DeferredLightingPass&>(getPass(PassType::DeferredLighting));
+            auto& bloom = static_cast<BloomPass&>(getPass(PassType::Bloom));
 
             for (auto& renderView : renderViews)
             {
@@ -798,6 +799,7 @@ namespace litl
 
                 renderView.shadingPath = deferredLighting.supportsView(renderView) ? ShadingPath::Deferred : ShadingPath::Forward;
                 renderView.debugView = (renderView.shadingPath == ShadingPath::Deferred) ? resolvePostProcess(*camera).debugView : DebugView::None;
+                renderView.hasBloom = bloom.supportsView(renderView);           // Depends on debugView
             }
 
             cameraTargets.releaseUnused(frame);

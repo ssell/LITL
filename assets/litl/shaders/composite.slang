@@ -24,6 +24,8 @@ struct CompositePushConstants
     float vignetteIntensity;        // 0 = off
     float vignetteSmoothness;
     float2 vignetteScale;           // See getVignetteScale in postProcessSettings.hpp
+    uint bloomTextureIndex;
+    float bloomIntensity;           // 0 = off
 };
 
 [[vk::push_constant]] ConstantBuffer<CompositePushConstants> _pc;
@@ -88,6 +90,12 @@ float4 fragmentMain(VertexOutput input) : SV_Target
     if (_pc.mode == CompositeModeColor)
     {
         // Already exposed by the shaders that wrote it. See applyExposure in input.slang.
+        if (_pc.bloomIntensity > 0.0f)
+        {
+            // A blend rather than a sum, so that bloom spreads light without adding any.
+            color.rgb = lerp(color.rgb, sampleGlobalTexture(_pc.bloomTextureIndex, input.uv).rgb, _pc.bloomIntensity);
+        }
+
         color.rgb = applyTonemap(color.rgb, _pc.tonemapper);
         color.rgb *= calculateVignette(input.uv);
 
