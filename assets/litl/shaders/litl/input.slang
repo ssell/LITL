@@ -100,7 +100,8 @@ public struct PushConstants<MatProps>
     }
 };
 
-// Every shader that writes scene color must pass its final linear color through this, because the tone map in composite.slang expects it to be exposed.
+// Every shader that writes lit scene color must pass its final linear color through this, because the tone map in composite.slang expects it to be exposed.
+// Colors that do not depend on the lights in the scene, like those of unlit.slang, are left out: they are already on the range that the screen can show.
 // Never apply it to alpha.
 public float3 applyExposure(in float3 color, PerPassData* passData)
 {

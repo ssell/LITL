@@ -6,6 +6,7 @@
 #include "tests.hpp"
 #include "litl-engine/config.hpp"
 #include "litl-engine/objects/camera.hpp"
+#include "litl-engine/lights/directional/directionalLight.hpp"
 #include "litl-engine/render/postProcessSettings.hpp"
 
 namespace litl::tests
@@ -19,8 +20,17 @@ namespace litl::tests
         REQUIRE_THAT(exposureFromEV100(5.0f), Catch::Matchers::WithinRel(exposureFromEV100(4.0f) * 0.5f, 1e-5f));
 
         REQUIRE_THAT(exposureFromEV100(DefaultPostProcessNone.ev100), Catch::Matchers::WithinRel(1.0f, 1e-5f));
-        REQUIRE_THAT(exposureFromEV100(DefaultPostProcessACES.ev100), Catch::Matchers::WithinRel(2.5f, 1e-5f));
-        REQUIRE_THAT(exposureFromEV100(DefaultPostProcessKhronos.ev100), Catch::Matchers::WithinRel(2.0f, 1e-5f));
+
+        // A white surface that faces the sun reflects lux / pi nits, which should be bright but not far above 1.
+        const float sunlitWhite = DirectionalLight{}.intensity / constants::pi;
+
+        for (const auto& settings : { DefaultPostProcessACES, DefaultPostProcessKhronos })
+        {
+            const float exposed = sunlitWhite * exposureFromEV100(settings.ev100);
+
+            REQUIRE(exposed > 0.75f);
+            REQUIRE(exposed < 1.5f);
+        }
     } LITL_END_TEST_CASE
 
     LITL_TEST_CASE("EV100 from a physical camera", "[engine::render::postProcessSettings]")

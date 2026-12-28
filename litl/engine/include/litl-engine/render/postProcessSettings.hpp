@@ -132,18 +132,29 @@ namespace litl
         void sanitize() noexcept;
     };
 
+    /// <summary>
+    /// No tone mapping and neutral exposure, for scenes that are unlit or whose lights are not in physical units.
+    /// A light of DirectionalLight::DaylightLux is far too bright for this.
+    /// </summary>
     inline constexpr PostProcessSettings DefaultPostProcessNone{};
+
+    /// <summary>
+    /// Set up for daylight, so for a sun of DirectionalLight::DaylightLux. Lower the EV100 for anything darker.
+    /// </summary>
     inline constexpr PostProcessSettings DefaultPostProcessACES{
         .toneMapper = ToneMapper::ACES,
-        .ev100 = -1.584962501f,                 // Exposure 2.5
+        .ev100 = 14.44f,
         .vignette = VignetteSettings{
             .intensity = 0.6f
         }
     };
 
+    /// <summary>
+    /// Set up for daylight like DefaultPostProcessACES. Slightly darker, as this tone mapper keeps more of the brightness.
+    /// </summary>
     inline constexpr PostProcessSettings DefaultPostProcessKhronos{ 
         .toneMapper = ToneMapper::KronosNeutralPBR, 
-        .ev100 = -1.263034406f,                 // Exposure 2.0
+        .ev100 = 14.76f,
         .vignette = VignetteSettings{
             .intensity = 0.6f
         }

@@ -55,6 +55,7 @@ _Not yet implemented._
     * The main camera uses deferred shading. Added a control to switch to forward shading.
     * Added a control to show the G-buffer and shadow cascades.
     * The exposure controls now change the EV100 of the main camera.
+    * The sun and ambient light are now in physical units (lux and nits), with a matching daylight exposure.
     * Added a control to toggle the vignette.
     * Bloom is enabled for the main camera. Added a control to toggle it.
     * TAA is enabled for the main camera. Added a control to toggle it.

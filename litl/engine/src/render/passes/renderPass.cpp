@@ -269,7 +269,7 @@ namespace litl
                 }
 
                 command.colorAttachmentType = RenderAttachmentType::Supplied;
-                addColorAttachment(texture->getTextureResourceHandle(), renderView.getExposedClearColor());
+                addColorAttachment(texture->getTextureResourceHandle(), renderView.view.clearColor);
                 addTracked(texture->getTextureResourceHandle(), PassResourceAccess::ColorAttachment, options.colorLoadOp);
             }
             else

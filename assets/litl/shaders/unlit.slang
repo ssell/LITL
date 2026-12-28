@@ -1,6 +1,7 @@
 // -----------------------------------------------------------------------------------------
 // [unlit.slang]
 // Basic shader that applies tint and textures without any lighting or other effects.
+// Not exposed either, so that the colors look the same whatever brightness the camera is set up for.
 // -----------------------------------------------------------------------------------------
 
 import litl.library;
@@ -62,7 +63,7 @@ FragmentOutput fragmentMain(VertexOutput input)
     const float4 tint = matProps.tint;
     const float alpha = texColor.a * tint.a;
 
-    output.color = float4(applyExposure(texColor.rgb * tint.rgb, _pc.passData) * alpha, alpha);            // Multiply .rgb by alpha for premultiplied transparency
+    output.color = float4(texColor.rgb * tint.rgb * alpha, alpha);            // Multiply .rgb by alpha for premultiplied transparency
 
     return output;
 }

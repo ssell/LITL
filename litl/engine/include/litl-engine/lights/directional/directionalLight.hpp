@@ -13,8 +13,10 @@ namespace litl
     /// </summary>
     struct DirectionalLight
     {
+        static constexpr float DaylightLux = 100000.0f;
+
         color color{ colors::White };       // Color of the light.
-        float intensity{ 1.0f };            // Intensity/brightness of the light.
+        float intensity{ DaylightLux };     // Illuminance in lux, on a surface that faces the light. Roughly 100,000 for full sun, 1,000 for an overcast day, and 0.25 for a full moon.
         ShadowBiasSettings shadowBias{};    // Optional shadow depth bias override. Ignored unless overidesDepthBias is true.
         bool castsShadows{ false };         // Does this light source cast shadows?
         bool overridesDepthBias{ false };   // Does this light specify its own ShadowDepthBias override?

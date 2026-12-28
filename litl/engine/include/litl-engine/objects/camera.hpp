@@ -146,7 +146,7 @@ namespace litl
         /// <summary>
         /// The color the render target is set to at the start of each frame.
         /// </summary>
-        color clearColor = colors::Black;
+        color clearColor = colors::Black;            // Not affected by the exposure of the camera, like unlit materials.
 
         /// <summary>
         /// The near clip-plane of the frustum in world units.

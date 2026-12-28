@@ -240,7 +240,7 @@ namespace litl::samples
 
     void cameraBootstrap(EntityCommands& commands, std::shared_ptr<ObjectPool> objectPool, std::shared_ptr<SceneView> sceneView, std::shared_ptr<AssetManager> assets, bool addAltCamera) noexcept
     {
-        auto* mainCamera = createMainCamera(color{ 30.0f / 255.0f, 70.0f / 255.0f, 128.0f / 255.0f }, vec3(-5.0f, 1.5f, 0.25f), vec3(5.0f, 1.5f, 0.25f), vec3::up(), *objectPool, *sceneView, true);
+        auto* mainCamera = createMainCamera(color{ 0.294f, 0.686f, 1.255f }, vec3(-5.0f, 1.5f, 0.25f), vec3(5.0f, 1.5f, 0.25f), vec3::up(), *objectPool, *sceneView, true);
         mainCamera->enableFeature(CameraFeatureFlagBits::Deferred);
         mainCamera->enableFeature(CameraFeatureFlagBits::Bloom);
         mainCamera->enableFeature(CameraFeatureFlagBits::Taa);
@@ -276,10 +276,10 @@ namespace litl::samples
     {
         auto dirLightEntity = commands.createEntity();
         commands.addComponent<Transform>(dirLightEntity, Transform::create(vec3::zero(), quat::fromEuler(55.0f, 100.0f, 0.0f)));
-        commands.addComponent<DirectionalLight>(dirLightEntity, DirectionalLight{ .color = color{ 0.95f, 0.95f, 1.0f }, .intensity = 1.5f, .castsShadows = true });
+        commands.addComponent<DirectionalLight>(dirLightEntity, DirectionalLight{ .color = color{ 0.95f, 0.95f, 1.0f }, .intensity = DirectionalLight::DaylightLux, .castsShadows = true });
         //commands.addComponent<Spin>(dirLightEntity, Spin{ .rate = 50.0f });
 
-        lights->setAmbientColor(color(0.2f, 0.15f, 0.2f, 1.0f));
+        lights->setAmbientColor(color(13333.0f, 10000.0f, 13333.0f, 1.0f));
     }
 
     void sponzaBootstrap(EntityCommands& commands, std::shared_ptr<AssetManager> assets) noexcept

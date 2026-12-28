@@ -285,12 +285,20 @@ A camera can have its own through `CameraDescriptor::postProcess` or `Camera::se
 exposure = 1 / (1.2 × 2^EV100)
 ```
 
-An EV100 of about -0.26 (`NeutralEV100`) is an exposure of 1. `ev100FromCamera` calculates it from an aperture, shutter time and ISO. Light intensities are not in physical units yet, so EV100 values from photography charts (around 15 for full sun) are far too dark for now.
+An EV100 of about -0.26 (`NeutralEV100`) is an exposure of 1. `ev100FromCamera` calculates it from an aperture, shutter time and ISO.
+
+Lights are in physical units, so EV100 values from photography charts apply: around 15 for full sun, 5 to 8 for a lit room. The ACES and Khronos presets are set up for daylight, and `DirectionalLight` defaults to a matching 100,000 lux. The engine default stays at `NeutralEV100`, which suits unlit scenes only.
+
+| Value | Unit | Examples |
+|-------|------|----------|
+| `DirectionalLight::intensity` | lux | 100,000 full sun, 1,000 overcast, 0.25 full moon |
+| `LightManager::setAmbientColor` | nits (cd/m²) | 5,000 to 15,000 daytime sky |
+| Emission | nits (cd/m²) | |
 
 Scene color is **pre-exposed**: exposure is applied by whatever writes scene color, not by `CompositePass`.
 
-- **Shaders:** every shader that writes scene color passes its final linear color through `applyExposure(color, _pc.passData)` from `input.slang`, and leaves alpha alone. A custom material shader that skips it renders too dark at any exposure above 1.
-- **Clear color:** `RenderPass::resolveRenderTarget` multiplies it by `RenderView::exposure`, so the background matches the rest of the scene.
+- **Shaders:** every shader that writes lit scene color passes its final linear color through `applyExposure(color, _pc.passData)` from `input.slang`, and leaves alpha alone. A custom lit shader that skips it renders far too bright in daylight.
+- **Unlit materials and the clear color** are not exposed. Their colors do not depend on the lights in the scene, so they look the same at any EV100. They are still tone mapped, so a white unlit surface ends up slightly gray with ACES.
 - **Blending that scales the scene:** `Multiply`, `Multiply2x` and `Screen` use the fragment color to scale scene color that is already exposed, so exposing the fragment too would apply it twice. Materials whose blend factors do this get `LITL_SC_SKIP_EXPOSURE`, which turns `applyExposure` into a no-op. `Screen` assumes colors in [0, 1], so its result does depend on when exposure is applied.
 - **Render textures used as material inputs** are already exposed, and are exposed again by the camera that draws them. Give the camera that renders the texture an EV100 of `NeutralEV100` to avoid that.
 
@@ -299,8 +307,8 @@ The value is `RenderPerPassData::exposure`, filled per view by `RenderManager`. 
 | `ToneMapper` | Behavior | Preset in `postProcessSettings.hpp` |
 |--------------|----------|-----------------------------|
 | `None` | `saturate` | `DefaultPostProcessNone` (exposure 1.0) |
-| `ACES` | ACES fitted (RRT + ODT approximation) | `DefaultPostProcessACES` (exposure 2.5) |
-| `KronosNeutralPBR` | Khronos PBR Neutral | `DefaultPostProcessKhronos` (exposure 2.0) |
+| `ACES` | ACES fitted (RRT + ODT approximation) | `DefaultPostProcessACES` (EV100 14.44) |
+| `KronosNeutralPBR` | Khronos PBR Neutral | `DefaultPostProcessKhronos` (EV100 14.76) |
 
 **Vignette.** `composite.slang` darkens the tone mapped color towards the corners of the camera viewport. `VignetteSettings` has it off by default, but the ACES and Khronos presets turn it on with an intensity of 0.6. It is skipped for debug views and depth-only cameras.
 

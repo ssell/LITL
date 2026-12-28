@@ -37,7 +37,8 @@ namespace litl
         void onPreRender(Authority<EngineCallbacks> auth, uint32_t framesInFlight, uint32_t framesInFlightIndex) noexcept;
 
         /// <summary>
-        /// Sets the current ambient RGB color.
+        /// Sets the current ambient RGB color, which is the luminance of the surroundings in nits (cd/m2).
+        /// Roughly 5,000 to 15,000 for a daytime sky.
         /// </summary>
         /// <param name="rgb"></param>
         void setAmbientColor(color rgb) noexcept;

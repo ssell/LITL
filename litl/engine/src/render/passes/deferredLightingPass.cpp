@@ -136,7 +136,7 @@ namespace litl
                 .lightDataAddr = context.pushConstants.lightDataAddr,
                 .outputWidth = width,
                 .outputHeight = height,
-                .clearColor = view.getExposedClearColor(),
+                .clearColor = view.view.clearColor,
                 .debugView = static_cast<uint32_t>(view.debugView),
                 .hasSsao = view.hasSsao ? 1u : 0u
             }

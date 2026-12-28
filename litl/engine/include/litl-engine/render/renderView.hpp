@@ -154,14 +154,6 @@ namespace litl
         /// Only used if hasTaa is set.
         /// </summary>
         TaaViewData taa{};
-
-        /// <summary>
-        /// The clear color as it is written to scene color. The background is exposed like everything drawn on top of it.
-        /// </summary>
-        [[nodiscard]] color getExposedClearColor() const noexcept
-        {
-            return color{ view.clearColor.r() * exposure, view.clearColor.g() * exposure, view.clearColor.b() * exposure, view.clearColor.a() };
-        }
     };
 }
 
