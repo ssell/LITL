@@ -83,8 +83,21 @@ namespace litl
     };
 
     inline constexpr PostProcessSettings DefaultPostProcessNone{};
-    inline constexpr PostProcessSettings DefaultPostProcessACES{ .toneMapper = ToneMapper::ACES, .ev100 = -1.584962501f };                      // Exposure 2.5
-    inline constexpr PostProcessSettings DefaultPostProcessKhronos{ .toneMapper = ToneMapper::KronosNeutralPBR, .ev100 = -1.263034406f };       // Exposure 2.0
+    inline constexpr PostProcessSettings DefaultPostProcessACES{
+        .toneMapper = ToneMapper::ACES,
+        .ev100 = -1.584962501f,                 // Exposure 2.5
+        .vignette = VignetteSettings{
+            .intensity = 0.6f
+        }
+    };
+
+    inline constexpr PostProcessSettings DefaultPostProcessKhronos{ 
+        .toneMapper = ToneMapper::KronosNeutralPBR, 
+        .ev100 = -1.263034406f,                 // Exposure 2.0
+        .vignette = VignetteSettings{
+            .intensity = 0.6f
+        }
+    };
 }
 
 #endif
