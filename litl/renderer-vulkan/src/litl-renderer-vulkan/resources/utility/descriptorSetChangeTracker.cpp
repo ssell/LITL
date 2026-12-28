@@ -208,6 +208,16 @@ namespace litl::vulkan
         for (uint32_t i = firstDirty; i < MaxDescriptorSets; ++i)
         {
             bitSet(m_dirtyMask, i);
+
+            // A set with a different layout can not take the bindings recorded for the previous pipeline: their index or type may not
+            // exist in it. Sets with the same layout keep theirs, as they only have to be bound again.
+            const VkDescriptorSetLayout prevLayout = (i < prev->setLayouts.size()) ? prev->setLayouts[i] : VK_NULL_HANDLE;
+            const VkDescriptorSetLayout currLayout = (i < curr.setLayouts.size()) ? curr.setLayouts[i] : VK_NULL_HANDLE;
+
+            if (prevLayout != currLayout)
+            {
+                m_descriptorSets[i].changes.clear();
+            }
         }
 
         /**

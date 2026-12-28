@@ -82,6 +82,7 @@ namespace litl::vulkan
         /// <summary>
         /// Compares the compatibility between the newly bound pipeline and the previous pipeline.
         /// Dirties any bits in the tracking mask where the first set diverges onwards.
+        /// Forgets the changes of sets whose layout differs, so resources must be bound after the pipeline that uses them.
         /// </summary>
         /// <param name="prev"></param>
         /// <param name="curr"></param>

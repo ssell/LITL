@@ -21,7 +21,7 @@ namespace litl
     ///     * bind the pipeline
     ///     * hand off to recordView for bindings, push constants, and dispatches
     /// 
-    /// Barriers between dispatches within a pass (for example, bloom's mip chain) are the derived pass's job.
+    /// Barriers between dispatches within a pass (for example, bloom's mip chain) are the derived pass's job, see issueBarriers.
     /// </summary>
     class ComputePass : public PassBase
     {
@@ -53,6 +53,12 @@ namespace litl
         /// 
         /// </summary>
         virtual void recordView(CommandBufferHandle commandBuffer, RenderView const& view, RenderPassContext const& context) noexcept = 0;
+
+        /// <summary>
+        /// Issues the barriers needed for the given uses. Already done by process() for what declareResources returns.
+        /// Call this from recordView, ahead of each following dispatch that uses a texture or mip differently than the one before it.
+        /// </summary>
+        void issueBarriers(RenderPassContext const& context, std::span<PassResourceUse const> uses) noexcept;
 
         /// <summary>
         /// Dispatches enough groups to covers (width * height) using the shaders reflected [numthreads].

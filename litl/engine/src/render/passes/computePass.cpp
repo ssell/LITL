@@ -68,14 +68,7 @@ namespace litl
                 continue;
             }
 
-            // Barriers: tracker diffs declared use against the last known state of each mip.
-            m_barrierScratch.clear();
-            context.resourceStateTracker->require(PipelineBindType::Compute, declareResources(view), m_barrierScratch);
-
-            if (!m_barrierScratch.empty())
-            {
-                m_pRenderer->cmdPipelineBarriers(context.commandBufferHandle, m_barrierScratch);
-            }
+            issueBarriers(context, declareResources(view));
 
             // Re-bind per view: a derived pas may bind other pipelines inside recordView.
             // This is cheap because cmdBindComputePipeline early-outs when the handle is already bound.
@@ -91,6 +84,18 @@ namespace litl
         return (view.type == RenderViewType::Camera) &&
                (view.targets != nullptr) &&
                ((view.targets->features & m_requiredFeatures) == m_requiredFeatures);
+    }
+
+    void ComputePass::issueBarriers(RenderPassContext const& context, std::span<PassResourceUse const> uses) noexcept
+    {
+        // The tracker diffs the declared use against the last known state of each mip.
+        m_barrierScratch.clear();
+        context.resourceStateTracker->require(PipelineBindType::Compute, uses, m_barrierScratch);
+
+        if (!m_barrierScratch.empty())
+        {
+            m_pRenderer->cmdPipelineBarriers(context.commandBufferHandle, m_barrierScratch);
+        }
     }
 
     void ComputePass::dispatch2D(CommandBufferHandle commandBuffer, uint32_t width, uint32_t height) const noexcept

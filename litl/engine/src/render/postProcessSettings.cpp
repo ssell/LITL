@@ -71,6 +71,8 @@ namespace litl
         }
 
         sanitizeValue(ev100, "ev100", MinEV100, MaxEV100, defaults.ev100);
+        sanitizeValue(bloom.intensity, "bloom.intensity", 0.0f, 1.0f, defaults.bloom.intensity);
+        sanitizeValue(bloom.radius, "bloom.radius", 0.0f, 1.0f, defaults.bloom.radius);
         sanitizeValue(vignette.intensity, "vignette.intensity", 0.0f, 1.0f, defaults.vignette.intensity);
         sanitizeValue(vignette.smoothness, "vignette.smoothness", 0.0f, 1.0f, defaults.vignette.smoothness);
         sanitizeValue(vignette.roundness, "vignette.roundness", 0.0f, 1.0f, defaults.vignette.roundness);

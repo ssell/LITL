@@ -23,6 +23,28 @@ namespace litl::tests
         REQUIRE(getFullMipChainLength(0u, 0u) == 1u);
     } LITL_END_TEST_CASE
 
+    LITL_TEST_CASE("Bloom Mip Count", "[engine::render::cameraTargets]")
+    {
+        const uint32_t available = getCameraTargetMipCount(getCameraTargetDescriptor(CameraTargetId::BloomChain), 3840u, 2160u);
+
+        REQUIRE(getBloomMipCount(270u, available) == 5u);           // 540p
+        REQUIRE(getBloomMipCount(540u, available) == 6u);           // 1080p
+        REQUIRE(getBloomMipCount(1080u, available) == 7u);          // 4K
+        REQUIRE(getBloomMipCount(2160u, available) == 8u);          // 8K
+
+        for (uint32_t height = 16u; height <= 2160u; ++height)
+        {
+            const uint32_t smallest = height >> (getBloomMipCount(height, available) - 1u);
+            INFO(height);
+            REQUIRE(smallest >= 16u);
+            REQUIRE(smallest <= 31u);
+        }
+
+        REQUIRE(getBloomMipCount(1u, 1u) == 1u);
+        REQUIRE(getBloomMipCount(1080u, 3u) == 3u);                 // Never more than there are
+        REQUIRE(getBloomMipCount(1080u, 0u) == 0u);
+    } LITL_END_TEST_CASE
+
     LITL_TEST_CASE("Target Mip Count", "[engine::render::cameraTargets]")
     {
         const CameraTargetDescriptor single{ .mipCount = 1u };

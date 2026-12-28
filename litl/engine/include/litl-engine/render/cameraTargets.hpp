@@ -140,6 +140,14 @@ namespace litl
     [[nodiscard]] uint32_t getCameraTargetMipCount(CameraTargetDescriptor const& desc, uint32_t width, uint32_t height) noexcept;
 
     /// <summary>
+    /// The number of BloomChain mips to use. The smallest one is always 16 to 31 pixels high (if there are enough mips),
+    /// so that the widest blur covers about the same part of the image at any resolution.
+    /// </summary>
+    /// <param name="chainHeight">Height of the first mip of the chain, which is half that of the image.</param>
+    /// <param name="availableMips">The number of mips that the chain was created with.</param>
+    [[nodiscard]] uint32_t getBloomMipCount(uint32_t chainHeight, uint32_t availableMips) noexcept;
+
+    /// <summary>
     /// Approximate GPU memory for one target at the given camera size, all mips included. Ignores driver padding and alignment.
     /// </summary>
     [[nodiscard]] uint64_t estimateCameraTargetBytes(CameraTargetDescriptor const& desc, uint32_t cameraWidth, uint32_t cameraHeight) noexcept;

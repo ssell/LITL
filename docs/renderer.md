@@ -345,6 +345,7 @@ A texture becomes usable as a storage image (`RWTexture2D` in Slang) with `Textu
 
 - `TextureBindingView{ .kind = MipStorage, .index = mip }` selects one mip. Textures with `Storage` usage and more than one mip get a per-mip view for each level (bloom's downsample chain writes them one at a time). A single-mip texture has no per-mip views; `MipStorage` with index 0 uses its default view.
 - `TextureViewKind::Default` is accepted for a storage binding only when the texture has one mip.
+- `TextureBindingView{ .kind = MipSampled, .index = mip }` binds one mip as a *sampled* image, using the same per-mip views. Use it to read one mip while another is written: `Default` covers every mip, and they must then all be in the same layout. The shader sees the chosen mip as mip 0, so sample it with `SampleLevel(..., 0)`.
 - Storage images are bound through set 3, the push-descriptor set, like other per-dispatch bindings.
 
 Format rules:
@@ -435,7 +436,7 @@ Three mental hooks:
 
 1. **`addChange(set, binding, type, info)`** — called by `cmdBindBuffer` / `cmdBindTexture` / `cmdBindSampler` when the user binds a named resource. The tracker keeps a *current state* per set: if a binding number already exists in that set, replace it; otherwise append. Mark the set dirty.
 
-2. **`onPipelineLayoutChange(prev, curr)`** — called by `cmdBindGraphicsPipeline` / `cmdBindComputePipeline` on their own bind point's tracker. Compares the two pipelines' per-set layouts via handle equality. Finds the first set where they diverge, dirties everything from there up. Pending writes survive — they describe *what should be in the set*, not which pipeline they were authored against.
+2. **`onPipelineLayoutChange(prev, curr)`** — called by `cmdBindGraphicsPipeline` / `cmdBindComputePipeline` on their own bind point's tracker. Compares the two pipelines' per-set layouts via handle equality. Finds the first set where they diverge, dirties everything from there up. Pending writes survive for sets whose layout is the same in both pipelines. Sets with a different layout forget theirs, because the binding numbers and types may not exist in the new layout. So bind the pipeline first, then its resources.
 
 3. **`flushChanges(...)`** — called by `cmdDraw` / `cmdDrawIndexed` (graphics bind point) and `cmdDispatch` (compute bind point). For each dirty set: if it's the push set, build writes and `vkCmdPushDescriptorSet`; otherwise allocate, update, bind. Pending state is not cleared — same writes can be re-emitted on the next dirty-set cycle without re-binding source resources.
 

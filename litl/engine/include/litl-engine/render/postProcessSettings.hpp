@@ -27,6 +27,22 @@ namespace litl
     /// <param name="iso">Sensor sensitivity, for example 100.</param>
     [[nodiscard]] float ev100FromCamera(float aperture, float shutterSeconds, float iso) noexcept;
 
+    /// <summary>
+    /// The glow around bright areas. Only used by cameras with CameraFeatureFlagBits::Bloom, which is what turns it on.
+    /// </summary>
+    struct BloomSettings
+    {
+        /// <summary>
+        /// How much of the image is replaced by its blurred version. 0 has no effect, 1 only shows the blurred version.
+        /// </summary>
+        float intensity{ 0.05f };
+
+        /// <summary>
+        /// How far the glow spreads, as the weight of each wider blur over the one before it. On the range [0, 1].
+        /// </summary>
+        float radius{ 0.7f };
+    };
+
     struct VignetteSettings
     {
         /// <summary>
@@ -69,6 +85,7 @@ namespace litl
         /// </summary>
         float ev100{ NeutralEV100 };
 
+        BloomSettings bloom{};
         VignetteSettings vignette{};
 
         /// <summary>

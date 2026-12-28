@@ -39,6 +39,7 @@ namespace litl::tests
         PostProcessSettings settings{
             .toneMapper = ToneMapper::ACES,
             .ev100 = 14.5f,
+            .bloom = BloomSettings{ .intensity = 0.0f, .radius = 1.0f },
             .vignette = VignetteSettings{ .intensity = 1.0f, .smoothness = 0.0f, .roundness = 0.25f },
             .debugView = DebugView::Normal
         };
@@ -47,6 +48,8 @@ namespace litl::tests
 
         REQUIRE(settings.toneMapper == ToneMapper::ACES);
         REQUIRE(settings.ev100 == 14.5f);
+        REQUIRE(settings.bloom.intensity == 0.0f);
+        REQUIRE(settings.bloom.radius == 1.0f);
         REQUIRE(settings.vignette.intensity == 1.0f);
         REQUIRE(settings.vignette.smoothness == 0.0f);
         REQUIRE(settings.vignette.roundness == 0.25f);
@@ -58,6 +61,7 @@ namespace litl::tests
         PostProcessSettings settings{
             .toneMapper = ToneMapper::Count,
             .ev100 = std::numeric_limits<float>::infinity(),
+            .bloom = BloomSettings{ .intensity = 5.0f, .radius = std::numeric_limits<float>::quiet_NaN() },
             .vignette = VignetteSettings{ .intensity = -1.0f, .smoothness = 2.0f, .roundness = std::numeric_limits<float>::quiet_NaN() },
             .debugView = static_cast<DebugView>(1000u)
         };
@@ -66,6 +70,8 @@ namespace litl::tests
 
         REQUIRE(settings.toneMapper == ToneMapper::None);
         REQUIRE(settings.ev100 == PostProcessSettings::MaxEV100);
+        REQUIRE(settings.bloom.intensity == 1.0f);
+        REQUIRE(settings.bloom.radius == BloomSettings{}.radius);
         REQUIRE(settings.vignette.intensity == 0.0f);
         REQUIRE(settings.vignette.smoothness == 1.0f);
         REQUIRE(settings.vignette.roundness == VignetteSettings{}.roundness);

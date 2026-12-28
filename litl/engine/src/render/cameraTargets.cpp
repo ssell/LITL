@@ -16,6 +16,7 @@ namespace litl
         /// Notes on formats:
         ///     * GBuffer1 holds an octahedral normal remapped to [0, 1], see encodeOctahedral in gbuffer.slang. UNorm spreads its precision evenly over the sphere.
         ///     * SsaoRaw/SsaoBlurred (R8_UNorm) as storage images need shaderStorageImageExtendedFormats.
+        ///     * BloomChain has more mips than are used at common resolutions, see getBloomMipCount.
         /// </summary>
         static constexpr std::array<CameraTargetDescriptor, CameraTargetCount> CameraTargetDescriptors{
             CameraTargetDescriptor{ .name = "GBuffer0",    .format = DataFormat::RGBA8_SRGB,       .usage = AttachmentUsage },
@@ -26,7 +27,7 @@ namespace litl
             CameraTargetDescriptor{ .name = "HalfDepth",   .format = DataFormat::R32_SFloat,       .usage = StorageUsage, .extentShift = 1u },
             CameraTargetDescriptor{ .name = "SsaoRaw",     .format = DataFormat::R8_UNorm,         .usage = StorageUsage, .extentShift = 1u },
             CameraTargetDescriptor{ .name = "SsaoBlurred", .format = DataFormat::R8_UNorm,         .usage = StorageUsage, .extentShift = 1u },
-            CameraTargetDescriptor{ .name = "BloomChain",  .format = DataFormat::RGBA16_SFloat,    .usage = StorageUsage, .extentShift = 1u, .mipCount = 6u },
+            CameraTargetDescriptor{ .name = "BloomChain",  .format = DataFormat::RGBA16_SFloat,    .usage = StorageUsage, .extentShift = 1u, .mipCount = 8u },
             CameraTargetDescriptor{ .name = "TaaHistory0", .format = DataFormat::RGBA16_SFloat,    .usage = StorageUsage, .persistent = true },
             CameraTargetDescriptor{ .name = "TaaHistory1", .format = DataFormat::RGBA16_SFloat,    .usage = StorageUsage, .persistent = true }
         };
@@ -106,6 +107,16 @@ namespace litl
         const uint32_t requested = (desc.mipCount == 0u) ? fullChain : desc.mipCount;
 
         return std::min({ requested, fullChain, constants::MaxCameraTargetMips });
+    }
+
+    uint32_t getBloomMipCount(uint32_t chainHeight, uint32_t availableMips) noexcept
+    {
+        constexpr uint32_t SmallestMipHeightBits = 5u;      // 16 to 31
+
+        const uint32_t heightBits = static_cast<uint32_t>(std::bit_width(chainHeight));
+        const uint32_t wanted = (heightBits > SmallestMipHeightBits) ? (heightBits - SmallestMipHeightBits + 1u) : 1u;
+
+        return std::min(wanted, availableMips);
     }
 
     uint64_t estimateCameraTargetBytes(CameraTargetDescriptor const& desc, uint32_t cameraWidth, uint32_t cameraHeight) noexcept

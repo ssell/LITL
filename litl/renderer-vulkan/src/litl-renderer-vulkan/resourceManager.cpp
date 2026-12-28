@@ -1370,13 +1370,13 @@ namespace litl::vulkan
             }
 
             // -----------------------------------------------------------------------------
-            // Mip Storage Views
+            // Mip Views
             // -----------------------------------------------------------------------------
 
             if (has_any(descriptor.usage, TextureUsageFlagBits::Storage) && (descriptor.mipLevels > 1u))
             {
-                // Create a view for each mip level. This is needed when we are writing to a specific mip level in a texture (example: bloom)
-                VkImageViewCreateInfo createMipStorageViewInfo{
+                // Create a view for each mip level. This is needed to write to a specific mip level, or to sample from one while another is written (example: bloom)
+                VkImageViewCreateInfo createMipViewInfo{
                     .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
                     .image = resource.vkImage,
                     .viewType = (descriptor.isArray() || descriptor.isCubeMap) ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D,
@@ -1391,21 +1391,21 @@ namespace litl::vulkan
                     }
                 };
 
-                resource.mipStorageViews.resize(descriptor.mipLevels);
+                resource.mipViews.resize(descriptor.mipLevels);
 
                 for (uint32_t mipLevel = 0u; mipLevel < descriptor.mipLevels; ++mipLevel)
                 {
-                    createMipStorageViewInfo.subresourceRange.baseMipLevel = mipLevel;
+                    createMipViewInfo.subresourceRange.baseMipLevel = mipLevel;
 
-                    const VkResult createMipStorageViewResult = vkCreateImageView(
+                    const VkResult createMipViewResult = vkCreateImageView(
                         context.device.vkDevice,
-                        &createMipStorageViewInfo,
+                        &createMipViewInfo,
                         nullptr,
-                        &resource.mipStorageViews[mipLevel]);
+                        &resource.mipViews[mipLevel]);
 
-                    if (createMipStorageViewResult != VK_SUCCESS)
+                    if (createMipViewResult != VK_SUCCESS)
                     {
-                        logError("Failed to create Vulkan image mip storage view for mip ", mipLevel, " with result ", createMipStorageViewResult);
+                        logError("Failed to create Vulkan image mip storage view for mip ", mipLevel, " with result ", createMipViewResult);
                         return false;
                     }
                 }
@@ -1473,15 +1473,15 @@ namespace litl::vulkan
 
             resource.layerAttachmentViews.clear();
 
-            for (auto mipStorageView : resource.mipStorageViews)
+            for (auto mipView : resource.mipViews)
             {
-                if (mipStorageView != VK_NULL_HANDLE)
+                if (mipView != VK_NULL_HANDLE)
                 {
-                    vkDestroyImageView(context.device.vkDevice, mipStorageView, nullptr);
+                    vkDestroyImageView(context.device.vkDevice, mipView, nullptr);
                 }
             }
 
-            resource.mipStorageViews.clear();
+            resource.mipViews.clear();
 
             if (resource.vkImage != VK_NULL_HANDLE)
             {

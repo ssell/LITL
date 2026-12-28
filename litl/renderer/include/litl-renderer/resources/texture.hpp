@@ -185,13 +185,15 @@ namespace litl
     enum class TextureViewKind
     {
         Default,        // Full view (sampled view if one exists): all mips, all layers.
-        MipStorage      // One mip, all layers. Requires TextureUsageFlagBits::Storage
+        MipStorage,     // One mip, all layers. For storage images. Requires TextureUsageFlagBits::Storage
+        MipSampled      // One mip, all layers. For sampled images, while other mips are in a different layout. Mip 0 of what the shader sees.
+                        // Requires TextureUsageFlagBits::Storage if the texture has more than one mip, as it shares its views with MipStorage.
     };
 
     struct TextureBindingView
     {
         TextureViewKind kind{ TextureViewKind::Default };
-        uint32_t index{ 0u };                                           // Default: unused; MipStorage: mip
+        uint32_t index{ 0u };                                           // Default: unused; MipStorage, MipSampled: mip
         ImageLayoutType layout{ ImageLayoutType::ShaderReadOnly };      // Layout promise
     };
 

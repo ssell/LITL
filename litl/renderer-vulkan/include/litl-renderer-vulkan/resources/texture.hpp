@@ -53,9 +53,9 @@ namespace litl::vulkan
         std::vector<VkImageView> layerAttachmentViews;
 
         /// <summary>
-        /// Index = mip. Empty unless Storage usage layout and mipLevels > 1.
+        /// One view per mip, used for both MipStorage and MipSampled. Index = mip. Empty unless Storage usage and mipLevels > 1.
         /// </summary>
-        std::vector<VkImageView> mipStorageViews;
+        std::vector<VkImageView> mipViews;
 
         /// <summary>
         /// 

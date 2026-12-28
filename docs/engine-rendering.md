@@ -187,6 +187,7 @@ Helpers for `recordView`:
 
 - `bindTexture(cb, texture, "name"_sid, view)` binds to the compute bind point. The name must match the shader's declaration; failures are logged.
 - `pushConstants(cb, ComputePushConstants<T>{ ... })` pushes the frame/pass addresses plus the pass's own arguments (`T`, matched by `ComputePushConstants<PassArgs>` in `compute.slang`). The whole block must fit the shared 128-byte range.
+- `issueBarriers(context, uses)` issues barriers between the dispatches of one pass, for example when one mip is written from another. The base already does this once per view for `declareResources`.
 - `dispatch2D(cb, width, height)` rounds up to whole groups using the shader's reflected `[numthreads]`. The shader still bounds-checks `SV_DispatchThreadID`.
 - `resolveTextureResource(TextureHandle)` turns a camera target into the renderer handle the tracker and binds need.
 
@@ -250,7 +251,7 @@ Camera render textures use the *scene* formats, `RenderManager::getSceneRenderFo
 shader color ─► × exposure ─► scene color (HDR) ─► tone map ─► vignette ─► (sRGB encode, if the swapchain is not an _SRGB format) ─► swapchain
 ```
 
-The defaults come from `EngineConfiguration::postProcess`, a `PostProcessSettings` (`postProcessSettings.hpp`): tone mapper, EV100, vignette and debug view.
+The defaults come from `EngineConfiguration::postProcess`, a `PostProcessSettings` (`postProcessSettings.hpp`): tone mapper, EV100, bloom, vignette and debug view.
 
 A camera can have its own through `CameraDescriptor::postProcess` or `Camera::setPostProcessSettings`, which can be called at any time. They replace the defaults as a whole. To change a single value, start from `RenderManager::getPostProcessSettings(camera)`, which returns whichever of the two is in use.
 
@@ -279,7 +280,7 @@ The value is `RenderPerPassData::exposure`, filled per view by `RenderManager`. 
 | `ACES` | ACES fitted (RRT + ODT approximation) | `DefaultPostProcessACES` (exposure 2.5) |
 | `KronosNeutralPBR` | Khronos PBR Neutral | `DefaultPostProcessKhronos` (exposure 2.0) |
 
-**Vignette.** `composite.slang` darkens the tone mapped color towards the corners of the camera viewport. It is off by default, and is skipped for debug views and depth-only cameras.
+**Vignette.** `composite.slang` darkens the tone mapped color towards the corners of the camera viewport. `VignetteSettings` has it off by default, but the ACES and Khronos presets turn it on with an intensity of 0.6. It is skipped for debug views and depth-only cameras.
 
 | `VignetteSettings` | 0 | 1 |
 |---|---|---|
@@ -288,6 +289,8 @@ The value is `RenderPerPassData::exposure`, filled per view by `RenderManager`. 
 | `roundness` | follows the shape of the viewport | a circle on screen |
 
 The corners always get the full intensity, whatever the shape. `getVignetteScale` calculates the shape on the CPU from the aspect ratio of the viewport on screen, not that of the render texture.
+
+**Bloom.** `BloomSettings` holds the `intensity` and `radius`, and `CameraFeatureFlagBits::Bloom` is what turns it on for a camera. Nothing draws it yet. The number of `BloomChain` mips to use comes from `getBloomMipCount`: the smallest is always 16 to 31 pixels high, so the glow covers about the same part of the image at any resolution.
 
 `CompositePass` decides at setup whether the swapchain format is sRGB. If it is, the hardware encodes on write and the shader outputs linear; otherwise the shader encodes with `linearToSRGB`.
 

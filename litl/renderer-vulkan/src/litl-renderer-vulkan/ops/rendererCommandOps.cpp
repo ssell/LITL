@@ -980,18 +980,35 @@ namespace litl::vulkan
 
             case TextureViewKind::MipStorage:
             {
-                // Per-mip storage views only exist for multi-mip storage textures. A single-mip texture uses its default view.
-                if (texture.mipStorageViews.empty() && (view.index == 0u))
+                // Per-mip views only exist for multi-mip storage textures. A single-mip texture uses its default view.
+                if (texture.mipViews.empty() && (view.index == 0u))
                 {
                     return texture.vkImageView;
                 }
-                else if (view.index < texture.mipStorageViews.size())
+                else if (view.index < texture.mipViews.size())
                 {
-                    return texture.mipStorageViews[view.index];
+                    return texture.mipViews[view.index];
                 }
                 else
                 {
-                    logError("cmdBindTexture invoked with TextureBindingView with kind = MipStorage whose .index exceeds the mipStorageViews count.");
+                    logError("cmdBindTexture invoked with TextureBindingView with kind = MipStorage whose .index exceeds the mipViews count.");
+                    return VK_NULL_HANDLE;
+                }
+            }
+
+            case TextureViewKind::MipSampled:
+            {
+                if (view.index < texture.mipViews.size())
+                {
+                    return texture.mipViews[view.index];
+                }
+                else if ((view.index == 0u) && (texture.descriptor.mipLevels == 1u))
+                {
+                    return texture.getSampledView();
+                }
+                else
+                {
+                    logError("cmdBindTexture invoked with TextureBindingView with kind = MipSampled and an .index of ", view.index, ", which the texture has no view for. Does it have Storage usage?");
                     return VK_NULL_HANDLE;
                 }
             }
@@ -1055,9 +1072,9 @@ namespace litl::vulkan
 
         if (bindingResource->type == ShaderResourceType::SampledImage)
         {
-            if (view.kind != TextureViewKind::Default)
+            if ((view.kind != TextureViewKind::Default) && (view.kind != TextureViewKind::MipSampled))
             {
-                logError("Invalid TextureViewKind of ", static_cast<uint32_t>(view.kind), " provided for texture resource of type SampledImage. Expected kind of Default.");
+                logError("Invalid TextureViewKind of ", static_cast<uint32_t>(view.kind), " provided for texture resource of type SampledImage. Expected kind of Default or MipSampled.");
                 return RendererResult::InvalidTextureViewKind;
             }
             
