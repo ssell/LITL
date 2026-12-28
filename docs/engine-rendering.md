@@ -41,7 +41,7 @@ Render
         upload    → PerFrameData, world matrices
         views     → create the RenderViews, acquire CameraTargets, decide which passes each view gets
         upload    → PerPassData[], InstanceData[]
-        passes    → Shadow → DepthOnly → GBuffer → DeferredLighting → ForwardOpaque → ForwardTransparent → Bloom → Composite
+        passes    → Shadow → DepthOnly → GBuffer → DeferredLighting → ForwardOpaque → ForwardTransparent → TAA → Bloom → Composite
                     (all inside a "Frame" GPU timestamp scope, one nested scope per pass)
 ```
 
@@ -98,13 +98,14 @@ Beyond its `RenderTexture` (scene color + depth), a `Camera` view may own **inte
 - **Resources**: each target is an engine `Texture` in the `ObjectPool`, in the texture table, and tracked by the `RenderManager`'s `ResourceStateTracker`. A resize goes through `Texture::resize`, which keeps the table slot but swaps the underlying resource, so the registry re-tracks it.
 - **TAA history**: `historyIndex` flips every frame the camera is acquired, and `historyValid` says whether the previous buffer was written last frame, which the registry only knows if `markHistoryWritten` is called. It is false after creation, resize, a skipped frame, a frame that did not write it, or `RenderManager::invalidateCameraHistory` (camera cuts). `historyViewProj` and `historyExposure` are what it was rendered with.
 
-**TAA groundwork.** There is no TAA pass yet, so `RenderView::hasTaa` is always false. What it will use is in place (`taa.hpp`):
+**TAA.** `TaaPass` (`taa.slang`) resolves cameras with `CameraFeatureFlagBits::Taa`, on either shading path. Each frame is drawn with a different offset of less than a pixel, and blended with the result of the previous frame (10% new, 90% history). `RenderManager` decides once per frame which views get it (`RenderView::hasTaa`, from `TaaPass::supportsView`). A view has none while the shader is loading or while it shows a debug view, and is then not jittered either.
 
 - **Per-view decisions come first.** `acquireCameraTargets` decides the shading path, debug view, TAA and bloom of each view before `writeViewData` uploads its `RenderPerPassData`, because the jitter is part of those matrices.
 - **Jitter** (`getTaaJitter`, 8 Halton samples) is only applied to the projection in `RenderPerPassData`, and so also to the inverse matrices there. `Camera`, `ResolvedView`, culling and shadows stay unjittered.
-- **Reprojection** is one matrix (`RenderView::taa.reprojection`), from the clip space of this frame to that of the previous one. Both sides are unjittered, so a still camera maps every pixel exactly onto itself.
-- **Exposure**: the history is already exposed, so it has to be multiplied by `historyExposureScale` if the EV100 changed.
+- **Reprojection** is one matrix (`RenderView::taa.reprojection`), from the clip space of this frame to that of the previous one. Both sides are unjittered, so a still camera maps every pixel exactly onto itself. History that was off screen is not used.
+- **Exposure**: the history is already exposed, so it is multiplied by `historyExposureScale` to follow changes of the EV100.
 - **`RenderView::finalColor`** is what `BloomPass` and `CompositePass` read: the scene color of the render texture, or the TAA result if there is one. Passes that draw into the scene use the render texture.
+- **Not handled yet**: moving objects leave a trail, as only camera movement is followed. Areas that were hidden in the previous frame show what was in front of them for a few frames, and the image is softer while the camera moves.
 
 Passes read targets through `RenderView::targets` each frame and never keep the handles. Two `Camera` views sharing one render texture would share nothing here (each camera has its own targets, sized to the whole texture); that setup is not supported once the deferred path lands.
 
@@ -162,6 +163,7 @@ Push constants survive pipeline binds because every pipeline layout shares the s
 | `DeferredLightingPass` | `Camera` on the deferred path | none (compute) | scene color as a storage image | every pixel written | Shades the G-buffer with the same functions as `lit.slang`. Pixels without a surface get the exposed clear color. |
 | `ForwardOpaquePass` | `Camera` | `Color` | color + depth: camera RT | clear / store (deferred path: load / store) | Forward path: all opaque and masked entities. Deferred path: only those without a `GBuffer` variant, such as `unlit`. |
 | `ForwardTransparentPass` | `Camera` | `Color` | color + depth: camera RT | load / color store, depth read-only | Transparent entities, sorted back to front. They test against the opaque depth but never write it: depth is attached read-only, and transparent `Color` pipelines have depth writes disabled. |
+| `TaaPass` | `Camera` with `Taa`, if `hasTaa` is set | none (compute) | current TAA history buffer as a storage image | every pixel written | Blends scene color with the reprojected history. The result is what bloom and composite read (`finalColor`). |
 | `BloomPass` | `Camera` with `Bloom`, if `hasBloom` is set | none (compute) | mips of `BloomChain` as storage images | every pixel written, then blended | Downsamples scene color into the chain and upsamples it again, one dispatch per mip. The result is in mip 0. |
 | `ComputeTestPass` | `Camera` with `Bloom` | none (compute) | scene color as a storage image | read / write in place | Temporary v0.5 smoke test that tints scene color. Its `processPass` call is commented out. Remove before release. |
 | `CompositePass` | every view with a color or depth source | its own pipeline | swapchain color | clear / store | Bloom blend, tone mapping, vignette and sRGB encode for color (already exposed, see below); a linearized-depth visualization for depth-only views. Uses each camera's viewport. |
@@ -258,7 +260,7 @@ The entry point fills in a `SurfaceData` and returns `packGBuffer(surface, _pc.p
 Camera render textures use the *scene* formats, `RenderManager::getSceneRenderFormats()`: `RGBA16_SFloat` color and the swapchain's depth format. Lighting is computed and stored in linear HDR. Nothing is clamped until `CompositePass`:
 
 ```
-shader color ─► × exposure ─► scene color (HDR) ─► bloom ─► tone map ─► vignette ─► (sRGB encode, if the swapchain is not an _SRGB format) ─► swapchain
+shader color ─► × exposure ─► scene color (HDR) ─► TAA ─► bloom ─► tone map ─► vignette ─► (sRGB encode, if the swapchain is not an _SRGB format) ─► swapchain
 ```
 
 The defaults come from `EngineConfiguration::postProcess`, a `PostProcessSettings` (`postProcessSettings.hpp`): tone mapper, EV100, bloom, vignette and debug view.
@@ -561,7 +563,7 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 - **Alpha-masked shadows.** The `Shadow` and `DepthOnly` variants are vertex-only, so masked materials cast (and depth-test) as if fully opaque.
 - **Per-light bias override.** `DirectionalLight::shadowBias` / `overridesDepthBias` aren't carried into the light list yet, so every light uses `defaultDirectionalBias`.
 - **Image-based lighting and screen-space ambient occlusion.** Ambient is a flat color, only darkened by the occlusion map of a material.
-- **More post effects.** Exposure, bloom, tone mapping and vignette are per camera. TAA and SSAO are planned for v0.5.
+- **More post effects.** Exposure, bloom, tone mapping and vignette are per camera, and there is a basic TAA. SSAO is planned for v0.5.
 - **Light direction lags by a frame.** `DirectionalLightSystem` runs in `LateUpdate` and reads world matrices that are only recomputed in `PreRender`, so the light uses last frame's transform. Invisible for a static sun, but visible on a light rotated every frame.
 - **`DirectionalLightData::shadowIndex`** is reserved and always null; the camera → light link is `ShadowRenderViewData::lightIndex`.
 - **A GPU timing overlay.** Pass timings are only logged.
@@ -592,5 +594,6 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 | `assets/litl/shaders/litl/gbuffer.slang` | G-buffer packing, position reconstruction from depth, octahedral normal encoding |
 | `assets/litl/shaders/litl/brdf.slang` | The BRDF |
 | `assets/litl/shaders/litl/textures.slang` | Texture tables, the shadow-compare alias, 5×5 PCF |
+| `assets/litl/shaders/taa.slang` | Temporal anti-aliasing resolve |
 | `assets/litl/shaders/bloom.slang` | Bloom downsample and upsample filters |
 | `assets/litl/shaders/composite.slang`, `litl/tonemapping.slang` | Bloom blend, tone mapping, vignette, sRGB encode, depth visualization |

@@ -21,6 +21,7 @@ namespace litl
     class GpuBuffer;
     class Texture;
     class RenderTexture;
+    class TaaPass;
 
     struct CullingBucket;
     struct RendererConfiguration;
@@ -86,6 +87,11 @@ namespace litl
         /// Discards the camera's TAA history for its next frame. Call on a camera cut or teleport.
         /// </summary>
         void invalidateCameraHistory(CameraHandle camera) noexcept;
+
+        /// <summary>
+        /// Called by the TaaPass once it has recorded the write to the camera's current history buffer. See CameraTargetRegistry::markHistoryWritten.
+        /// </summary>
+        void markCameraHistoryWritten(Authority<TaaPass> auth, CameraHandle camera, mat4 const& viewProj, float exposure) noexcept;
 
         /// <summary>
         /// Approximate GPU memory held by every camera's intermediate render targets.

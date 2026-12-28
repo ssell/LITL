@@ -26,6 +26,7 @@
 #include "litl-engine/render/passes/forwardTransparentPass.hpp"
 #include "litl-engine/render/passes/gbufferPass.hpp"
 #include "litl-engine/render/passes/shadowPass.hpp"
+#include "litl-engine/render/passes/taaPass.hpp"
 #include "litl-engine/render/passes/computeTestPass.hpp"
 #include "litl-engine/lights/lightManager.hpp"
 #include "litl-engine/lights/shadows/shadowManager.hpp"
@@ -376,6 +377,7 @@ namespace litl
             passes[static_cast<uint32_t>(PassType::DeferredLighting)] = std::make_unique<DeferredLightingPass>();
             passes[static_cast<uint32_t>(PassType::ForwardOpaque)] = std::make_unique<ForwardOpaquePass>();
             passes[static_cast<uint32_t>(PassType::ForwardTransparent)] = std::make_unique<ForwardTransparentPass>();
+            passes[static_cast<uint32_t>(PassType::Taa)] = std::make_unique<TaaPass>();
             passes[static_cast<uint32_t>(PassType::Bloom)] = std::make_unique<BloomPass>();
             passes[static_cast<uint32_t>(PassType::Composite)] = std::make_unique<CompositePass>();
 
@@ -515,6 +517,7 @@ namespace litl
                 processPass(PassType::ForwardOpaque, renderPassContext);
                 processPass(PassType::ForwardTransparent, renderPassContext);
                 //processPass(PassType::TestCompute, renderPassContext);
+                processPass(PassType::Taa, renderPassContext);
                 processPass(PassType::Bloom, renderPassContext);
                 processPass(PassType::Composite, renderPassContext);
             }
@@ -777,6 +780,7 @@ namespace litl
         void acquireCameraTargets(std::vector<RenderView>& renderViews, uint32_t frame) noexcept
         {
             auto& deferredLighting = static_cast<DeferredLightingPass&>(getPass(PassType::DeferredLighting));
+            auto& taa = static_cast<TaaPass&>(getPass(PassType::Taa));
             auto& bloom = static_cast<BloomPass&>(getPass(PassType::Bloom));
 
             for (auto& renderView : renderViews)
@@ -803,7 +807,7 @@ namespace litl
 
                 renderView.shadingPath = deferredLighting.supportsView(renderView) ? ShadingPath::Deferred : ShadingPath::Forward;
                 renderView.debugView = (renderView.shadingPath == ShadingPath::Deferred) ? resolvePostProcess(*camera).debugView : DebugView::None;
-                renderView.hasTaa = supportsTaa(renderView);                    // Depends on debugView
+                renderView.hasTaa = taa.supportsView(renderView);               // Depends on debugView
 
                 if (renderView.hasTaa)
                 {
@@ -817,13 +821,8 @@ namespace litl
         }
 
         /// <summary>
-        /// Will the view be resolved by TAA this frame? Always false for now, as there is no pass yet that does so.
+        /// Sets what a view with TAA needs to jitter its matrices and to look up its history, and points the passes after TAA to its result.
         /// </summary>
-        [[nodiscard]] bool supportsTaa([[maybe_unused]] RenderView const& renderView) const noexcept
-        {
-            return false;
-        }
-
         void prepareTaa(RenderView& renderView, uint32_t frame) noexcept
         {
             const CameraTargets& targets = *renderView.targets;
@@ -1212,6 +1211,11 @@ namespace litl
     void RenderManager::invalidateCameraHistory(CameraHandle camera) noexcept
     {
         m_pImpl->cameraTargets.invalidateHistory(camera);
+    }
+
+    void RenderManager::markCameraHistoryWritten(Authority<TaaPass> auth, CameraHandle camera, mat4 const& viewProj, float exposure) noexcept
+    {
+        m_pImpl->cameraTargets.markHistoryWritten(camera, viewProj, exposure);
     }
 
     uint64_t RenderManager::getCameraTargetResidentBytes() const noexcept
