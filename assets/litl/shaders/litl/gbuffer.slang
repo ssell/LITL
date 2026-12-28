@@ -56,6 +56,21 @@ public float reconstructViewDepth(float depth, PerPassData* passData)
     return unprojectDepth(passData->invProjection, float2(0.5f), depth).z;      // Does not depend on where in the image it is
 }
 
+/**
+ * View-space position from a view depth (see reconstructViewDepth), instead of from a value in the depth buffer.
+ * Cheaper than the functions above, and works for both perspective and orthographic projections.
+ */
+public float3 reconstructPositionFromViewDepth(float2 uv, float viewDepth, PerPassData* passData)
+{
+    const float4x4 projection = passData->projection;
+    const float clipW = (projection[3][2] * viewDepth) + projection[3][3];
+    const float2 clipXY = ((uv * 2.0f) - 1.0f) * clipW;
+
+    // Solves clip = projection * position for x and y. The z terms are not 0 if there is TAA jitter.
+    const float2 offset = (float2(projection[0][2], projection[1][2]) * viewDepth) + float2(projection[0][3], projection[1][3]);
+    return float3((clipXY - offset) / float2(projection[0][0], projection[1][1]), viewDepth);
+}
+
 // -----------------------------------------------------------------------------------------
 // Normal Encoding
 // -----------------------------------------------------------------------------------------

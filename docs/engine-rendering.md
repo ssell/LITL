@@ -41,7 +41,7 @@ Render
         upload    → PerFrameData, world matrices
         views     → create the RenderViews, acquire CameraTargets, decide which passes each view gets
         upload    → PerPassData[], InstanceData[]
-        passes    → Shadow → DepthOnly → GBuffer → DeferredLighting → ForwardOpaque → ForwardTransparent → TAA → Bloom → Composite
+        passes    → Shadow → DepthOnly → GBuffer → SSAO → DeferredLighting → ForwardOpaque → ForwardTransparent → TAA → Bloom → Composite
                     (all inside a "Frame" GPU timestamp scope, one nested scope per pass)
 ```
 
@@ -164,6 +164,7 @@ Push constants survive pipeline binds because every pipeline layout shares the s
 | `ShadowPass` | `Shadow` | `Shadow` | depth: one pool layer | clear / store | Skips materials with `castsShadows == false`. Sets depth bias per view. Afterwards transitions each written layer to shader-read. |
 | `DepthOnlyPass` | `DepthOnly` | `DepthOnly` | depth: camera RT | clear / store | Opaque entities only. |
 | `GBufferPass` | `Camera` on the deferred path | `GBuffer` | color: `GBufferTargets`, depth: camera RT | clear / store | Opaque and masked entities whose material supports the `GBuffer` variant; the rest are skipped. Colors clear to zero. |
+| `SsaoPass` | `Camera` with `Ssao` on the deferred path, if `hasSsao` is set | none (compute) | `HalfDepth`, then `SsaoRaw` as storage images | every pixel written | One dispatch to store the view depth of every other pixel, and one to calculate the occlusion (GTAO) at half resolution. |
 | `DeferredLightingPass` | `Camera` on the deferred path | none (compute) | scene color as a storage image | every pixel written | Shades the G-buffer with the same functions as `lit.slang`. Pixels without a surface get the exposed clear color. |
 | `ForwardOpaquePass` | `Camera` | `Color` | color + depth: camera RT | clear / store (deferred path: load / store) | Forward path: all opaque and masked entities. Deferred path: only those without a `GBuffer` variant, such as `unlit`. |
 | `ForwardTransparentPass` | `Camera` | `Color` | color + depth: camera RT | load / color store, depth read-only | Transparent entities, sorted back to front. They test against the opaque depth but never write it: depth is attached read-only, and transparent `Color` pipelines have depth writes disabled. |
@@ -179,7 +180,7 @@ Push constants survive pipeline binds because every pipeline layout shares the s
 
 Transparents are drawn on top in both. A camera opts in with `enableFeature(CameraFeatureFlagBits::Deferred)`, which can be toggled at any time. It still renders forward while `DeferredLightingPass::supportsView` is false: until the lighting shader has loaded, or if the color format of its render texture cannot be a storage image (sRGB, BGRA8; logged once).
 
-**Debug views.** `PostProcessSettings::debugView` of a camera makes `DeferredLightingPass` write one part of the surface instead of shading it: base color, normal, roughness, metallic, occlusion, emissive, linear depth, shadow cascade, or SSAO (all white for now). See `DebugView` in `debugView.hpp`.
+**Debug views.** `PostProcessSettings::debugView` of a camera makes `DeferredLightingPass` write one part of the surface instead of shading it: base color, normal, roughness, metallic, occlusion, emissive, linear depth, shadow cascade, or SSAO (white if the view has none). See `DebugView` in `debugView.hpp`.
 
 - They only affect cameras on the deferred path. `RenderView::debugView` is `None` for all others.
 - The forward passes skip the view, so forward-only and transparent entities are not shown. The background is black.
@@ -306,7 +307,12 @@ The value is `RenderPerPassData::exposure`, filled per view by `RenderManager`. 
 
 The corners always get the full intensity, whatever the shape. `getVignetteScale` calculates the shape on the CPU from the aspect ratio of the viewport on screen, not that of the render texture.
 
-**SSAO.** Not calculated yet, so `RenderView::hasSsao` is always false. `SsaoSettings` holds the `radius` (world units) and `intensity` it will use, and `CameraFeatureFlagBits::Ssao` will turn it on for a camera. For now, that flag only allocates its targets.
+**SSAO.** `SsaoPass` (`ssao.slang`) calculates how much of the ambient light reaches each pixel, for cameras with `CameraFeatureFlagBits::Ssao` on the deferred path. `RenderManager` decides once per frame which views get it (`RenderView::hasSsao`, from `SsaoPass::supportsView`). **It is only shown in the `Ssao` debug view for now**: it is not blurred yet, and not applied to the shading.
+
+- **Method:** GTAO at half resolution. Each pixel looks along 2 directions, with 3 samples to each side, for the highest point that is in the way, and integrates the light that passes over it. `SsaoSettings` holds the `radius` (world units) and `intensity`.
+- **Flat surfaces are exactly 1.** The result is divided by what the same directions would give without occluders, and samples are moved along the surface into the plane that is being looked at. Without these, few directions and whole-pixel samples make flat surfaces speckled and too dark.
+- **Noise:** the directions are different for each pixel. They also change every frame, but only if the view has TAA to average them. It would flicker otherwise.
+- **Limits:** the depth buffer does not know what is off screen or behind other surfaces, nor how thick anything is. The radius is limited to 20% of the image height for nearby surfaces.
 
 **Bloom.** `BloomSettings` holds the `intensity` and `radius`, and `CameraFeatureFlagBits::Bloom` is what turns it on for a camera. `BloomPass` leaves the blurred scene in mip 0 of the `BloomChain`, and `CompositePass` shows `lerp(scene color, bloom, intensity)`, before tone mapping. That is a blend as well: bloom spreads light without adding any, so high intensities blur the image instead of making it brighter.
 
@@ -600,6 +606,7 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 | `assets/litl/shaders/litl/gbuffer.slang` | G-buffer packing, position reconstruction from depth, octahedral normal encoding |
 | `assets/litl/shaders/litl/brdf.slang` | The BRDF |
 | `assets/litl/shaders/litl/textures.slang` | Texture tables, the shadow-compare alias, 5×5 PCF |
+| `assets/litl/shaders/ssao.slang` | Ambient occlusion |
 | `assets/litl/shaders/taa.slang` | Temporal anti-aliasing resolve |
 | `assets/litl/shaders/bloom.slang` | Bloom downsample and upsample filters |
 | `assets/litl/shaders/composite.slang`, `litl/tonemapping.slang` | Bloom blend, tone mapping, vignette, sRGB encode, depth visualization |

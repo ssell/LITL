@@ -26,6 +26,7 @@
 #include "litl-engine/render/passes/forwardTransparentPass.hpp"
 #include "litl-engine/render/passes/gbufferPass.hpp"
 #include "litl-engine/render/passes/shadowPass.hpp"
+#include "litl-engine/render/passes/ssaoPass.hpp"
 #include "litl-engine/render/passes/taaPass.hpp"
 #include "litl-engine/render/passes/computeTestPass.hpp"
 #include "litl-engine/lights/lightManager.hpp"
@@ -374,6 +375,7 @@ namespace litl
             passes[static_cast<uint32_t>(PassType::Shadow)] = std::make_unique<ShadowPass>();
             passes[static_cast<uint32_t>(PassType::DepthOnly)] = std::make_unique<DepthOnlyPass>();
             passes[static_cast<uint32_t>(PassType::GBuffer)] = std::make_unique<GBufferPass>();
+            passes[static_cast<uint32_t>(PassType::Ssao)] = std::make_unique<SsaoPass>();
             passes[static_cast<uint32_t>(PassType::DeferredLighting)] = std::make_unique<DeferredLightingPass>();
             passes[static_cast<uint32_t>(PassType::ForwardOpaque)] = std::make_unique<ForwardOpaquePass>();
             passes[static_cast<uint32_t>(PassType::ForwardTransparent)] = std::make_unique<ForwardTransparentPass>();
@@ -513,6 +515,7 @@ namespace litl
                 processPass(PassType::Shadow, renderPassContext);
                 processPass(PassType::DepthOnly, renderPassContext);
                 processPass(PassType::GBuffer, renderPassContext);
+                processPass(PassType::Ssao, renderPassContext);
                 processPass(PassType::DeferredLighting, renderPassContext);
                 processPass(PassType::ForwardOpaque, renderPassContext);
                 processPass(PassType::ForwardTransparent, renderPassContext);
@@ -780,6 +783,7 @@ namespace litl
         void acquireCameraTargets(std::vector<RenderView>& renderViews, uint32_t frame) noexcept
         {
             auto& deferredLighting = static_cast<DeferredLightingPass&>(getPass(PassType::DeferredLighting));
+            auto& ssao = static_cast<SsaoPass&>(getPass(PassType::Ssao));
             auto& taa = static_cast<TaaPass&>(getPass(PassType::Taa));
             auto& bloom = static_cast<BloomPass&>(getPass(PassType::Bloom));
 
@@ -807,6 +811,7 @@ namespace litl
 
                 renderView.shadingPath = deferredLighting.supportsView(renderView) ? ShadingPath::Deferred : ShadingPath::Forward;
                 renderView.debugView = (renderView.shadingPath == ShadingPath::Deferred) ? resolvePostProcess(*camera).debugView : DebugView::None;
+                renderView.hasSsao = ssao.supportsView(renderView);             // Depends on shadingPath and debugView
                 renderView.hasTaa = taa.supportsView(renderView);               // Depends on debugView
 
                 if (renderView.hasTaa)

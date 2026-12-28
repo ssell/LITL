@@ -28,6 +28,7 @@ struct DeferredLightingArgs
     uint2 outputSize;               // Pixels. The whole render target, not the camera viewport.
     float4 clearColor;              // Written where there is no surface. Already exposed.
     uint debugView;                 // One of the DebugView constants
+    uint hasSsao;                   // If LITL_FALSE then g_Ssao is not the SSAO target
 };
 
 [[vk::push_constant]] ConstantBuffer<ComputePushConstants<DeferredLightingArgs>> _pc;
@@ -38,6 +39,7 @@ struct DeferredLightingArgs
 [[vk::binding(3, BindSetPerObject)]] Texture2D<float3> g_GBuffer3;
 [[vk::binding(4, BindSetPerObject)]] Texture2D<float> g_Depth;
 [[vk::binding(5, BindSetPerObject)]] RWTexture2D<float4> g_Output;
+[[vk::binding(6, BindSetPerObject)]] Texture2D<float> g_Ssao;             // Half resolution
 
 float3 getCascadeDebugColor(in SurfaceData surface, in ShadowInputs shadow)
 {
@@ -112,7 +114,7 @@ void computeMain(uint3 id: SV_DispatchThreadID)
     shadowInput.viewDepth = reconstructViewDepth(depth, _pc.passData);
 
     const float3 emissive = g_GBuffer3.Load(texel);         // Already exposed
-    const float ssao = 1.0f;                                // Not calculated yet
+    const float ssao = (_pc.args.hasSsao == LITL_TRUE) ? g_Ssao[pixel / 2] : 1.0f;        // Only shown in the debug view for now
 
     if (_pc.args.debugView != DebugViewNone)
     {

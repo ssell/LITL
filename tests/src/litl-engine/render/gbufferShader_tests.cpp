@@ -17,6 +17,7 @@
 #include "litl-engine/render/cameraTargets.hpp"
 #include "litl-engine/render/debugView.hpp"
 #include "litl-engine/render/renderStructs.hpp"
+#include "litl-engine/render/taa.hpp"
 #include "litl-import/importService.hpp"
 
 namespace litl::tests
@@ -32,6 +33,20 @@ namespace litl::tests
         {
             const vec4 position = invMatrix * vec4{ (uv.x() * 2.0f) - 1.0f, (uv.y() * 2.0f) - 1.0f, depth, 1.0f };
             return position.xyz() / position.w();
+        }
+
+        [[nodiscard]] vec3 reconstructPositionFromViewDepth(vec2 uv, float viewDepth, mat4 const& projection) noexcept
+        {
+            // In C++ the first index is the column, but in the shader it is the row.
+            const float clipW = (projection[2][3] * viewDepth) + projection[3][3];
+            const float clipX = ((uv.x() * 2.0f) - 1.0f) * clipW;
+            const float clipY = ((uv.y() * 2.0f) - 1.0f) * clipW;
+
+            return vec3{
+                (clipX - (projection[2][0] * viewDepth) - projection[3][0]) / projection[0][0],
+                (clipY - (projection[2][1] * viewDepth) - projection[3][1]) / projection[1][1],
+                viewDepth
+            };
         }
 
         [[nodiscard]] float signNotZero(float v) noexcept
@@ -180,6 +195,23 @@ namespace litl::tests
 
         // View depth does not depend on the uv, which is what reconstructViewDepth relies on
         REQUIRE(std::abs(upperLeft.z() - unprojectDepth(invProj, vec2{ 0.5f, 0.5f }, 0.5f).z()) < 0.0001f);
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Reconstruct Position From View Depth", "[engine::render::gbufferShader]")
+    {
+        const mat4 perspective = mat4::perspective(constants::pi / 3.0f, 16.0f / 9.0f, 0.01f, 1000.0f);
+        const mat4 orthographic = mat4::orthographic(-10.0f, 10.0f, -5.0f, 5.0f, 0.1f, 100.0f);
+
+        for (mat4 const& projection : { perspective, orthographic, jitterProjection(perspective, vec2{ 0.4f, -0.3f }, vec2{ 64.0f, 36.0f }), jitterProjection(orthographic, vec2{ 0.4f, -0.3f }, vec2{ 64.0f, 36.0f }) })
+        {
+            for (vec3 const& point : { vec3{ 0.0f, 0.0f, 5.0f }, vec3{ 1.5f, -0.75f, 3.0f }, vec3{ -4.0f, 3.0f, 60.0f } })
+            {
+                const vec4 clip = projection * vec4{ point.x(), point.y(), point.z(), 1.0f };
+                const vec2 uv{ ((clip.x() / clip.w()) + 1.0f) * 0.5f, ((clip.y() / clip.w()) + 1.0f) * 0.5f };
+
+                REQUIRE(distanceBetween(reconstructPositionFromViewDepth(uv, point.z(), projection), point) < 0.001f);
+            }
+        }
     } LITL_END_TEST_CASE
 
     // -------------------------------------------------------------------------------------
@@ -352,7 +384,7 @@ namespace litl::tests
         REQUIRE((*entryPoint)->computeInfo->localSizeZ == 1u);
 
         // Bound by name, so a rename on either side would only show up as a runtime error.
-        constexpr std::array<std::string_view, GBufferTargets.size() + 2u> expected{ "g_GBuffer0", "g_GBuffer1", "g_GBuffer2", "g_GBuffer3", "g_Depth", "g_Output" };
+        constexpr std::array<std::string_view, GBufferTargets.size() + 3u> expected{ "g_GBuffer0", "g_GBuffer1", "g_GBuffer2", "g_GBuffer3", "g_Depth", "g_Output", "g_Ssao" };
 
         for (std::string_view name : expected)
         {
@@ -397,6 +429,27 @@ namespace litl::tests
         REQUIRE((*entryPoint)->computeInfo->localSizeZ == 1u);
 
         for (std::string_view name : { std::string_view{ "g_SceneColor" }, std::string_view{ "g_Depth" }, std::string_view{ "g_History" }, std::string_view{ "g_Output" } })
+        {
+            INFO(name);
+            REQUIRE(std::ranges::any_of((*entryPoint)->resources, [name](ResourceBinding const& resource) { return resource.name == name; }));
+        }
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("ssao.slang declares what SsaoPass binds", "[engine::render::ssao]")
+    {
+        import::ImportedData data{};
+
+        REQUIRE(importEngineShader("assets/litl/shaders/ssao.slang", data));
+
+        const auto& reflection = data.items[0].getDataPtr<import::ShaderImportResult>()->intermediateShader->getReflection();
+        const auto entryPoint = reflection.getEntryPoint("computeMain");
+
+        REQUIRE(entryPoint.has_value());
+        REQUIRE((*entryPoint)->stage == ShaderStage::Compute);
+        REQUIRE((*entryPoint)->computeInfo.has_value());
+        REQUIRE((*entryPoint)->computeInfo->localSizeZ == 1u);
+
+        for (std::string_view name : { std::string_view{ "g_Depth" }, std::string_view{ "g_Input" }, std::string_view{ "g_Output" } })
         {
             INFO(name);
             REQUIRE(std::ranges::any_of((*entryPoint)->resources, [name](ResourceBinding const& resource) { return resource.name == name; }));

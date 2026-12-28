@@ -17,11 +17,13 @@ namespace litl
             uint32_t outputHeight{ 0u };
             color clearColor{};
             uint32_t debugView{ static_cast<uint32_t>(DebugView::None) };
+            uint32_t hasSsao{ 0u };
         };
 
         static_assert(sizeof(DeferredLightingArgs) == 40u);
         static_assert(offsetof(DeferredLightingArgs, clearColor) == 16u);
         static_assert(offsetof(DeferredLightingArgs, debugView) == 32u);
+        static_assert(offsetof(DeferredLightingArgs, hasSsao) == 36u);
         static_assert(offsetof(ComputePushConstants<DeferredLightingArgs>, perPassArgs) == 16u);
 
         // Entry N is the shader's name for GBufferTargets[N].
@@ -86,6 +88,16 @@ namespace litl
             .discard = true         // Every pixel is written
         };
 
+        if (!view.hasSsao)
+        {
+            return std::span{ m_uses }.first<SsaoIndex>();
+        }
+
+        m_uses[SsaoIndex] = PassResourceUse{
+            .texture = resolveTextureResource(view.targets->get(CameraTargetId::SsaoRaw)),
+            .access = PassResourceAccess::Sampled
+        };
+
         return m_uses;
     }
 
@@ -104,6 +116,9 @@ namespace litl
         ready &= bindTexture(commandBuffer, m_uses[DepthIndex].texture, "g_Depth"_sid, sampledView);
         ready &= bindTexture(commandBuffer, m_uses[OutputIndex].texture, "g_Output"_sid, TextureBindingView{ .kind = TextureViewKind::MipStorage, .index = 0u, .layout = ImageLayoutType::General });
 
+        // Something has to be bound even if the shader does not read it.
+        ready &= bindTexture(commandBuffer, m_uses[view.hasSsao ? SsaoIndex : DepthIndex].texture, "g_Ssao"_sid, sampledView);
+
         // The whole render texture, not the camera viewport: the viewport is only applied by CompositePass.
         const uint32_t width = view.renderTexture->getWidth();
         const uint32_t height = view.renderTexture->getHeight();
@@ -116,7 +131,8 @@ namespace litl
                 .outputWidth = width,
                 .outputHeight = height,
                 .clearColor = view.getExposedClearColor(),
-                .debugView = static_cast<uint32_t>(view.debugView)
+                .debugView = static_cast<uint32_t>(view.debugView),
+                .hasSsao = view.hasSsao ? 1u : 0u
             }
         });
 

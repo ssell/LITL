@@ -132,8 +132,8 @@ namespace litl
         DebugView debugView{ DebugView::None };
 
         /// <summary>
-        /// Will be decided once per frame by the RenderManager, so that DeferredLightingPass only reads the SSAO targets in frames that they are written.
-        /// Always false for now, as there is no pass that writes them yet.
+        /// Decided once per frame by the RenderManager, so that DeferredLightingPass only reads the SSAO targets in frames that SsaoPass writes them.
+        /// See SsaoPass::supportsView.
         /// </summary>
         bool hasSsao{ false };
 
