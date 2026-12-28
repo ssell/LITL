@@ -22,6 +22,7 @@ namespace litl
 
     /// <summary>
     /// Engine-provided data that is pertinent for the current render pass.
+    /// If the view has TAA then the projection is jittered, and with it every matrix that contains it. See RenderView::hasTaa.
     /// </summary>
     struct RenderPerPassData
     {

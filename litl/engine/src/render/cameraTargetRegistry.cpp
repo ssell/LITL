@@ -124,7 +124,17 @@ namespace litl
 
         if (entry != nullptr)
         {
-            entry->historyInvalidated = true;
+            entry->history.invalidate();
+        }
+    }
+
+    void CameraTargetRegistry::markHistoryWritten(CameraHandle camera, mat4 const& viewProj, float exposure) noexcept
+    {
+        Entry* entry = findEntry(camera);
+
+        if (entry != nullptr)
+        {
+            entry->history.markWritten(viewProj, exposure);
         }
     }
 
@@ -331,20 +341,18 @@ namespace litl
         {
             targets.historyIndex = 0u;
             targets.historyValid = false;
-            entry.historyInvalidated = false;
+            entry.history = TaaHistory{};
             return;
         }
 
-        // The buffer written last frame becomes "previous". It is only usable if it was actually written last frame
-        // (the camera was acquired on the immediately preceding frame), nothing recreated it, and no cut invalidated it.
-        const bool acquiredLastFrame = (entry.frameLastAcquired + 1u) == frame;
-        const bool previousValid = !historyRecreated && !entry.historyInvalidated && acquiredLastFrame;
+        entry.history.beginFrame(frame, historyRecreated);
 
-        targets.historyIndex ^= 1u;
-        targets.historyValid = previousValid;
-        entry.historyInvalidated = false;
+        targets.historyIndex = entry.history.getCurrentIndex();
+        targets.historyValid = entry.history.isPreviousValid();
+        targets.historyViewProj = entry.history.getPreviousViewProj();
+        targets.historyExposure = entry.history.getPreviousExposure();
 
-        if (!previousValid && (m_pObjectPool != nullptr) && (m_pStateTracker != nullptr))
+        if (!targets.historyValid && (m_pObjectPool != nullptr) && (m_pStateTracker != nullptr))
         {
             // Its contents are meaningless now, so its next use discards instead of preserving them.
             const Texture* previous = m_pObjectPool->getTexture(targets.getHistoryPrevious());

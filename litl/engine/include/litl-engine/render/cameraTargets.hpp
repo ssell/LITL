@@ -8,6 +8,7 @@
 
 #include "litl-core/enumBitFlags.hpp"
 #include "litl-core/formats/dataFormats.hpp"
+#include "litl-core/math/types.hpp"
 #include "litl-engine/objects/objectHandles.hpp"
 #include "litl-engine/render/renderAttachmentFormats.hpp"
 #include "litl-renderer/enums.hpp"
@@ -182,10 +183,16 @@ namespace litl
         uint8_t historyIndex{ 0u };
 
         /// <summary>
-        /// True if the previous history buffer holds last frame's resolve and may be blended.
-        /// False on the first frame, after a resize or a re-enable, and after invalidateHistory.
+        /// True if the previous history buffer was written last frame and may be blended.
+        /// False on the first frame, after a resize or a re-enable, after invalidateHistory, and if nothing was written (see markHistoryWritten).
         /// </summary>
         bool historyValid{ false };
+
+        /// <summary>
+        /// The unjittered view-projection and the exposure that the previous history buffer was rendered with. Only meaningful if historyValid is set.
+        /// </summary>
+        mat4 historyViewProj{ mat4::identity() };
+        float historyExposure{ 1.0f };
 
         [[nodiscard]] TextureHandle get(CameraTargetId id) const noexcept
         {

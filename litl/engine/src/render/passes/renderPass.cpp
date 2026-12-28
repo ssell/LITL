@@ -177,7 +177,7 @@ namespace litl
             return;
         }
 
-        *colorSource = m_pObjectPool->getTexture(renderView.renderTexture->getColorTextureHandle());
+        *colorSource = m_pObjectPool->getTexture(renderView.finalColor);
         *depthSource = m_pObjectPool->getTexture(renderView.renderTexture->getDepthTextureHandle());
     }
 

@@ -16,6 +16,7 @@
 #include "litl-engine/render/resourceStateTracker.hpp"
 #include "litl-engine/render/renderPassContext.hpp"
 #include "litl-engine/render/renderView.hpp"
+#include "litl-engine/render/taa.hpp"
 #include "litl-engine/render/passes/passType.hpp"
 #include "litl-engine/render/passes/bloomPass.hpp"
 #include "litl-engine/render/passes/compositePass.hpp"
@@ -70,6 +71,7 @@ namespace litl
             uint32_t viewIndex{ 0u };
             uint32_t sourceIndex{ 0u };             // If a shadow view, then this is the ShadowManager index
             uint32_t priority{ 0u };
+            uint32_t renderViewIndex{ constants::uint32_null_index };      // Set by createRenderViews. Null if the view can not be rendered.
         };
 
         /// <summary>
@@ -493,8 +495,9 @@ namespace litl
             updateLightData();
             updateWorldMatrices(frameCommandBuffer);
             gatherPreparedViews(cullingBucket, framePreparedViews);
-            writeViewData(frameCommandBuffer, framePreparedViews, frameRenderViews);
+            createRenderViews(framePreparedViews, frameRenderViews);
             acquireCameraTargets(frameRenderViews, frameData.frameCount);
+            writeViewData(frameCommandBuffer, framePreparedViews, frameRenderViews);
 
             if (!frameRenderViews.empty() && goodToGo())
             {
@@ -769,6 +772,7 @@ namespace litl
         /// Gives every camera view the intermediate targets its features need, sized to its render texture, and releases
         /// targets of cameras that have stopped rendering. Targets are sized to the render texture, not the camera viewport:
         /// passes render into the whole render texture and the viewport is only applied when compositing to the swapchain.
+        /// Also decides which optional passes each view gets. That has to happen before writeViewData, as the TAA jitter is part of the uploaded matrices.
         /// </summary>
         void acquireCameraTargets(std::vector<RenderView>& renderViews, uint32_t frame) noexcept
         {
@@ -799,141 +803,57 @@ namespace litl
 
                 renderView.shadingPath = deferredLighting.supportsView(renderView) ? ShadingPath::Deferred : ShadingPath::Forward;
                 renderView.debugView = (renderView.shadingPath == ShadingPath::Deferred) ? resolvePostProcess(*camera).debugView : DebugView::None;
-                renderView.hasBloom = bloom.supportsView(renderView);           // Depends on debugView
+                renderView.hasTaa = supportsTaa(renderView);                    // Depends on debugView
+
+                if (renderView.hasTaa)
+                {
+                    prepareTaa(renderView, frame);
+                }
+
+                renderView.hasBloom = bloom.supportsView(renderView);           // Depends on debugView and finalColor
             }
 
             cameraTargets.releaseUnused(frame);
         }
 
         /// <summary>
-        /// Gathers the RenderPerPassData and RenderInstanceData for each view and uploads it to the GPU.
-        /// RenderViews are returned out which point to the appropriate location into each buffer for each view.
-        /// Note that the ordering of the output RenderViews is draw order (based on camera priority if present).
+        /// Will the view be resolved by TAA this frame? Always false for now, as there is no pass yet that does so.
         /// </summary>
-        void writeViewData(CommandBufferHandle commandBufferHandle, std::span<PreparedView const> preparedViews, std::vector<RenderView>& renderViews) noexcept
+        [[nodiscard]] bool supportsTaa([[maybe_unused]] RenderView const& renderView) const noexcept
+        {
+            return false;
+        }
+
+        void prepareTaa(RenderView& renderView, uint32_t frame) noexcept
+        {
+            const CameraTargets& targets = *renderView.targets;
+
+            renderView.taa.jitter = getTaaJitter(frame);
+            renderView.taa.historyValid = targets.historyValid;
+
+            if (targets.historyValid)
+            {
+                renderView.taa.reprojection = getReprojectionMatrix(renderView.view.viewProjMat, targets.historyViewProj);
+                renderView.taa.historyExposureScale = renderView.exposure / targets.historyExposure;
+            }
+
+            renderView.finalColor = targets.getHistoryCurrent();
+        }
+
+        /// <summary>
+        /// Creates a RenderView for each view that can be rendered, in the same order. Their buffer addresses are not set until writeViewData.
+        /// </summary>
+        void createRenderViews(std::span<PreparedView> preparedViews, std::vector<RenderView>& renderViews) noexcept
         {
             renderViews.clear();
-
-            if (preparedViews.empty())
-            {
-                return;
-            }
-
-            // -----------------------------------------------------------------------------
-            // CPU-side RenderPerPassData and RenderInstanceData arrays
-
-            passDataScratch.clear();
-            instanceDataScratch.clear();
-
-            for (const auto& preparedView : preparedViews)
-            {
-                LITL_ASSERT_MSG(preparedView.viewIndex == passDataScratch.size(), "Mismatch between preparedView.viewIndex and passData.size", );
-                LITL_ASSERT_MSG(preparedView.opaque.instanceBase == instanceDataScratch.size(), "Mismatch between preparedView.opaque.instanceBase and instanceDataScratch.size", );
-
-                RenderPerPassData perPassData;
-                bool perPassDataError = false;
-
-                if ((preparedView.type == RenderViewType::Camera) || (preparedView.type == RenderViewType::DepthOnly))
-                {
-                    if (preparedView.camera != nullptr)
-                    {
-                        perPassData.viewMatrix = preparedView.camera->getViewMatrix();
-                        perPassData.projMatrix = preparedView.camera->getProjectionMatrix();
-                        perPassData.viewProjMatrix = preparedView.camera->getViewProjectionMatrix();
-                        perPassData.cameraPosition = vec4(preparedView.camera->getWorldPosition());
-                        perPassData.shadowDataAddr = shadowManager->getCameraShadowDataAddress(preparedView.sourceIndex);
-                        perPassData.exposure = resolveExposure(*preparedView.camera);
-
-                        const vec2 viewportSize = resolveViewportSize(*preparedView.camera);
-                        perPassData.viewportSize = viewportSize;
-                        perPassData.invViewportSize = vec2(1.0f / viewportSize.x(), 1.0f / viewportSize.y());
-                    }
-                    else
-                    {
-                        logError("Null camera provided while building prepared views.");
-                        perPassDataError = true;
-                    }
-                }
-                else if (preparedView.type == RenderViewType::Shadow)
-                {
-                    const auto* shadowView = shadowManager->getShadowView(preparedView.sourceIndex);
-
-                    if (shadowView != nullptr)
-                    {
-                        perPassData.viewMatrix = shadowView->viewMatrix;
-                        perPassData.projMatrix = shadowView->projMatrix;
-                        perPassData.viewProjMatrix = shadowView->viewProjMatrix;
-                        perPassData.cameraPosition = vec4(shadowView->eyePosition);
-                    }
-                    else
-                    {
-                        logError("Failed to retrieve ShadowView at index ", preparedView.sourceIndex, " while building prepared views.");
-                        perPassDataError = true;
-                    }
-                }
-                else
-                {
-                    logError("PreparedView with unhandled type of ", static_cast<uint32_t>(preparedView.type), " found while building RenderPerPassData.");
-                    perPassDataError = true;
-                }
-
-                if (!perPassDataError)
-                {
-                    // Inverted from the exact matrices the GPU rasterizes with, so that reconstructing a position from depth is a true round trip.
-                    perPassData.invViewMatrix = perPassData.viewMatrix.inverted();
-                    perPassData.invProjMatrix = perPassData.projMatrix.inverted();
-                    perPassData.invViewProjMatrix = perPassData.viewProjMatrix.inverted();
-
-                    passDataScratch.push_back(perPassData);
-                }
-                else
-                {
-                    passDataScratch.emplace_back();         // Maintain indexing
-                }
-
-                for (const auto& opaqueEntity : preparedView.opaque.entities)
-                {
-                    instanceDataScratch.push_back(RenderInstanceData{
-                        .gpuIndex = sceneView->getGpuBufferIndex(opaqueEntity.entity),
-                        .materialSlot = resolveMaterialSlot(opaqueEntity)
-                    });
-                }
-
-                for (const auto& transparentEntity : preparedView.transparent.entities)
-                {
-                    instanceDataScratch.push_back(RenderInstanceData{
-                        .gpuIndex = sceneView->getGpuBufferIndex(transparentEntity.entity),
-                        .materialSlot = resolveMaterialSlot(transparentEntity)
-                    });
-                }
-            }
-
-            // -----------------------------------------------------------------------------
-            // Upload buffers
-
-            const uint64_t passDataAddr = uploadFrameBuffer(commandBufferHandle, passData.handle, generic_as_byte_span(passDataScratch.data(), passDataScratch.size() * sizeof(RenderPerPassData)), passDataScratch.size());
-            const uint64_t instanceDataAddr = uploadFrameBuffer(commandBufferHandle, instanceData.handle, generic_as_byte_span(instanceDataScratch.data(), instanceDataScratch.size() * sizeof(RenderInstanceData)), instanceDataScratch.size());
-
-            if ((passDataAddr == 0ull) || (instanceDataAddr == 0ull))
-            {
-                // Leave renderViews empty. Caller falls back to the swapchain clear.
-                return;
-            }
-
-            // -----------------------------------------------------------------------------
-            // Hand out the per-view buffer addresses
-
             renderViews.reserve(preparedViews.size());
 
-            for (const auto& preparedView : preparedViews)
+            for (auto& preparedView : preparedViews)
             {
                 RenderView renderView{
                     .renderTexture = (preparedView.camera != nullptr) ? objectPool->getRenderTexture(preparedView.camera->getRenderTextureHandle()) : nullptr,
                     .sortedOpaqueEntities = preparedView.opaque.entities,
                     .sortedTransparentEntities = preparedView.transparent.entities,
-                    .perPassDataAddr = passDataAddr + (preparedView.viewIndex * sizeof(RenderPerPassData)),
-                    .opaqueInstanceDataAddr = instanceDataAddr + (preparedView.opaque.instanceBase * sizeof(RenderInstanceData)),
-                    .transparentInstanceDataAddr = instanceDataAddr + (preparedView.transparent.instanceBase * sizeof(RenderInstanceData)),
                     .type = preparedView.type,
                     .priority = preparedView.priority,
                     .camera = (preparedView.camera != nullptr) ? preparedView.camera->getHandle() : CameraHandle{}
@@ -994,7 +914,120 @@ namespace litl
                     continue;
                 }
 
+                if (renderView.renderTexture != nullptr)
+                {
+                    renderView.finalColor = renderView.renderTexture->getColorTextureHandle();
+                }
+
+                preparedView.renderViewIndex = static_cast<uint32_t>(renderViews.size());
                 renderViews.push_back(renderView);
+            }
+        }
+
+        /// <summary>
+        /// Gathers the RenderPerPassData and RenderInstanceData for each view, uploads it to the GPU, and points the RenderViews to it.
+        /// Afterwards the RenderViews are in draw order (based on camera priority if present), so PreparedView::renderViewIndex is no longer valid.
+        /// </summary>
+        void writeViewData(CommandBufferHandle commandBufferHandle, std::span<PreparedView const> preparedViews, std::vector<RenderView>& renderViews) noexcept
+        {
+            if (renderViews.empty())
+            {
+                return;
+            }
+
+            // -----------------------------------------------------------------------------
+            // CPU-side RenderPerPassData and RenderInstanceData arrays
+
+            passDataScratch.clear();
+            instanceDataScratch.clear();
+
+            for (const auto& preparedView : preparedViews)
+            {
+                LITL_ASSERT_MSG(preparedView.viewIndex == passDataScratch.size(), "Mismatch between preparedView.viewIndex and passData.size", );
+                LITL_ASSERT_MSG(preparedView.opaque.instanceBase == instanceDataScratch.size(), "Mismatch between preparedView.opaque.instanceBase and instanceDataScratch.size", );
+
+                if (preparedView.renderViewIndex != constants::uint32_null_index)
+                {
+                    const RenderView& renderView = renderViews[preparedView.renderViewIndex];
+
+                    RenderPerPassData perPassData{};
+                    perPassData.viewMatrix = renderView.view.viewMat;
+                    perPassData.projMatrix = renderView.view.projMat;
+                    perPassData.viewProjMatrix = renderView.view.viewProjMat;
+                    perPassData.cameraPosition = vec4(renderView.view.position);
+                    perPassData.exposure = renderView.exposure;
+
+                    if (preparedView.type != RenderViewType::Shadow)
+                    {
+                        perPassData.shadowDataAddr = shadowManager->getCameraShadowDataAddress(preparedView.sourceIndex);
+
+                        const vec2 viewportSize = resolveViewportSize(*preparedView.camera);
+                        perPassData.viewportSize = viewportSize;
+                        perPassData.invViewportSize = vec2(1.0f / viewportSize.x(), 1.0f / viewportSize.y());
+
+                        if (renderView.hasTaa)
+                        {
+                            perPassData.projMatrix = jitterProjection(renderView.view.projMat, renderView.taa.jitter, viewportSize);
+                            perPassData.viewProjMatrix = perPassData.projMatrix * perPassData.viewMatrix;
+                        }
+                    }
+
+                    // Inverted from the exact matrices the GPU rasterizes with, so that reconstructing a position from depth is a true round trip.
+                    perPassData.invViewMatrix = perPassData.viewMatrix.inverted();
+                    perPassData.invProjMatrix = perPassData.projMatrix.inverted();
+                    perPassData.invViewProjMatrix = perPassData.viewProjMatrix.inverted();
+
+                    passDataScratch.push_back(perPassData);
+                }
+                else
+                {
+                    passDataScratch.emplace_back();         // Maintain indexing
+                }
+
+                for (const auto& opaqueEntity : preparedView.opaque.entities)
+                {
+                    instanceDataScratch.push_back(RenderInstanceData{
+                        .gpuIndex = sceneView->getGpuBufferIndex(opaqueEntity.entity),
+                        .materialSlot = resolveMaterialSlot(opaqueEntity)
+                    });
+                }
+
+                for (const auto& transparentEntity : preparedView.transparent.entities)
+                {
+                    instanceDataScratch.push_back(RenderInstanceData{
+                        .gpuIndex = sceneView->getGpuBufferIndex(transparentEntity.entity),
+                        .materialSlot = resolveMaterialSlot(transparentEntity)
+                    });
+                }
+            }
+
+            // -----------------------------------------------------------------------------
+            // Upload buffers
+
+            const uint64_t passDataAddr = uploadFrameBuffer(commandBufferHandle, passData.handle, generic_as_byte_span(passDataScratch.data(), passDataScratch.size() * sizeof(RenderPerPassData)), passDataScratch.size());
+            const uint64_t instanceDataAddr = uploadFrameBuffer(commandBufferHandle, instanceData.handle, generic_as_byte_span(instanceDataScratch.data(), instanceDataScratch.size() * sizeof(RenderInstanceData)), instanceDataScratch.size());
+
+            if ((passDataAddr == 0ull) || (instanceDataAddr == 0ull))
+            {
+                // Nothing can be drawn. Caller falls back to the swapchain clear.
+                renderViews.clear();
+                return;
+            }
+
+            // -----------------------------------------------------------------------------
+            // Hand out the per-view buffer addresses
+
+            for (const auto& preparedView : preparedViews)
+            {
+                if (preparedView.renderViewIndex == constants::uint32_null_index)
+                {
+                    continue;
+                }
+
+                RenderView& renderView = renderViews[preparedView.renderViewIndex];
+                renderView.perPassDataAddr = passDataAddr + (preparedView.viewIndex * sizeof(RenderPerPassData));
+                renderView.opaqueInstanceDataAddr = instanceDataAddr + (preparedView.opaque.instanceBase * sizeof(RenderInstanceData));
+                renderView.transparentInstanceDataAddr = instanceDataAddr + (preparedView.transparent.instanceBase * sizeof(RenderInstanceData));
             }
 
             // Sort from lower priority to high

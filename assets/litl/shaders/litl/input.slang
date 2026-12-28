@@ -22,6 +22,7 @@ public struct PerFrameData
 };
 
 // Maps to RenderPerPassData in litl-engine/render/renderStructs.hpp
+// With TAA, the projection is jittered, and with it every matrix that contains it. Those are what the depth buffer was drawn with.
 public struct PerPassData
 {
     public float4x4 view;

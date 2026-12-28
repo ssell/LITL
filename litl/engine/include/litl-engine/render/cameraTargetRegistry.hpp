@@ -7,6 +7,7 @@
 #include "litl-engine/constants.hpp"
 #include "litl-engine/objects/objectHandles.hpp"
 #include "litl-engine/render/cameraTargets.hpp"
+#include "litl-engine/render/taa.hpp"
 
 namespace litl
 {
@@ -65,6 +66,12 @@ namespace litl
         void invalidateHistory(CameraHandle camera) noexcept;
 
         /// <summary>
+        /// Tells that the camera's current history buffer was written this frame, and what it was rendered with. The history is only valid next frame if this is called.
+        /// </summary>
+        /// <param name="viewProj">Without jitter.</param>
+        void markHistoryWritten(CameraHandle camera, mat4 const& viewProj, float exposure) noexcept;
+
+        /// <summary>
         /// Returns the camera's targets as of its last acquire, or nullptr.
         /// </summary>
         [[nodiscard]] CameraTargets const* find(CameraHandle camera) const noexcept;
@@ -87,7 +94,7 @@ namespace litl
             CameraTargets targets{};
             uint32_t frameLastAcquired{ 0u };
             bool active{ false };
-            bool historyInvalidated{ false };
+            TaaHistory history{};
         };
 
         [[nodiscard]] Entry* findEntry(CameraHandle camera) noexcept;

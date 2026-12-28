@@ -38,8 +38,9 @@ PreRender systems
 Render
     RenderManager::onRender
         sort      → per-view entity lists (opaque by material/mesh, transparent back-to-front)
-        upload    → PerFrameData, world matrices, PerPassData[], InstanceData[]
-        targets   → acquire each camera view's CameraTargets
+        upload    → PerFrameData, world matrices
+        views     → create the RenderViews, acquire CameraTargets, decide which passes each view gets
+        upload    → PerPassData[], InstanceData[]
         passes    → Shadow → DepthOnly → GBuffer → DeferredLighting → ForwardOpaque → ForwardTransparent → Bloom → Composite
                     (all inside a "Frame" GPU timestamp scope, one nested scope per pass)
 ```
@@ -62,7 +63,7 @@ A *view* is one thing being rendered from one point of view. There are three kin
 |-------|--------|----------|-------|
 | Culling | `CullView` | `CullingSystem::prepare` | frustum, camera (or null), `sourceIndex`, `CullViewType`, `wantsTransparent` |
 | Layout | `PreparedView` (internal) | `RenderManager::gatherPreparedViews` | `RenderViewType`, entity spans, `viewIndex`, instance-buffer offsets, priority |
-| Drawing | `RenderView` | `RenderManager::writeViewData` | `ResolvedView`, render target, sorted entity spans, per-view buffer addresses, shadow bias |
+| Drawing | `RenderView` | `RenderManager::createRenderViews` | `ResolvedView`, render target, sorted entity spans, per-view buffer addresses, shadow bias |
 
 `sourceIndex` is how a view finds its origin again. For a camera it is the camera's slot in `SceneView::getCameras()`. For a shadow view it is the index into `ShadowManager::getShadowViews()`.
 
@@ -92,10 +93,18 @@ Beyond its `RenderTexture` (scene color + depth), a `Camera` view may own **inte
 
 - **Which targets** a camera gets is decided by its `CameraFeatureFlag`s (`Deferred`, `ObjectMotion`, `Ssao`, `Bloom`, `Taa`) via `getTargetsForFeatures`. Disabling a feature releases its targets; a camera with no features owns none. Features are off by default and set with `Camera::enableFeature`.
 - **Size** follows the camera's render texture (not its viewport), shifted by each target's `extentShift` (half-res targets round up).
-- **Lifetime**: `RenderManager::onRender` calls `acquire` for each `Camera` view after `writeViewData` and sets `RenderView::targets`; `DepthOnly` and `Shadow` views get none. Targets of a camera that stops rendering are released after a grace period (60 frames). `ObjectPool::destroyCamera` releases them immediately.
+- **Lifetime**: `RenderManager::onRender` calls `acquire` for each `Camera` view between `createRenderViews` and `writeViewData`, and sets `RenderView::targets`; `DepthOnly` and `Shadow` views get none. Targets of a camera that stops rendering are released after a grace period (60 frames). `ObjectPool::destroyCamera` releases them immediately.
 - **G-buffer**: `GBufferTargets` lists the G-buffer targets in `SV_Target` order. The targets a `Deferred` camera owns, the attachments of the G-buffer pass, and its pipeline formats (`getGBufferRenderFormats`) all come from that list and the descriptor table, so they can't disagree.
 - **Resources**: each target is an engine `Texture` in the `ObjectPool`, in the texture table, and tracked by the `RenderManager`'s `ResourceStateTracker`. A resize goes through `Texture::resize`, which keeps the table slot but swaps the underlying resource, so the registry re-tracks it.
-- **TAA history**: `historyIndex` flips every frame the camera is acquired, and `historyValid` says whether the previous buffer holds last frame's result. It is false after creation, resize, a skipped frame, or `RenderManager::invalidateCameraHistory` (camera cuts).
+- **TAA history**: `historyIndex` flips every frame the camera is acquired, and `historyValid` says whether the previous buffer was written last frame, which the registry only knows if `markHistoryWritten` is called. It is false after creation, resize, a skipped frame, a frame that did not write it, or `RenderManager::invalidateCameraHistory` (camera cuts). `historyViewProj` and `historyExposure` are what it was rendered with.
+
+**TAA groundwork.** There is no TAA pass yet, so `RenderView::hasTaa` is always false. What it will use is in place (`taa.hpp`):
+
+- **Per-view decisions come first.** `acquireCameraTargets` decides the shading path, debug view, TAA and bloom of each view before `writeViewData` uploads its `RenderPerPassData`, because the jitter is part of those matrices.
+- **Jitter** (`getTaaJitter`, 8 Halton samples) is only applied to the projection in `RenderPerPassData`, and so also to the inverse matrices there. `Camera`, `ResolvedView`, culling and shadows stay unjittered.
+- **Reprojection** is one matrix (`RenderView::taa.reprojection`), from the clip space of this frame to that of the previous one. Both sides are unjittered, so a still camera maps every pixel exactly onto itself.
+- **Exposure**: the history is already exposed, so it has to be multiplied by `historyExposureScale` if the EV100 changed.
+- **`RenderView::finalColor`** is what `BloomPass` and `CompositePass` read: the scene color of the render texture, or the TAA result if there is one. Passes that draw into the scene use the render texture.
 
 Passes read targets through `RenderView::targets` each frame and never keep the handles. Two `Camera` views sharing one render texture would share nothing here (each camera has its own targets, sized to the whole texture); that setup is not supported once the deferred path lands.
 
@@ -541,7 +550,7 @@ Anything the CPU writes every frame lives in a `GpuBufferingStrategy::Frame` buf
 
 ### Decide before Render
 
-Views, shadow allocations, cascade fits, and light lists are all fixed before the `Render` callback. Passes only read them. Adding a new kind of view means adding it in `PreRender` (for culling) and teaching `writeViewData` how to fill its `RenderPerPassData` and `ResolvedView`.
+Views, shadow allocations, cascade fits, and light lists are all fixed before the `Render` callback. Passes only read them. Adding a new kind of view means adding it in `PreRender` (for culling) and teaching `createRenderViews` how to fill its `ResolvedView`, and `writeViewData` its `RenderPerPassData`.
 
 ---
 

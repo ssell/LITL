@@ -54,7 +54,7 @@ namespace litl
                (view.debugView == DebugView::None) &&
                (view.bloom.intensity > 0.0f) &&
                (view.renderTexture != nullptr) &&
-               view.renderTexture->getColorTextureHandle().isValid() &&
+               view.finalColor.isValid() &&
                ensurePipelineExists();
     }
 
@@ -83,7 +83,7 @@ namespace litl
     {
         // Only what the first dispatch needs. recordView issues the barriers of the ones after it.
         setUses(
-            resolveTextureResource(view.renderTexture->getColorTextureHandle()), 0u,
+            resolveTextureResource(view.finalColor), 0u,
             resolveTextureResource(view.targets->get(CameraTargetId::BloomChain)), 0u,
             PassResourceAccess::StorageWrite);
 

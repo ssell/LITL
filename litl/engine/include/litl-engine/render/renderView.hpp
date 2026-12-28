@@ -53,10 +53,28 @@ namespace litl
         [[nodiscard]] static ResolvedView fromShadowView(ShadowView const& view) noexcept;
     };
 
+    /// <summary>
+    /// What a view needs to jitter its image and to blend it with that of the previous frame.
+    /// </summary>
+    struct TaaViewData
+    {
+        vec2 jitter{ vec2::zero() };                    // Pixels
+        mat4 reprojection{ mat4::identity() };          // Clip space of this frame to that of the previous one, both without jitter
+        float historyExposureScale{ 1.0f };             // Multiply the history with this, as it was written with the exposure of the previous frame
+        bool historyValid{ false };                     // If not set, then there is no history to blend with
+    };
+
     struct RenderView
     {
         ResolvedView view{};
         RenderTexture* renderTexture{ nullptr };
+
+        /// <summary>
+        /// The scene color that BloomPass and CompositePass read: that of the render texture, or the TAA result if hasTaa is set.
+        /// Every pass before them draws into the render texture. Invalid if the view has no color.
+        /// </summary>
+        TextureHandle finalColor{};
+
         TextureHandle depthTargetOverrideHandle{};
         uint32_t depthTargetOverrideLayer{ 0u };
         std::span<RenderableEntity const> sortedOpaqueEntities{};
@@ -113,6 +131,17 @@ namespace litl
         /// See BloomPass::supportsView.
         /// </summary>
         bool hasBloom{ false };
+
+        /// <summary>
+        /// Decided once per frame by the RenderManager, before the RenderPerPassData is written. The matrices in there are jittered if this is set,
+        /// but the ones in ResolvedView never are. Jitter without a TAA resolve would make the image shake.
+        /// </summary>
+        bool hasTaa{ false };
+
+        /// <summary>
+        /// Only used if hasTaa is set.
+        /// </summary>
+        TaaViewData taa{};
 
         /// <summary>
         /// The clear color as it is written to scene color. The background is exposed like everything drawn on top of it.
