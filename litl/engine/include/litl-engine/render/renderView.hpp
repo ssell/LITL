@@ -99,6 +99,11 @@ namespace litl
         VignetteSettings vignette{};
 
         /// <summary>
+        /// Only used if hasSsao is set.
+        /// </summary>
+        SsaoSettings ssao{};
+
+        /// <summary>
         /// Only used if hasBloom is set.
         /// </summary>
         BloomSettings bloom{};
@@ -125,6 +130,12 @@ namespace litl
         /// nothing is drawn on top of it, and it is not tone mapped.
         /// </summary>
         DebugView debugView{ DebugView::None };
+
+        /// <summary>
+        /// Will be decided once per frame by the RenderManager, so that DeferredLightingPass only reads the SSAO targets in frames that they are written.
+        /// Always false for now, as there is no pass that writes them yet.
+        /// </summary>
+        bool hasSsao{ false };
 
         /// <summary>
         /// Decided once per frame by the RenderManager, so that CompositePass only reads the BloomChain in frames that BloomPass writes it.

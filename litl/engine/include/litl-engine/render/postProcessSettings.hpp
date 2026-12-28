@@ -43,6 +43,27 @@ namespace litl
         float radius{ 0.7f };
     };
 
+    /// <summary>
+    /// Screen-space ambient occlusion: darkens the ambient light in corners and where surfaces touch. Direct light is not affected.
+    /// Only used by cameras with CameraFeatureFlagBits::Ssao, which is what turns it on, and only on the Deferred shading path.
+    /// </summary>
+    struct SsaoSettings
+    {
+        static constexpr float MinRadius = 0.01f;
+        static constexpr float MaxRadius = 10.0f;
+        static constexpr float MaxIntensity = 4.0f;
+
+        /// <summary>
+        /// How far away a surface can be and still block ambient light, in world units. On the range [MinRadius, MaxRadius].
+        /// </summary>
+        float radius{ 0.5f };
+
+        /// <summary>
+        /// The power that the visibility is raised to. 0 has no effect, 1 is as calculated, and higher is darker. On the range [0, MaxIntensity].
+        /// </summary>
+        float intensity{ 1.0f };
+    };
+
     struct VignetteSettings
     {
         /// <summary>
@@ -84,6 +105,11 @@ namespace litl
         /// The scene brightness to expose for. On the range [MinEV100, MaxEV100]. See exposureFromEV100.
         /// </summary>
         float ev100{ NeutralEV100 };
+
+        /// <summary>
+        /// Settings for the screen-space ambient occlusion. It is applied while shading and not afterwards, but is set per camera like the rest.
+        /// </summary>
+        SsaoSettings ssao{};
 
         /// <summary>
         /// Settings for the bloom post-process effect.

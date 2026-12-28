@@ -21,6 +21,7 @@ namespace litl
         Emissive = 6u,          // As stored, so already exposed
         LinearDepth = 7u,       // Near = white
         CascadeIndex = 8u,      // Red, green, blue, yellow. Gray = beyond the last cascade, or no shadows.
+        Ssao = 9u,              // Screen-space ambient occlusion, without that of the material. White = not occluded, or no SSAO.
         Count
     };
 
@@ -40,6 +41,7 @@ namespace litl
         case DebugView::Emissive:       return "Emissive";
         case DebugView::LinearDepth:    return "LinearDepth";
         case DebugView::CascadeIndex:   return "CascadeIndex";
+        case DebugView::Ssao:           return "Ssao";
         default:                        return "Unknown";
         }
     }

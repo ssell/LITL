@@ -17,6 +17,7 @@ static const uint DebugViewOcclusion = 5;
 static const uint DebugViewEmissive = 6;
 static const uint DebugViewLinearDepth = 7;
 static const uint DebugViewCascadeIndex = 8;
+static const uint DebugViewSsao = 9;
 
 static const float DEBUG_DEPTH_RANGE = 30.0f;       // View depth that is shown as black
 
@@ -62,7 +63,7 @@ float3 getCascadeDebugColor(in SurfaceData surface, in ShadowInputs shadow)
  * The value to show for a debug view. CompositePass does not tone map it, but does encode it to sRGB.
  * Values that are not colors are decoded first to cancel that out, so a stored 0.5 shows up as 0.5 (128) on screen.
  */
-float3 getDebugColor(uint debugView, in SurfaceData surface, float3 emissive, in ShadowInputs shadow)
+float3 getDebugColor(uint debugView, in SurfaceData surface, float3 emissive, float ssao, in ShadowInputs shadow)
 {
     switch (debugView)
     {
@@ -74,6 +75,7 @@ float3 getDebugColor(uint debugView, in SurfaceData surface, float3 emissive, in
     case DebugViewEmissive:         return emissive;
     case DebugViewLinearDepth:      return sRGBToLinear(float3(1.0f - saturate(shadow.viewDepth / DEBUG_DEPTH_RANGE)));
     case DebugViewCascadeIndex:     return getCascadeDebugColor(surface, shadow);
+    case DebugViewSsao:             return sRGBToLinear(float3(ssao));
     default:                        return float3(0.0f);
     }
 }
@@ -110,10 +112,11 @@ void computeMain(uint3 id: SV_DispatchThreadID)
     shadowInput.viewDepth = reconstructViewDepth(depth, _pc.passData);
 
     const float3 emissive = g_GBuffer3.Load(texel);         // Already exposed
+    const float ssao = 1.0f;                                // Not calculated yet
 
     if (_pc.args.debugView != DebugViewNone)
     {
-        g_Output[pixel] = float4(getDebugColor(_pc.args.debugView, surface, emissive, shadowInput), 1.0f);
+        g_Output[pixel] = float4(getDebugColor(_pc.args.debugView, surface, emissive, ssao, shadowInput), 1.0f);
         return;
     }
 

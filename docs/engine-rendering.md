@@ -179,7 +179,7 @@ Push constants survive pipeline binds because every pipeline layout shares the s
 
 Transparents are drawn on top in both. A camera opts in with `enableFeature(CameraFeatureFlagBits::Deferred)`, which can be toggled at any time. It still renders forward while `DeferredLightingPass::supportsView` is false: until the lighting shader has loaded, or if the color format of its render texture cannot be a storage image (sRGB, BGRA8; logged once).
 
-**Debug views.** `PostProcessSettings::debugView` of a camera makes `DeferredLightingPass` write one part of the surface instead of shading it: base color, normal, roughness, metallic, occlusion, emissive, linear depth, or shadow cascade. See `DebugView` in `debugView.hpp`.
+**Debug views.** `PostProcessSettings::debugView` of a camera makes `DeferredLightingPass` write one part of the surface instead of shading it: base color, normal, roughness, metallic, occlusion, emissive, linear depth, shadow cascade, or SSAO (all white for now). See `DebugView` in `debugView.hpp`.
 
 - They only affect cameras on the deferred path. `RenderView::debugView` is `None` for all others.
 - The forward passes skip the view, so forward-only and transparent entities are not shown. The background is black.
@@ -267,11 +267,11 @@ Camera render textures use the *scene* formats, `RenderManager::getSceneRenderFo
 shader color ─► × exposure ─► scene color (HDR) ─► TAA ─► bloom ─► tone map ─► vignette ─► (sRGB encode, if the swapchain is not an _SRGB format) ─► swapchain
 ```
 
-The defaults come from `EngineConfiguration::postProcess`, a `PostProcessSettings` (`postProcessSettings.hpp`): tone mapper, EV100, bloom, vignette and debug view.
+The defaults come from `EngineConfiguration::postProcess`, a `PostProcessSettings` (`postProcessSettings.hpp`): tone mapper, EV100, SSAO, bloom, vignette and debug view.
 
 A camera can have its own through `CameraDescriptor::postProcess` or `Camera::setPostProcessSettings`, which can be called at any time. They replace the defaults as a whole. To change a single value, start from `RenderManager::getPostProcessSettings(camera)`, which returns whichever of the two is in use.
 
-`RenderManager` resolves the settings of each view once per frame into `RenderView` (`exposure`, `toneMapper`, `bloom`, `vignette`, `debugView`, `hasBloom`) and `RenderPerPassData::exposure`.
+`RenderManager` resolves the settings of each view once per frame into `RenderView` (`exposure`, `toneMapper`, `ssao`, `bloom`, `vignette`, `debugView`, `hasBloom`) and `RenderPerPassData::exposure`.
 
 **EV100** describes how bright the scene is that the camera is set up for, on a log2 scale: every step up is a scene twice as bright, and halves the exposure.
 
@@ -305,6 +305,8 @@ The value is `RenderPerPassData::exposure`, filled per view by `RenderManager`. 
 | `roundness` | follows the shape of the viewport | a circle on screen |
 
 The corners always get the full intensity, whatever the shape. `getVignetteScale` calculates the shape on the CPU from the aspect ratio of the viewport on screen, not that of the render texture.
+
+**SSAO.** Not calculated yet, so `RenderView::hasSsao` is always false. `SsaoSettings` holds the `radius` (world units) and `intensity` it will use, and `CameraFeatureFlagBits::Ssao` will turn it on for a camera. For now, that flag only allocates its targets.
 
 **Bloom.** `BloomSettings` holds the `intensity` and `radius`, and `CameraFeatureFlagBits::Bloom` is what turns it on for a camera. `BloomPass` leaves the blurred scene in mip 0 of the `BloomChain`, and `CompositePass` shows `lerp(scene color, bloom, intensity)`, before tone mapping. That is a blend as well: bloom spreads light without adding any, so high intensities blur the image instead of making it brighter.
 
