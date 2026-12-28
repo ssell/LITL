@@ -15,7 +15,8 @@ namespace litl
         enum class BloomMode : uint32_t
         {
             DownsampleScene = 0u,       // Scene color to the first mip. Also removes invalid values and suppresses fireflies.
-            Downsample = 1u             // Mip to mip
+            Downsample = 1u,            // Mip to the next smaller mip
+            Upsample = 2u               // Mip into the next larger mip, blended with what is there
         };
 
         // Must match BloomArgs in bloom.slang
@@ -26,11 +27,13 @@ namespace litl
             float sourceTexelWidth{ 0.0f };
             float sourceTexelHeight{ 0.0f };
             BloomMode mode{ BloomMode::Downsample };
+            float radius{ 0.0f };           // Only used by Upsample
         };
 
-        static_assert(sizeof(BloomArgs) == 20u);
+        static_assert(sizeof(BloomArgs) == 24u);
         static_assert(offsetof(BloomArgs, sourceTexelWidth) == 8u);
         static_assert(offsetof(BloomArgs, mode) == 16u);
+        static_assert(offsetof(BloomArgs, radius) == 20u);
         static_assert(offsetof(ComputePushConstants<BloomArgs>, perPassArgs) == 16u);
 
         [[nodiscard]] constexpr uint32_t getMipExtent(uint32_t extent, uint32_t mip) noexcept
@@ -53,7 +56,7 @@ namespace litl
                view.renderTexture->getColorTextureHandle().isValid();
     }
 
-    void BloomPass::setUses(TextureResourceHandle source, uint32_t sourceMip, TextureResourceHandle output, uint32_t outputMip) noexcept
+    void BloomPass::setUses(TextureResourceHandle source, uint32_t sourceMip, TextureResourceHandle output, uint32_t outputMip, PassResourceAccess outputAccess) noexcept
     {
         m_uses[SourceIndex] = PassResourceUse{
             .texture = source,
@@ -63,9 +66,9 @@ namespace litl
 
         m_uses[OutputIndex] = PassResourceUse{
             .texture = output,
-            .access = PassResourceAccess::StorageWrite,
+            .access = outputAccess,
             .mipLevel = outputMip,
-            .discard = true         // Every pixel is written
+            .discard = (outputAccess == PassResourceAccess::StorageWrite)       // Every pixel is written
         };
     }
 
@@ -74,7 +77,8 @@ namespace litl
         // Only what the first dispatch needs. recordView issues the barriers of the ones after it.
         setUses(
             resolveTextureResource(view.renderTexture->getColorTextureHandle()), 0u,
-            resolveTextureResource(view.targets->get(CameraTargetId::BloomChain)), 0u);
+            resolveTextureResource(view.targets->get(CameraTargetId::BloomChain)), 0u,
+            PassResourceAccess::StorageWrite);
 
         return m_uses;
     }
@@ -94,19 +98,15 @@ namespace litl
         const uint32_t mipCount = getBloomMipCount(chainHeight, chain->getDescriptor().textureInfo.mipLevels);
 
         // The whole render texture, not the camera viewport: the viewport is only applied by CompositePass.
-        uint32_t sourceWidth = view.renderTexture->getWidth();
-        uint32_t sourceHeight = view.renderTexture->getHeight();
+        const uint32_t sceneWidth = view.renderTexture->getWidth();
+        const uint32_t sceneHeight = view.renderTexture->getHeight();
 
-        for (uint32_t mip = 0u; mip < mipCount; ++mip)
+        // Records one dispatch for the textures and mips in m_uses.
+        const auto dispatchMip = [&](BloomMode mode, uint32_t sourceWidth, uint32_t sourceHeight) noexcept -> bool
         {
-            if (mip > 0u)
-            {
-                setUses(chainResource, mip - 1u, chainResource, mip);
-                issueBarriers(context, m_uses);
-            }
-
-            const uint32_t outputWidth = getMipExtent(chainWidth, mip);
-            const uint32_t outputHeight = getMipExtent(chainHeight, mip);
+            const uint32_t outputMip = m_uses[OutputIndex].mipLevel;
+            const uint32_t outputWidth = getMipExtent(chainWidth, outputMip);
+            const uint32_t outputHeight = getMipExtent(chainHeight, outputMip);
 
             bool ready = bindTexture(commandBuffer, m_uses[SourceIndex].texture, "g_Source"_sid, TextureBindingView{
                 .kind = TextureViewKind::MipSampled,
@@ -116,7 +116,7 @@ namespace litl
 
             ready &= bindTexture(commandBuffer, m_uses[OutputIndex].texture, "g_Output"_sid, TextureBindingView{
                 .kind = TextureViewKind::MipStorage,
-                .index = m_uses[OutputIndex].mipLevel,
+                .index = outputMip,
                 .layout = ImageLayoutType::General
             });
 
@@ -128,19 +128,46 @@ namespace litl
                     .outputHeight = outputHeight,
                     .sourceTexelWidth = 1.0f / static_cast<float>(std::max(sourceWidth, 1u)),
                     .sourceTexelHeight = 1.0f / static_cast<float>(std::max(sourceHeight, 1u)),
-                    .mode = (mip == 0u) ? BloomMode::DownsampleScene : BloomMode::Downsample
+                    .mode = mode,
+                    .radius = view.bloom.radius
                 }
             });
 
-            if (!ready)
+            if (ready)
             {
-                return;     // Each mip is made from the one before it
+                dispatch2D(commandBuffer, outputWidth, outputHeight);
             }
 
-            dispatch2D(commandBuffer, outputWidth, outputHeight);
+            return ready;
+        };
 
-            sourceWidth = outputWidth;
-            sourceHeight = outputHeight;
+        // Each mip is made from the one before it, so nothing after a failed dispatch would be valid.
+        // The barriers of the first dispatch were already issued for declareResources.
+        if (!dispatchMip(BloomMode::DownsampleScene, sceneWidth, sceneHeight))
+        {
+            return;
+        }
+
+        for (uint32_t mip = 1u; mip < mipCount; ++mip)
+        {
+            setUses(chainResource, mip - 1u, chainResource, mip, PassResourceAccess::StorageWrite);
+            issueBarriers(context, m_uses);
+
+            if (!dispatchMip(BloomMode::Downsample, getMipExtent(chainWidth, mip - 1u), getMipExtent(chainHeight, mip - 1u)))
+            {
+                return;
+            }
+        }
+
+        for (uint32_t mip = mipCount - 1u; mip > 0u; --mip)
+        {
+            setUses(chainResource, mip, chainResource, mip - 1u, PassResourceAccess::StorageReadWrite);
+            issueBarriers(context, m_uses);
+
+            if (!dispatchMip(BloomMode::Upsample, getMipExtent(chainWidth, mip), getMipExtent(chainHeight, mip)))
+            {
+                return;
+            }
         }
     }
 }

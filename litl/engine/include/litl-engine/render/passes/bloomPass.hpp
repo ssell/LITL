@@ -10,6 +10,7 @@ namespace litl
     /// <summary>
     /// Blurs the scene color into the BloomChain, for camera views with the Bloom feature. Runs after everything that writes scene color.
     /// Downsamples the scene into the first mip, and then each mip into the next. There is no brightness threshold.
+    /// Then upsamples from the smallest mip back up, blending each into the one before it, which leaves the result in the first mip.
     /// Views that show a debug view are skipped.
     /// </summary>
     class BloomPass : public ComputePass
@@ -30,9 +31,9 @@ namespace litl
         static constexpr std::size_t OutputIndex = 1u;
 
         /// <summary>
-        /// Fills m_uses for a dispatch that reads one mip and overwrites another.
+        /// Fills m_uses for a dispatch that reads one mip and writes another. The output is either StorageWrite, which overwrites it, or StorageReadWrite.
         /// </summary>
-        void setUses(TextureResourceHandle source, uint32_t sourceMip, TextureResourceHandle output, uint32_t outputMip) noexcept;
+        void setUses(TextureResourceHandle source, uint32_t sourceMip, TextureResourceHandle output, uint32_t outputMip, PassResourceAccess outputAccess) noexcept;
 
         std::array<PassResourceUse, 2u> m_uses{};       // Of the next dispatch
     };

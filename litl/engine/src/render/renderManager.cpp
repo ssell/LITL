@@ -947,6 +947,7 @@ namespace litl
                         const PostProcessSettings postProcess = resolvePostProcess(*preparedView.camera);
                         renderView.toneMapper = postProcess.toneMapper;
                         renderView.vignette = postProcess.vignette;
+                        renderView.bloom = postProcess.bloom;
                     }
                     else
                     {

@@ -81,6 +81,11 @@ namespace litl
         VignetteSettings vignette{};
 
         /// <summary>
+        /// Only used if the camera has the Bloom feature.
+        /// </summary>
+        BloomSettings bloom{};
+
+        /// <summary>
         /// The camera this view renders from. Invalid for shadow views.
         /// </summary>
         CameraHandle camera{};
