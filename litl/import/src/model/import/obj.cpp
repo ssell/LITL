@@ -348,6 +348,12 @@ namespace litl::import
                 logWarning("Failed to assign the 'tint' property to OBJ material '", objmtl.name, "'");
             }
 
+            // Same as with the tint: left zeroed, the material would not receive any ambient light.
+            if (!material->addProperty("occlusionFactor", LitlMatPropertyType::Float, 1.0f))
+            {
+                logWarning("Failed to assign the 'occlusionFactor' property to OBJ material '", objmtl.name, "'");
+            }
+
             // only setting diffuse texture for the moment. todo rest
             if (!objmtl.diffuse_texname.empty())
             {

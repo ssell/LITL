@@ -120,3 +120,22 @@ public GBufferOutput packGBuffer(in SurfaceData surface, PerPassData* passData)
 
     return output;
 }
+
+/**
+ * Inverse of packGBuffer, from the values loaded from targets 0 to 2.
+ * SurfaceData::emissive is left at 0. Target 3 is already exposed, so add it after applyExposure instead of putting it back in the surface.
+ */
+public SurfaceData unpackGBuffer(float4 target0, float2 target1, float4 target2, float3 toView)
+{
+    SurfaceData surface;
+
+    surface.normal    = decodeOctahedral(target1);
+    surface.toView    = toView;
+    surface.baseColor = target0.rgb;
+    surface.occlusion = target0.a;
+    surface.roughness = target2.r;
+    surface.metallic  = target2.g;
+    surface.emissive  = float3(0.0f);
+
+    return surface;
+}

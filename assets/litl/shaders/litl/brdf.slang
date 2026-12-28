@@ -26,7 +26,7 @@ public struct SurfaceData
     public float3 normal;               // Shading normal, make sure to flip for back faces if applicable.
     public float3 toView;               // Direction from the surface to the camera/view.
     public float3 baseColor;            // Linear base color of the surface.
-    public float occlusion;             // 
+    public float occlusion;             // Material ambient occlusion on the range [0, 1], where 1 = not occluded. Only affects ambient light.
     public float roughness;             // Roughness value on the range [0, 1]
     public float metallic;              // Metallic value on the range [0, 1]
     public float3 emissive;             // Luminance emitted by the surface in nits (cd/m^2). Not part of the BRDF, added after lighting.

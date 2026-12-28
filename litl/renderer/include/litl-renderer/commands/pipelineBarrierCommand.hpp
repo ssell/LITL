@@ -202,7 +202,7 @@ namespace litl
         .sourceAccess = static_cast<ImageAccessFlag>(ImageAccessFlagBits::None),
         .destAccess   = ImageAccessFlagBits::ShaderSampledRead,
         .sourceStage  = static_cast<PipelineStageFlag>(PipelineStageFlagBits::None),
-        .destStage    = PipelineStageFlagBits::FragmentShader
+        .destStage    = PipelineStageFlagBits::FragmentShader | PipelineStageFlagBits::ComputeShader
     };
 
     /// <summary>
@@ -264,9 +264,9 @@ namespace litl
 
     /// <summary>
     /// DepthStencil → ShaderReadOnly.
-    /// Prepares a depth-stencil image to be sampled by a fragment shader.
+    /// Prepares a depth-stencil image to be sampled by a fragment or compute shader.
     /// Waits on: fragment tests (early and late) for the depth to be written.
-    /// Use before: any draw that samples the depth texture in the fragment shader.
+    /// Use before: any draw or dispatch that samples the depth texture in the fragment or compute shader.
     /// </summary>
     static constexpr PipelineBarrierCommand PipelineBarrierDepthToShaderRead{
         .fromLayout   = ImageLayoutType::DepthStencil,
@@ -274,7 +274,7 @@ namespace litl
         .sourceAccess = ImageAccessFlagBits::DepthStencilWrite,
         .destAccess   = ImageAccessFlagBits::ShaderSampledRead,
         .sourceStage  = PipelineStageFlagBits::EarlyFragmentTests | PipelineStageFlagBits::LateFragmentTests,
-        .destStage    = PipelineStageFlagBits::FragmentShader
+        .destStage    = PipelineStageFlagBits::FragmentShader | PipelineStageFlagBits::ComputeShader
     };
 }
 

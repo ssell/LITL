@@ -11,10 +11,11 @@ namespace litl
         Shadow = 0u,
         DepthOnly = 1u,
         GBuffer = 2u,
-        ForwardOpaque = 3u,
-        ForwardTransparent = 4u,
-        Blit = 5u,
-        TestCompute = 6u,
+        DeferredLighting = 3u,
+        ForwardOpaque = 4u,
+        ForwardTransparent = 5u,
+        Blit = 6u,
+        TestCompute = 7u,
         Count
     };
 
@@ -28,6 +29,7 @@ namespace litl
         case PassType::Shadow:              return "Shadow";
         case PassType::DepthOnly:           return "DepthOnly";
         case PassType::GBuffer:             return "GBuffer";
+        case PassType::DeferredLighting:    return "DeferredLighting";
         case PassType::ForwardOpaque:       return "ForwardOpaque";
         case PassType::ForwardTransparent:  return "ForwardTransparent";
         case PassType::Blit:                return "Blit";

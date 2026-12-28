@@ -40,7 +40,7 @@ Render
         sort      → per-view entity lists (opaque by material/mesh, transparent back-to-front)
         upload    → PerFrameData, world matrices, PerPassData[], InstanceData[]
         targets   → acquire each camera view's CameraTargets
-        passes    → Shadow → DepthOnly → GBuffer → ForwardOpaque → ForwardTransparent → Blit
+        passes    → Shadow → DepthOnly → GBuffer → DeferredLighting → ForwardOpaque → ForwardTransparent → Blit
                     (all inside a "Frame" GPU timestamp scope, one nested scope per pass)
 ```
 
@@ -70,7 +70,7 @@ A *view* is one thing being rendered from one point of view. There are three kin
 
 | `RenderViewType` | Comes from | Drawn by | Target |
 |------------------|------------|----------|--------|
-| `Camera` | a camera with color enabled | GBuffer (with `Deferred`), ForwardOpaque, ForwardTransparent, Blit | the camera's `RenderTexture` |
+| `Camera` | a camera with color enabled | GBuffer and DeferredLighting (with `Deferred`), ForwardOpaque, ForwardTransparent, Blit | the camera's `RenderTexture` |
 | `DepthOnly` | a camera whose color is disabled | DepthOnly, Blit (as a depth visualization) | the camera's `RenderTexture` depth |
 | `Shadow` | a `ShadowView` | Shadow | one layer of a shadow pool texture |
 
@@ -150,12 +150,13 @@ Push constants survive pipeline binds because every pipeline layout shares the s
 | `ShadowPass` | `Shadow` | `Shadow` | depth: one pool layer | clear / store | Skips materials with `castsShadows == false`. Sets depth bias per view. Afterwards transitions each written layer to shader-read. |
 | `DepthOnlyPass` | `DepthOnly` | `DepthOnly` | depth: camera RT | clear / store | Opaque entities only. |
 | `GBufferPass` | `Camera` with `Deferred` | `GBuffer` | color: `GBufferTargets`, depth: camera RT | clear / store | Opaque and masked entities whose material supports the `GBuffer` variant; the rest are skipped. Colors clear to zero. |
+| `DeferredLightingPass` | `Camera` with `Deferred` | none (compute) | scene color as a storage image | every pixel written | Shades the G-buffer with the same functions as `lit.slang`. Pixels without a surface get the exposed clear color. Skips views whose color format cannot be a storage image (sRGB, BGRA8). |
 | `ForwardOpaquePass` | `Camera` | `Color` | color + depth: camera RT | clear / store | Opaque and masked entities. Lit by `lit.slang`. |
 | `ForwardTransparentPass` | `Camera` | `Color` | color + depth: camera RT | load / color store, depth read-only | Transparent entities, sorted back to front. They test against the opaque depth but never write it: depth is attached read-only, and transparent `Color` pipelines have depth writes disabled. |
 | `ComputeTestPass` | `Camera` with `Bloom` | none (compute) | scene color as a storage image | read / write in place | Temporary v0.5 smoke test that tints scene color. Its `processPass` call is commented out. Remove before release. |
 | `BlitPass` | every view with a color or depth source | its own pipeline | swapchain color | clear / store | Tone mapping and sRGB encode for color (already exposed, see below); a linearized-depth visualization for depth-only views. Uses each camera's viewport. |
 
-**The deferred path is not finished.** Nothing reads the G-buffer yet, so `ForwardOpaquePass` still draws every `Camera` view, clearing the depth `GBufferPass` wrote. Enabling `Deferred` costs time and memory but does not change the image.
+**The deferred path is not visible yet.** `ForwardOpaquePass` still draws every `Camera` view, overwriting the scene color and depth of the deferred passes. Enabling `Deferred` costs time and memory but does not change the image.
 
 **Skipped entities.** `isValidRenderPassMaterial` lets a pass reject a material. `compileRenderList` ends the current instance run at a rejected entity, so a draw never covers instances that belong to another material.
 
@@ -186,7 +187,7 @@ The `ResourceStateTracker` knows the layout and last access of every tracked tex
 |----------|----------|
 | Render texture color and depth (scene color, scene depth) | Tracked. `RenderTexture` registers its components on create and re-registers them on resize. |
 | Camera targets | Tracked. Registered by the `CameraTargetRegistry`. |
-| Swapchain color and depth, shadow pool | Not tracked. Fixed `PipelineBarrier...` presets. |
+| Swapchain color and depth, shadow pool | Not tracked. Fixed `PipelineBarrier...` presets. The shadow pool ones cover fragment and compute reads, as both lighting paths sample it. |
 
 Graphics passes declare their attachments through `barrierAndBeginRender`, compute passes through `declareResources`, and `BlitPass` declares each view's source as `Sampled`. Never issue a manual barrier on a tracked texture, or the tracked state no longer matches the GPU.
 
@@ -309,7 +310,9 @@ The directional array is rewritten every frame. `LightData` is only rewritten wh
 
 For each directional light, the result is multiplied by that light's shadow factor (see [Sampling](#sampling)). Shadows affect direct light only.
 
-Ambient is **`shadeAmbient`**: `ambientColor × (diffuseColor × (1 − f0) + f0)`. The `f0` term is a stand-in for image-based lighting, so that metals (which have no diffuse color) are not black in shadow. It is flat: it ignores roughness and view angle, and reflects no environment. There is no image-based lighting yet, and `SurfaceData::occlusion` is read but not applied.
+Ambient is **`shadeAmbient`**: `ambientColor × (diffuseColor × (1 − f0) + f0) × occlusion`. The `f0` term is a stand-in for image-based lighting, so that metals (which have no diffuse color) are not black in shadow. It is flat: it ignores roughness and view angle, and reflects no environment. There is no image-based lighting yet. Occlusion only affects ambient, never direct light. A material that uses `lit.slang` must set `occlusionFactor` (normally 1): unset properties are 0, which removes all ambient light.
+
+`deferredLighting.slang` shades G-buffer pixels with the same `shadeLights` and `shadeAmbient`, so both paths give the same image up to the precision of the G-buffer. New lighting belongs in `lighting.slang`, not in either caller.
 
 Emission is `emissiveMap × emissiveColor × emissiveStrength`, added after lighting. It makes a surface bright but does not light anything around it. The unit is nits (cd/m²); for glTF, `emissiveFactor × KHR_materials_emissive_strength` is taken as nits by convention. Like everything else in scene color it is scaled by the exposure, so a strength only reads as "bright" relative to the lights in the scene.
 
@@ -458,6 +461,7 @@ View-space +Z points forward, so a fragment's view depth is `mul(view, positionW
 | `reconstructPositionWS` / `reconstructPositionVS` | World- or view-space position from UV and depth |
 | `reconstructViewDepth` | Distance along the view direction, as used by the cascade splits |
 | `encodeOctahedral` / `decodeOctahedral` | Unit normal to and from two values on [0, 1] |
+| `packGBuffer` / `unpackGBuffer` | `SurfaceData` to and from the targets. Emission stays separate when unpacking, because it is already exposed |
 
 - **Size:** `viewportSize` is the whole render texture. A camera viewport is only applied by `BlitPass`, so it plays no part here. It is 0 for shadow views.
 - **Background:** a depth of 0 is the background and has no surface to reconstruct. Check for it first.
@@ -498,7 +502,7 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 - **More than one shadowed directional light.** `ShadowRenderViewData` is one block per camera. Supporting more would make it one block per (camera, light).
 - **Alpha-masked shadows.** The `Shadow` and `DepthOnly` variants are vertex-only, so masked materials cast (and depth-test) as if fully opaque.
 - **Per-light bias override.** `DirectionalLight::shadowBias` / `overridesDepthBias` aren't carried into the light list yet, so every light uses `defaultDirectionalBias`.
-- **Image-based lighting and ambient occlusion.** Ambient is a flat color, and the occlusion value is unused.
+- **Image-based lighting and screen-space ambient occlusion.** Ambient is a flat color, only darkened by the occlusion map of a material.
 - **A post-processing stack.** Tone mapping is a fixed step in `BlitPass`; a configurable stack is planned for v0.5, along with deferred rendering.
 - **Shadow debug views.** Cascade visualization is a commented-out block in `lit.slang`, not a runtime toggle.
 - **Light direction lags by a frame.** `DirectionalLightSystem` runs in `LateUpdate` and reads world matrices that are only recomputed in `PreRender`, so the light uses last frame's transform. Invisible for a static sun, but visible on a light rotated every frame.
@@ -526,6 +530,7 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 | `litl/engine/include/litl-engine/lights/shadows/shadowConfiguration.hpp` | Shadow settings and their ranges |
 | `litl/core/src/litl-core/math/shadows.cpp` | Cascade splits and slice bounds (covered by `tests/src/litl-core/math/shadowsMath_tests.cpp`) |
 | `assets/litl/shaders/lit.slang` | The lit material: surface setup, shadow inputs |
+| `assets/litl/shaders/deferredLighting.slang` | The deferred counterpart: shades the G-buffer in compute |
 | `assets/litl/shaders/litl/lighting.slang` | Light structs, shadow gating, cascade selection and blending |
 | `assets/litl/shaders/litl/gbuffer.slang` | G-buffer packing, position reconstruction from depth, octahedral normal encoding |
 | `assets/litl/shaders/litl/brdf.slang` | The BRDF |

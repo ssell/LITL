@@ -177,6 +177,8 @@ public float3 shadeLights(LightData *lightData, in SurfaceData surface, in Shado
  * Metals have no diffuse color, so without the specular term they are black wherever direct light does not reach.
  * This is a stand-in for image-based lighting: the tint of the reflection is right, but there is no environment to reflect,
  * so it ignores roughness and view angle.
+ *
+ * Occlusion only applies here, because it stands for how much of the surroundings a point can see. Direct light has its own shadows.
  */
 public float3 shadeAmbient(LightData *lightData, in SurfaceData surface)
 {
@@ -185,5 +187,5 @@ public float3 shadeAmbient(LightData *lightData, in SurfaceData surface)
     const float3 diffuse  = brdf.diffuseColor * (1.0f - brdf.f0);       // Same energy split as evaluateBRDF: what is reflected does not enter the surface.
     const float3 specular = brdf.f0;
 
-    return lightData->ambient.rgb * (diffuse + specular);
+    return lightData->ambient.rgb * (diffuse + specular) * surface.occlusion;
 }

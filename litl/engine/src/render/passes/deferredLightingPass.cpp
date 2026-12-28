@@ -1,0 +1,106 @@
+#include "litl-engine/render/passes/deferredLightingPass.hpp"
+
+#include "litl-engine/objects/objectPool.hpp"
+#include "litl-engine/objects/renderTexture.hpp"
+#include "litl-renderer/renderer.hpp"
+
+namespace litl
+{
+    namespace
+    {
+        // Must match DeferredLightingArgs in deferredLighting.slang
+        struct DeferredLightingArgs
+        {
+            uint64_t lightDataAddr{ 0ull };
+            uint32_t outputWidth{ 0u };
+            uint32_t outputHeight{ 0u };
+            color clearColor{};
+        };
+
+        static_assert(sizeof(DeferredLightingArgs) == 32u);
+        static_assert(offsetof(DeferredLightingArgs, clearColor) == 16u);
+        static_assert(offsetof(ComputePushConstants<DeferredLightingArgs>, perPassArgs) == 16u);
+
+        // Entry N is the shader's name for GBufferTargets[N].
+        constexpr std::array<StringId, GBufferTargets.size()> GBufferShaderNames{ "g_GBuffer0"_sid, "g_GBuffer1"_sid, "g_GBuffer2"_sid, "g_GBuffer3"_sid };
+    }
+
+    DeferredLightingPass::DeferredLightingPass() noexcept
+        : ComputePass("litl/shaders/deferredLighting", "computeMain", CameraFeatureFlagBits::Deferred)
+    {
+
+    }
+
+    bool DeferredLightingPass::wantsView(RenderView const& view) const noexcept
+    {
+        if (!ComputePass::wantsView(view) || (view.renderTexture == nullptr))
+        {
+            return false;
+        }
+
+        const Texture* sceneColor = m_pObjectPool->getTexture(view.renderTexture->getColorTextureHandle());
+        const Texture* sceneDepth = m_pObjectPool->getTexture(view.renderTexture->getDepthTextureHandle());
+
+        return (sceneColor != nullptr) && 
+               (sceneDepth != nullptr) &&
+               ((sceneColor->getDescriptor().textureInfo.usage & TextureUsageFlagBits::Storage) == TextureUsageFlagBits::Storage);
+    }
+
+    std::span<PassResourceUse const> DeferredLightingPass::declareResources(RenderView const& view) noexcept
+    {
+        for (std::size_t i = 0u; i < GBufferTargets.size(); ++i)
+        {
+            m_uses[i] = PassResourceUse{ .texture = resolveTextureResource(view.targets->get(GBufferTargets[i])), .access = PassResourceAccess::Sampled };
+        }
+
+        m_uses[DepthIndex] = PassResourceUse{
+            .texture = resolveTextureResource(view.renderTexture->getDepthTextureHandle()),
+            .access = PassResourceAccess::Sampled
+        };
+
+        m_uses[OutputIndex] = PassResourceUse{
+            .texture = resolveTextureResource(view.renderTexture->getColorTextureHandle()),
+            .access = PassResourceAccess::StorageWrite,
+            .discard = true         // Every pixel is written
+        };
+
+        return m_uses;
+    }
+
+    void DeferredLightingPass::recordView(CommandBufferHandle commandBuffer, RenderView const& view, RenderPassContext const& context) noexcept
+    {
+        // m_uses was filled by declareResources for this view.
+        constexpr TextureBindingView sampledView{ .layout = ImageLayoutType::ShaderReadOnly };
+
+        bool ready = true;
+
+        for (std::size_t i = 0u; i < GBufferTargets.size(); ++i)
+        {
+            ready &= bindTexture(commandBuffer, m_uses[i].texture, GBufferShaderNames[i], sampledView);
+        }
+
+        ready = 
+            bindTexture(commandBuffer, m_uses[DepthIndex].texture, "g_Depth"_sid, sampledView) &&
+            bindTexture(commandBuffer, m_uses[OutputIndex].texture, "g_Output"_sid, TextureBindingView{ .kind = TextureViewKind::MipStorage, .index = 0u, .layout = ImageLayoutType::General });
+
+        // The whole render texture, not the camera viewport: the viewport is only applied when blitting.
+        const uint32_t width = view.renderTexture->getWidth();
+        const uint32_t height = view.renderTexture->getHeight();
+
+        ready &= pushConstants(commandBuffer, ComputePushConstants<DeferredLightingArgs>{
+            .perFrameDataAddr = context.pushConstants.perFrameDataAddr,
+            .perPassDataAddr = view.perPassDataAddr,
+            .perPassArgs = DeferredLightingArgs{
+                .lightDataAddr = context.pushConstants.lightDataAddr,
+                .outputWidth = width,
+                .outputHeight = height,
+                .clearColor = view.getExposedClearColor()
+            }
+        });
+
+        if (ready)
+        {
+            dispatch2D(commandBuffer, width, height);
+        }
+    }
+}

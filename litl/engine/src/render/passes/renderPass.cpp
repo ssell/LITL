@@ -269,11 +269,7 @@ namespace litl
                 }
 
                 command.colorAttachmentType = RenderAttachmentType::Supplied;
-                // The background is scene color as well, so it is exposed like everything drawn on top of it.
-                const color clearColor = renderView.view.clearColor;
-                const color exposedClearColor{ clearColor.r() * renderView.exposure, clearColor.g() * renderView.exposure, clearColor.b() * renderView.exposure, clearColor.a() };
-
-                addColorAttachment(texture->getTextureResourceHandle(), exposedClearColor);
+                addColorAttachment(texture->getTextureResourceHandle(), renderView.getExposedClearColor());
                 addTracked(texture->getTextureResourceHandle(), PassResourceAccess::ColorAttachment, options.colorLoadOp);
             }
             else
@@ -324,6 +320,12 @@ namespace litl
             else
             {
                 addUntracked((options.depthLoadOp == LoadOperationType::Load) ? PipelineBarrierDepthToDepth : PipelineBarrierUndefinedToDepthStencil, depthResourceHandle, command.layer);
+
+                if (isOverride)
+                {
+                    // The previous frame may still be sampling this layer in DeferredLightingPass. Fragment shader reads are already covered, because they come before the late fragment tests.
+                    setup.untrackedBarriers[setup.untrackedBarrierCount - 1u].sourceStage |= PipelineStageFlagBits::ComputeShader;
+                }
             }
         }
 

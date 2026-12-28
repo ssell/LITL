@@ -50,6 +50,7 @@ add_library(litl-engine STATIC
 	"src/objects/renderTexture.cpp" 
 	"src/render/passes/forwardOpaquePass.cpp" 
 	"src/render/passes/gbufferPass.cpp"
+	"src/render/passes/deferredLightingPass.cpp"
 	"src/render/passes/blitPass.cpp" 
 	"src/render/passes/depthOnlyPass.cpp" 
 	"src/render/passes/forwardTransparentPass.cpp"
