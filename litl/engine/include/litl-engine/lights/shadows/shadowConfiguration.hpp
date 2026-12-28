@@ -14,6 +14,9 @@ namespace litl
         static constexpr uint32_t MaxResolution = 4096u;
         static constexpr uint32_t MinDirectionalLayers = 1u;
         static constexpr uint32_t MaxDirectionalLayers = 1024u;
+        static constexpr uint32_t MinPointResolution = 32u;
+        static constexpr uint32_t MaxPointResolution = 2048u;
+
         static constexpr float MinDirectionalShadowDistance = 1.0f;
         static constexpr float MaxDirectionalShadowDistance = 131072.0f;
         static constexpr float MinDirectionalCasterPullback = 0.0f;
@@ -22,8 +25,8 @@ namespace litl
         static constexpr float MaxCascadeSplitLambsa = 1.0f;
 
         /// <summary>
-        /// Shadow map resolution.
-        /// As maps are stored in a texture array this resolution is shared by all maps.
+        /// Directional shadow map resolution.
+        /// As maps are stored in a texture array this resolution is shared by all directional maps.
         /// </summary>
         uint32_t resolution{ 2048u };
 
@@ -33,6 +36,17 @@ namespace litl
         /// Default of 2 cameras * max cascades.
         /// </summary>
         uint32_t directionalLayers{ 2u * constants::MaxShadowCascades };
+
+        /// <summary>
+        /// Resolution of each of the six faces of a point light shadow.
+        /// </summary>
+        uint32_t pointResolution{ 512u };
+
+        /// <summary>
+        /// How many point lights can have a shadow at the same time, up to constants::MaxShadowedPointLights. 0 turns point light shadows off.
+        /// The most important lights that cast shadows are chosen every frame. The rest still shine, but without a shadow.
+        /// </summary>
+        uint32_t maxShadowedPointLights{ 4u };
 
         /// <summary>
         /// Max view distance that receives directional shadows.

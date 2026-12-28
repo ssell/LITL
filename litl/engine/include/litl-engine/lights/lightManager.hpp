@@ -5,6 +5,7 @@
 #include "litl-core/math/types.hpp"
 #include "litl-engine/lights/lightHandles.hpp"
 #include "litl-engine/lights/directional/directionalLight.hpp"
+#include "litl-engine/lights/shadows/pointShadows.hpp"
 
 #include <memory>
 #include <span>
@@ -19,6 +20,7 @@ namespace litl
     class DirectionalLightSystem;
     struct DirectionalLight;
     class PointLightSystem;
+    class ShadowManager;
     struct PointLight;
 
     class LightManager
@@ -77,6 +79,17 @@ namespace litl
         /// Returns a copy of all directional light data and the entities they are attached to.
         /// </summary>
         [[nodiscard]] std::span<DirectionalLightDataEntity const> getDirectionalLightData() const noexcept;
+
+        /// <summary>
+        /// Returns the point lights of this frame that want to cast shadows.
+        /// </summary>
+        [[nodiscard]] std::span<PointShadowCandidate const> getPointShadowCandidates() const noexcept;
+
+        /// <summary>
+        /// Stores which layers of the point shadow pool a light uses. The light buffer is only copied to the GPU when the frame is rendered,
+        /// so this can be called up to then. Lights have no shadow unless this is called for them, every frame.
+        /// </summary>
+        void setPointLightShadowIndex(Authority<ShadowManager> auth, uint32_t lightIndex, uint32_t shadowIndex) noexcept;
 
     private:
 

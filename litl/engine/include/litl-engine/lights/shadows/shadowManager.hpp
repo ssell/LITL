@@ -40,6 +40,11 @@ namespace litl
         [[nodiscard]] uint64_t getCameraShadowDataAddress(uint32_t cameraSlot) const noexcept;
         [[nodiscard]] TextureHandle getDirectionalShadowTexture() const noexcept;
 
+        /// <summary>
+        /// The texture array with the point light shadows. Invalid until the first point light casts a shadow.
+        /// </summary>
+        [[nodiscard]] TextureHandle getPointShadowTexture() const noexcept;
+
     private:
 
         struct Impl;

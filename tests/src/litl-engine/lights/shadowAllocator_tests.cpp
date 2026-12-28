@@ -8,13 +8,13 @@ namespace litl::tests
         constexpr uint32_t TestFramesInFlight = 2u;
         constexpr uint32_t TestCascades = 4u;
 
-        [[nodiscard]] ShadowAllocator makeAllocator(uint32_t directionalLayers, uint32_t spotLayers = 0u, uint32_t pointCubes = 0u)
+        [[nodiscard]] ShadowAllocator makeAllocator(uint32_t directionalLayers, uint32_t spotLayers = 0u, uint32_t pointLayers = 0u)
         {
             ShadowAllocator allocator{};
             allocator.setup(ShadowPoolCapacities{
                 .directionalLayers = directionalLayers,
                 .spotLayers = spotLayers,
-                .pointCubes = pointCubes
+                .pointLayers = pointLayers
                 }, TestFramesInFlight);
 
             return allocator;

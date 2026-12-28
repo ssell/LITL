@@ -16,7 +16,7 @@ namespace litl
     {
         m_pools[index(ShadowCasterType::Directional)] = LayerRangeAllocator(capacities.directionalLayers);
         m_pools[index(ShadowCasterType::Spot)] = LayerRangeAllocator(capacities.spotLayers);
-        m_pools[index(ShadowCasterType::Point)] = LayerRangeAllocator(capacities.pointCubes);
+        m_pools[index(ShadowCasterType::Point)] = LayerRangeAllocator(capacities.pointLayers);
 
         m_framesInFlight = framesInFlight;
         m_entries.clear();

@@ -18,6 +18,18 @@ namespace litl
             directionalLayers = clamp(directionalLayers, MinDirectionalLayers, MaxDirectionalLayers);
         }
 
+        if (!between(pointResolution, MinPointResolution, MaxPointResolution))
+        {
+            logWarning("Shadow settings 'pointResolution' is outside of acceptable range of [", MinPointResolution, ", ", MaxPointResolution, "]. Clamping.");
+            pointResolution = clamp(pointResolution, MinPointResolution, MaxPointResolution);
+        }
+
+        if (maxShadowedPointLights > constants::MaxShadowedPointLights)
+        {
+            logWarning("Shadow settings 'maxShadowedPointLights' is outside of acceptable range of [0, ", constants::MaxShadowedPointLights, "]. Clamping.");
+            maxShadowedPointLights = constants::MaxShadowedPointLights;
+        }
+
         if (!between(directionalShadowDistance, MinDirectionalShadowDistance, MaxDirectionalShadowDistance))
         {
             logWarning("Shadow settings 'directionalShadowDistance' is outside of acceptable range of [", MinDirectionalShadowDistance, ", ", MaxDirectionalShadowDistance, "]. Clamping.");

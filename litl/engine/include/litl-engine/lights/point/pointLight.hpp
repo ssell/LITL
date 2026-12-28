@@ -15,7 +15,7 @@ namespace litl
         color color{ colors::White };       // Color of the light.
         float intensity{ 100.0f };          // Luminous intensity in candela. Roughly 1 for a candle and 65 for an 800 lumen bulb (lumen / 4 pi).
         float range{ 10.0f };               // Distance in world units (meters) at which the light has faded to nothing. Not affected by the scale of the entity.
-        bool castsShadows{ false };         // Reserved. Point lights do not cast shadows yet, so they shine through walls.
+        bool castsShadows{ false };         // Should this light cast shadows? Reserved: shadow maps are assigned, but nothing renders or samples them yet.
     };
 
     /// <summary>
@@ -26,7 +26,7 @@ namespace litl
         vec3 positionWS{};                  // World-space position.
         float range{ 0.0f };                // See PointLight::range.
         vec3 colorIntensity{};              // Color RGB * intensity.
-        uint32_t shadowIndex{ 0u };         // Reserved. Shadow map index that correlates to this light.
+        uint32_t shadowIndex{ 0u };         // First of the six layers of its shadow in the point shadow pool. Null index if it has none.
     };
 
     static_assert(sizeof(PointLightData) == 32u);

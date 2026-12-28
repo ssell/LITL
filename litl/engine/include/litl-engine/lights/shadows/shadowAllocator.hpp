@@ -28,7 +28,7 @@ namespace litl
         /// <summary>
         /// Allocated range for this shadow caster.
         /// Different caster types allocate different counts of layers.
-        /// For example: Directional = # of cascades, Spot = 1, Point = 6 (cubemap)
+        /// For example: Directional = # of cascades, Spot = 1, Point = 6 (one per cube face)
         /// </summary>
         LayerRange range{};
 
@@ -51,7 +51,7 @@ namespace litl
     {
         uint32_t directionalLayers{ 0u };
         uint32_t spotLayers{ 0u };
-        uint32_t pointCubes{ 0u };
+        uint32_t pointLayers{ 0u };
     };
 
     /// <summary>

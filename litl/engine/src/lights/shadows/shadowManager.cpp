@@ -1,5 +1,7 @@
 #include <array>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "litl-core/assert.hpp"
@@ -14,6 +16,7 @@
 #include "litl-engine/lights/lightManager.hpp"
 #include "litl-engine/lights/shadows/shadowManager.hpp"
 #include "litl-engine/lights/shadows/shadowAllocator.hpp"
+#include "litl-engine/lights/shadows/pointShadows.hpp"
 #include "litl-engine/render/renderManager.hpp"
 #include "litl-engine/scene/sceneView.hpp"
 #include "litl-renderer/renderer.hpp"
@@ -87,11 +90,16 @@ namespace litl
         ShadowAllocator allocator{};
 
         TextureHandle directionalShadowTextureHandle{};
+        TextureHandle pointShadowTextureHandle{};
         GpuBufferHandle shadowDataBufferHandle{};
         uint64_t shadowDataAddress{ 0ull };
 
         std::array<ShadowRenderViewData, constants::MaxSceneCameras> cameraShadowData{};
         std::vector<ShadowView> shadowViews;
+
+        std::vector<PointShadowCandidate> pointLights;          // Point lights with a shadow this frame, most important first.
+        std::vector<Entity> previousPointLights;                // Point lights with a shadow last frame.
+        std::vector<vec3> shadowCameraPositions;
 
         bool initialized{ false };
 
@@ -125,8 +133,57 @@ namespace litl
                 directionalShadowTextureHandle = {};
             }
 
+            if (pointShadowTextureHandle.isValid())
+            {
+                objectPool->destroyTexture(pointShadowTextureHandle);
+                pointShadowTextureHandle = {};
+            }
+
             shadowViews.clear();
+            previousPointLights.clear();
             initialized = false;
+        }
+
+        /// <summary>
+        /// The pool has room for one more light than can have a shadow. The layers of a light that lost its shadow can not be reused for a few frames,
+        /// and the light that took its place would have to go without until then.
+        /// </summary>
+        [[nodiscard]] uint32_t getPointPoolLayers() const noexcept
+        {
+            return (shadowConfig.maxShadowedPointLights == 0u) ? 0u : ((shadowConfig.maxShadowedPointLights + 1u) * PointShadowFaceCount);
+        }
+
+        /// <summary>
+        /// Creates the texture array of a shadow pool, ready to be sampled.
+        /// </summary>
+        [[nodiscard]] TextureHandle createPoolTexture(std::string_view name, uint32_t resolution, uint32_t layers) noexcept
+        {
+            const TextureHandle handle = objectPool->createTexture(TextureDescriptor{
+                .objectInfo = ObjectDescriptor {.name = std::string(name) },
+                .textureInfo = TextureResourceDescriptor {
+                    .width = resolution,
+                    .height = resolution,
+                    .format = DataFormat::D32_SFloat,
+                    .usage = TextureUsageFlagBits::DepthStencilAttachment | TextureUsageFlagBits::Sampled,      // Render depth to it, and sample from a shader.
+                    .arrayLayers = layers,
+                    .forcedArray = true,                                                                        // Place the texture in the array table even if layers/cascades is just 1 to keep the shader sampling consistent.
+                    .residesInTextureTable = true
+                }
+            });
+
+            const auto* texture = objectPool->getTexture(handle);
+
+            if (texture == nullptr)
+            {
+                return {};
+            }
+
+            // Barrier the Shadow Texture from Undefined to Shader Read
+            auto* renderer = renderManager->getRenderer();
+            auto scopedCommandBuffer = renderer->createScopedCommandBuffer();
+            renderer->cmdPipelineBarrier(scopedCommandBuffer.get(), PipelineBarrierCommand::copyWithTexture(PipelineBarrierUndefinedToShaderRead, texture->getTextureResourceHandle(), 0u, layers));
+
+            return handle;
         }
 
         void initialize(FrameData const& frame) noexcept
@@ -134,38 +191,15 @@ namespace litl
             allocator.setup(ShadowPoolCapacities{
                 .directionalLayers = shadowConfig.directionalLayers,
                 .spotLayers = 0u,                                           // TODO add support for spot light shadows
-                .pointCubes = 0u                                            // TODO add support for point light shadows
+                .pointLayers = getPointPoolLayers()
             }, frame.framesInFlight);
 
             // -----------------------------------------------------------------------------
-            // Create the Directional Shadow Pool Texture
+            // Create the Directional Shadow Pool Texture. The one for point lights is created when it is first needed.
 
-            const TextureDescriptor directionalShadowTextureDesc{
-                .objectInfo = ObjectDescriptor {.name = "LITL_INTERNAL_TEXTURE_DirectionalShadowArray" },
-                .textureInfo = TextureResourceDescriptor {
-                    .width = shadowConfig.resolution,
-                    .height = shadowConfig.resolution,
-                    .format = DataFormat::D32_SFloat,
-                    .usage = TextureUsageFlagBits::DepthStencilAttachment | TextureUsageFlagBits::Sampled,      // Render depth to it, and sample from a shader.
-                    .arrayLayers = shadowConfig.directionalLayers,
-                    .forcedArray = true,                                                                        // Place the texture in the array table even if layers/cascades is just 1 to keep the shader sampling consistent.
-                    .residesInTextureTable = true
-                }
-            };
+            directionalShadowTextureHandle = createPoolTexture("LITL_INTERNAL_TEXTURE_DirectionalShadowArray", shadowConfig.resolution, shadowConfig.directionalLayers);
 
-            directionalShadowTextureHandle = objectPool->createTexture(directionalShadowTextureDesc);
-            auto* directionalShadowTexture = objectPool->getTexture(directionalShadowTextureHandle);
-
-            LITL_FATAL_ASSERT_MSG((directionalShadowTexture != nullptr), "Failed to create directional shadow array texture.");
-
-            // -----------------------------------------------------------------------------
-            // Barrier the Shadow Texture from Undefined to Shader Read
-
-            {
-                auto* renderer = renderManager->getRenderer();
-                auto scopedCommandBuffer = renderer->createScopedCommandBuffer();
-                renderer->cmdPipelineBarrier(scopedCommandBuffer.get(), PipelineBarrierCommand::copyWithTexture(PipelineBarrierUndefinedToShaderRead, directionalShadowTexture->getTextureResourceHandle(), 0u, shadowConfig.directionalLayers));
-            }
+            LITL_FATAL_ASSERT_MSG(directionalShadowTextureHandle.isValid(), "Failed to create directional shadow array texture.");
 
             // -----------------------------------------------------------------------------
             // Create the Shadow Data GPU Buffer
@@ -217,6 +251,8 @@ namespace litl
                 }
             }
             
+            assignPointShadows(frame.frameCount);
+
             // Anything not acquired this frame(camera disabled shadows, light stopped casting, ...) is retired and becomes reusable framesInFlight frames from now.
             allocator.releaseUnused(frame.frameCount);
             upload(frame.frameInFlightIndex);
@@ -345,6 +381,58 @@ namespace litl
             shadowData.cascadeSplits = vec4(cascadeSplits[0], cascadeSplits[1], cascadeSplits[2], cascadeSplits[3]);
         }
 
+        /// <summary>
+        /// Chooses which point lights have a shadow this frame, and assigns them layers of the point shadow pool.
+        /// These do not depend on a camera. All cameras share the shadows of the same lights.
+        /// </summary>
+        void assignPointShadows(uint32_t frameCount) noexcept
+        {
+            const auto candidates = lightManager->getPointShadowCandidates();
+            pointLights.assign(candidates.begin(), candidates.end());
+            shadowCameraPositions.clear();
+
+            for (const Camera* camera : sceneView->getCameras())
+            {
+                if (ShadowManager::cameraValidForShadows(camera))
+                {
+                    shadowCameraPositions.push_back(camera->getWorldPosition());
+                }
+            }
+
+            selectPointShadowLights(pointLights, shadowCameraPositions, previousPointLights, shadowConfig.maxShadowedPointLights);
+            previousPointLights.clear();
+
+            if (pointLights.empty() || !ensurePointPoolTexture())
+            {
+                return;
+            }
+
+            for (const auto& light : pointLights)
+            {
+                previousPointLights.push_back(light.entity);
+
+                const auto acquired = allocator.acquire(ShadowKey{ .light = light.entity }, ShadowCasterType::Point, PointShadowFaceCount, frameCount);
+
+                if (acquired.has_value())
+                {
+                    lightManager->setPointLightShadowIndex({}, light.lightIndex, acquired->allocation.range.first);
+                }
+
+                // Otherwise too many lights were swapped at once. It has no shadow until the layers of the previous lights are free again.
+            }
+        }
+
+        [[nodiscard]] bool ensurePointPoolTexture() noexcept
+        {
+            if (!pointShadowTextureHandle.isValid())
+            {
+                pointShadowTextureHandle = createPoolTexture("LITL_INTERNAL_TEXTURE_PointShadowArray", shadowConfig.pointResolution, getPointPoolLayers());
+                LITL_ASSERT_MSG(pointShadowTextureHandle.isValid(), "Failed to create point shadow array texture.", false);
+            }
+
+            return true;
+        }
+
         void upload(uint32_t frameInFlightIndex) noexcept
         {
             GpuBuffer* buffer = objectPool->getGpuBuffer(shadowDataBufferHandle);
@@ -437,5 +525,10 @@ namespace litl
     TextureHandle ShadowManager::getDirectionalShadowTexture() const noexcept
     {
         return m_pImpl->directionalShadowTextureHandle;
+    }
+
+    TextureHandle ShadowManager::getPointShadowTexture() const noexcept
+    {
+        return m_pImpl->pointShadowTextureHandle;
     }
 }

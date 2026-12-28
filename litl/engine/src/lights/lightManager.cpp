@@ -86,6 +86,7 @@ namespace litl
         struct PointLightDataInfo
         {
             std::vector<PointLightData> data{};
+            std::vector<PointShadowCandidate> shadowCandidates{};
             GpuBufferHandle handle{};
         };
     }
@@ -136,6 +137,7 @@ namespace litl
             directionalLightData.clear();
             directionalLightDataEntities.clear();
             pointLightData.data.clear();
+            pointLightData.shadowCandidates.clear();
 
             processDeferredCommands();
             updateLightListBuffers(framesInFlightIndex);
@@ -221,7 +223,20 @@ namespace litl
 
             if (isPointLightVisible(command.light))
             {
-                pointLightData.data.push_back(createPointLightData(command.light, sceneView->getWorldMatrix(command.entity)));
+                const auto light = createPointLightData(command.light, sceneView->getWorldMatrix(command.entity));
+
+                if (command.light.castsShadows)
+                {
+                    pointLightData.shadowCandidates.push_back(PointShadowCandidate{
+                        .entity = command.entity,
+                        .lightIndex = static_cast<uint32_t>(pointLightData.data.size()),
+                        .positionWS = light.positionWS,
+                        .range = light.range,
+                        .intensity = dot(light.colorIntensity, vec3(0.2126f, 0.7152f, 0.0722f))
+                    });
+                }
+
+                pointLightData.data.push_back(light);
             }
         }
 
@@ -403,5 +418,18 @@ namespace litl
     std::span<DirectionalLightDataEntity const> LightManager::getDirectionalLightData() const noexcept
     {
         return m_pImpl->directionalLightDataEntities;
+    }
+
+    std::span<PointShadowCandidate const> LightManager::getPointShadowCandidates() const noexcept
+    {
+        return m_pImpl->pointLightData.shadowCandidates;
+    }
+
+    void LightManager::setPointLightShadowIndex(Authority<ShadowManager> auth, uint32_t lightIndex, uint32_t shadowIndex) noexcept
+    {
+        auto& lights = m_pImpl->pointLightData.data;
+        LITL_ASSERT_MSG((lightIndex < lights.size()), "Point light index is out of range.", );
+
+        lights[lightIndex].shadowIndex = shadowIndex;
     }
 }

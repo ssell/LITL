@@ -51,7 +51,7 @@ The order inside the `PreRender` pre-group matters:
 - **Lights need finalized world matrices.** The systems that collect them run before the world matrices of the frame are calculated, so they only queue the entity. `LightManager` reads the matrices itself, after `SceneManager::onPreRender`.
 - **Shadows need finalized cameras.** `ShadowManager` fits cascades to each camera's frustum, so it must run after `SceneManager::onPreRender`.
 - **Culling needs shadow views.** `CullingSystem::prepare` reads `ShadowManager::getShadowViews()`, so shadow views must exist before the `PreRender` systems run.
-- **The light buffer is uploaded before shadows are built.** So nothing about shadows is written back into the light data. The link from a camera's shadow data back to its light goes the other way (`ShadowRenderViewData::lightIndex`).
+- **Lights are gathered before shadows are built.** Directional shadows are per camera, so nothing about them is written into the light data: the link goes the other way (`ShadowRenderViewData::lightIndex`). Point light shadows are shared by all cameras, so `ShadowManager` fills in `PointLightData::shadowIndex` afterwards, with `LightManager::setPointLightShadowIndex`. That works because the light buffer is only copied to the GPU in the `Render` callback.
 
 ---
 
@@ -379,7 +379,7 @@ struct PointLight
     color color{ colors::White };
     float intensity{ 100.0f };          // candela
     float range{ 10.0f };               // world units (meters)
-    bool castsShadows{ false };         // reserved
+    bool castsShadows{ false };         // reserved until point shadows are rendered, see Point light shadows
 };
 ```
 
@@ -439,7 +439,7 @@ struct PointLightData                  // one per active light
     vec3 positionWS;
     float range;
     vec3 colorIntensity;               // rgb × intensity
-    uint32_t shadowIndex;              // always the null index
+    uint32_t shadowIndex;              // first layer in the point shadow pool, or the null index. Not read by the shaders yet
 };
 ```
 
@@ -468,7 +468,7 @@ Emission is `emissiveMap × emissiveColor × emissiveStrength`, added after ligh
 
 ### Scope
 
-- **Directional lights only.** Spot and point shadows are planned. The pool and allocator already have slots for them (`ShadowCasterType::Spot`, `Point`) with capacity 0.
+- **Directional lights only, for now.** Point light shadows are being added: lights are chosen and get layers, but nothing renders or samples them yet (see [Point light shadows](#point-light-shadows)). Spot shadows are planned; their allocator slot (`ShadowCasterType::Spot`) has capacity 0.
 - **One shadowed directional light.** The first active light with `castsShadows` set is the one that gets shadows. Others still light the scene, unshadowed.
 - **Per-camera opt-in.** A camera gets shadows when it is active, is a `CameraType::Standard` camera, and has `CameraDescriptor::shadows.enabled` set (`ShadowManager::cameraValidForShadows`). `shadows.cascadeCount` (1 to `MaxShadowCascades`, 4) sets its cascade count. Each camera gets its own cascades, fitted to its own frustum.
 
@@ -565,20 +565,33 @@ The comparison uses `SamplerPredefines::ShadowCompare` (`DefaultSamplerIndex_Sha
 
 `ShadowConfiguration::defaultDirectionalBias` applies to every directional light. A light replaces it as a whole by setting `DirectionalLight::overridesDepthBias` and filling in `shadowBias`.
 
+### Point light shadows
+
+**Unfinished:** the maps are not rendered or sampled yet, so `PointLight::castsShadows` has no visible effect.
+
+- **Six faces.** A light has one square map per direction, in the order +X, -X, +Y, -Y, +Z, -Z, stored as six consecutive layers of a second pool texture. They are aligned to the world axes and do not depend on a camera, so all cameras share them (`ShadowKey::camera` stays empty).
+- **Slightly wider than 90°.** Each face has `PointShadowBorderTexels` (4) extra texels on every side that repeat what its neighbors see. The shadow filter then never reads past the edge of a face, which would leave bright seams.
+- **Depth.** Reverse-Z from `getPointShadowNear` (0.05 units, less for tiny lights) to the range of the light. Casters closer than that cast no shadow.
+- **Which lights.** Every frame, `selectPointShadowLights` picks up to `maxShadowedPointLights` of the lights with `castsShadows` set, by brightness over the squared distance to the closest camera with shadows. A light that already has a shadow counts for 25% more (`PointShadowKeepFactor`), so similar lights do not keep swapping. The rest shine without a shadow.
+- **One spare.** The pool holds one more light than can have a shadow, because layers can not be reused for `framesInFlight` frames after a light loses them. If several lights are swapped in the same frame, the extra ones go without a shadow for those frames.
+- **Memory** is `pointResolution² × 4 bytes × 6 × (maxShadowedPointLights + 1)`, 30 MiB by default. The pool is created when the first light is chosen, so projects without shadowed point lights do not pay for it.
+
 ### Configuration
 
 `EngineConfiguration::shadow` (`ShadowConfiguration`, validated by `sanitize()`):
 
 | Field | Default | Range | Notes |
 |-------|---------|-------|-------|
-| `resolution` | 2048 | 32 – 4096 | per layer, shared by every map |
+| `resolution` | 2048 | 32 – 4096 | per layer, shared by every directional map |
 | `directionalLayers` | 8 | 1 – 1024 | pool size; 2 cameras × 4 cascades by default |
+| `pointResolution` | 512 | 32 – 2048 | per face of a point light |
+| `maxShadowedPointLights` | 4 | 0 – 8 | 0 turns point light shadows off |
 | `directionalShadowDistance` | 100 | 1 – 131072 | how far from the camera directional shadows reach |
 | `directionalCasterPullback` | 100 | 0 – 131072 | how far toward the light casters are still culled in |
 | `cascadeSplitLambda` | 0.75 | 0 – 1 | 0 = uniform splits, 1 = logarithmic |
 | `defaultDirectionalBias` | see above | | `defaultSpotBias` / `defaultPointBias` are reserved |
 
-The configuration is read once at setup. `resolution` and `directionalLayers` size the pool texture on the first frame and can't change afterwards.
+The configuration is read once at setup. The resolutions and light or layer counts size the pool textures and can't change afterwards.
 
 ---
 
@@ -656,7 +669,8 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 ## What's not yet here
 
 - **Spot lights.**
-- **Spot and point light shadows.** The caster types, pool slots, and `MaxCullViews` budget exist; the pools have zero capacity and nothing allocates from them.
+- **Point light shadows.** Lights get layers, but the maps are not rendered or sampled yet.
+- **Spot light shadows.** The caster type, pool slot, and `MaxCullViews` budget exist; the pool has zero capacity and nothing allocates from it.
 - **More than one shadowed directional light.** `ShadowRenderViewData` is one block per camera. Supporting more would make it one block per (camera, light).
 - **Alpha-masked shadows.** The `Shadow` and `DepthOnly` variants are vertex-only, so masked materials cast (and depth-test) as if fully opaque.
 - **Image-based lighting.** Ambient is a flat color, only darkened by the occlusion map of a material and SSAO.
@@ -685,6 +699,7 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 | `litl/engine/src/render/passes/lightClusterPass.cpp` | Finds the point lights that reach each cluster |
 | `litl/engine/src/lights/shadows/shadowManager.cpp` | Pool creation, cascade splits, fitting, texel snapping, upload |
 | `litl/engine/src/lights/shadows/shadowAllocator.cpp` | Layer-range allocation, retirement, deferred reuse |
+| `litl/engine/src/lights/shadows/pointShadows.cpp` | Point light shadow faces, and which lights get a shadow |
 | `litl/engine/include/litl-engine/lights/shadows/shadowConfiguration.hpp` | Shadow settings and their ranges |
 | `litl/core/src/litl-core/math/shadows.cpp` | Cascade splits and slice bounds (covered by `tests/src/litl-core/math/shadowsMath_tests.cpp`) |
 | `assets/litl/shaders/lit.slang` | The lit material: surface setup, shadow inputs |
