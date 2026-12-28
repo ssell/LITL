@@ -30,6 +30,7 @@ Note that free-fly controls are not activated until the user clicks into the win
 | `6`          | Toggle bloom                                  |
 | `7`          | Toggle temporal anti-aliasing (TAA)           |
 | `8`          | Toggle ambient occlusion (deferred only)      |
+| `9`          | Toggle night, with 256 moving point lights    |
 
 ### Gamepad
 
@@ -60,6 +61,7 @@ _Not yet implemented._
     * Bloom is enabled for the main camera. Added a control to toggle it.
     * TAA is enabled for the main camera. Added a control to toggle it.
     * SSAO is enabled for the main camera. Added a control to toggle it.
+    * Added a control to switch between day and night. Point lights drift through the hall at night.
 * LITL v0.4:
     * Added controls for tonemapping.
     * Added directional light source.

@@ -1,5 +1,9 @@
+#include <array>
+#include <cmath>
+
 #include "litl-engine/startup.hpp"
 #include "litl-engine/render/renderManager.hpp"
+#include "dayNight.hpp"
 #include "freeFlyController.hpp"
 #include "spinSystem.hpp"
 
@@ -9,6 +13,12 @@ namespace litl::samples
     /// How much one key press changes the exposure. Three presses double or halve the brightness.
     /// </summary>
     constexpr float EV100Step = 1.0f / 3.0f;
+
+    constexpr float NightEV100 = -1.0f;
+    constexpr color DaySkyColor{ 0.294f, 0.686f, 1.255f };                  // Sky colors are not exposed, so night needs its own.
+    constexpr color NightSkyColor{ 0.002f, 0.004f, 0.012f };
+    constexpr color DayAmbientColor{ 13333.0f, 10000.0f, 13333.0f, 1.0f };  // Nits
+    constexpr color NightAmbientColor{ 0.06f, 0.08f, 0.13f, 1.0f };
 
     [[nodiscard]] Configuration buildConfig() noexcept
     {
@@ -60,6 +70,8 @@ namespace litl::samples
     {
         systems.addSystem<FreeFlyControllerSystem>(SystemGroup::Update);
         systems.addSystem<SpinSystem>(SystemGroup::Update);
+        systems.addSystem<SunMoonSystem>(SystemGroup::Update);
+        systems.addSystem<FireflySystem>(SystemGroup::Update);
     }
 
     /// <summary>
@@ -76,6 +88,32 @@ namespace litl::samples
             callback(settings);
             camera->setPostProcessSettings(settings);
         }
+    }
+
+    /// <summary>
+    /// Switches between day and night. The lights follow in SunMoonSystem and FireflySystem.
+    /// </summary>
+    void toggleNight(ServiceProvider& services) noexcept
+    {
+        auto* camera = services.get<SceneView>()->getMainCamera();
+
+        if (camera == nullptr)
+        {
+            return;
+        }
+
+        const bool isNight = !IsNight;
+        IsNight = isNight;
+
+        // An offset instead of a fixed value, so that changes made with the exposure keys are kept.
+        constexpr float offset = NightEV100 - DefaultPostProcessACES.ev100;
+        editMainCameraPostProcess(services, [isNight](PostProcessSettings& settings) { settings.ev100 += isNight ? offset : -offset; });
+
+        camera->setClearColor(isNight ? NightSkyColor : DaySkyColor);
+        services.get<LightManager>()->setAmbientColor(isNight ? NightAmbientColor : DayAmbientColor);
+
+        // Nothing in the new image looks like the old one, so this is a camera cut as far as TAA is concerned.
+        services.get<RenderManager>()->invalidateCameraHistory(camera->getHandle());
     }
 
     void configureCallbacks(BootstrapCallbacks& callbacks)
@@ -236,11 +274,21 @@ namespace litl::samples
 
                 return InputCallbackResult::Continue;
             }, InputCallbackPriority::Debug);
+
+        callbacks.inputCallbacks->registerKeyCallback(Key::D9, [](ServiceProvider& services, Key key, bool pressed, bool released, bool down)
+            {
+                if (released)
+                {
+                    toggleNight(services);
+                }
+
+                return InputCallbackResult::Continue;
+            }, InputCallbackPriority::Debug);
     }
 
     void cameraBootstrap(EntityCommands& commands, std::shared_ptr<ObjectPool> objectPool, std::shared_ptr<SceneView> sceneView, std::shared_ptr<AssetManager> assets, bool addAltCamera) noexcept
     {
-        auto* mainCamera = createMainCamera(color{ 0.294f, 0.686f, 1.255f }, vec3(-5.0f, 1.5f, 0.25f), vec3(5.0f, 1.5f, 0.25f), vec3::up(), *objectPool, *sceneView, true);
+        auto* mainCamera = createMainCamera(DaySkyColor, vec3(-5.0f, 1.5f, 0.25f), vec3(5.0f, 1.5f, 0.25f), vec3::up(), *objectPool, *sceneView, true);
         mainCamera->enableFeature(CameraFeatureFlagBits::Deferred);
         mainCamera->enableFeature(CameraFeatureFlagBits::Bloom);
         mainCamera->enableFeature(CameraFeatureFlagBits::Taa);
@@ -277,9 +325,65 @@ namespace litl::samples
         auto dirLightEntity = commands.createEntity();
         commands.addComponent<Transform>(dirLightEntity, Transform::create(vec3::zero(), quat::fromEuler(55.0f, 100.0f, 0.0f)));
         commands.addComponent<DirectionalLight>(dirLightEntity, DirectionalLight{ .color = color{ 0.95f, 0.95f, 1.0f }, .intensity = DirectionalLight::DaylightLux, .castsShadows = true });
+        commands.addComponent<SunMoon>(dirLightEntity);
         //commands.addComponent<Spin>(dirLightEntity, Spin{ .rate = 50.0f });
 
-        lights->setAmbientColor(color(13333.0f, 10000.0f, 13333.0f, 1.0f));
+        lights->setAmbientColor(DayAmbientColor);
+    }
+
+    /// <summary>
+    /// Point lights that fill the hall at night. Each has a small glowing sphere, as a light itself is not visible.
+    /// </summary>
+    void fireflyBootstrap(EntityCommands& commands, std::shared_ptr<AssetManager> assets) noexcept
+    {
+        constexpr uint32_t fireflyCount = 256u;
+        constexpr std::array colors{ color{ 1.0f, 0.55f, 0.2f }, color{ 1.0f, 0.75f, 0.35f }, color{ 0.45f, 1.0f, 0.4f }, color{ 0.3f, 0.7f, 1.0f }, color{ 1.0f, 0.35f, 0.6f } };
+
+        ModelAsset* modelAsset = assets->getModel("litl/models/sphere");
+        MaterialAsset* materialAsset = assets->getMaterial("litl/materials/lit");
+
+        if ((modelAsset == nullptr) || (materialAsset == nullptr) || (materialAsset->material == nullptr))
+        {
+            return;
+        }
+
+        std::array<PendingModelInstance, colors.size()> models{};
+
+        for (size_t i = 0u; i < colors.size(); ++i)
+        {
+            const auto materialSlot = materialAsset->material->allocateSlot();
+            const color glow{ colors[i].r() * colors[i].r(), colors[i].g() * colors[i].g(), colors[i].b() * colors[i].b(), 1.0f };       // More saturated, as the tone mapper washes out bright colors
+
+            materialAsset->material->setColor("tint"_sid, colors::Black, materialSlot);        // Only show the glow, not the light of the others
+            materialAsset->material->setColor("emissiveColor"_sid, glow, materialSlot);
+            materialAsset->material->setFloat("emissiveStrength"_sid, 1.5f, materialSlot);
+
+            models[i] = PendingModelInstance{
+                .modelHandle = modelAsset->selfHandle.modelHandle,
+                .fallbackMaterialHandle = materialAsset->materialHandle,
+                .fallbackMaterialSlot = materialSlot
+            };
+        }
+
+        // Spreads the lights evenly without looking like a grid (R3 sequence).
+        const auto spread = [](uint32_t index, float step, float from, float to)
+            {
+                const float position = static_cast<float>(index) * step;
+                return from + ((position - std::floor(position)) * (to - from));
+            };
+
+        for (uint32_t i = 0u; i < fireflyCount; ++i)
+        {
+            const vec3 home{ spread(i, 0.8191725f, -9.0f, 9.0f), spread(i, 0.6710436f, 0.6f, 3.6f), spread(i, 0.5497005f, -1.6f, 2.0f) };
+            const size_t colorIndex = i % colors.size();
+
+            auto entity = commands.createEntity();
+            commands.addComponent<Transform>(entity, Transform::create(vec3{ home.x(), FireflySystem::HiddenHeight, home.z() }, quat::identity(), 0.015f));
+            commands.addComponent<PointLight>(entity, PointLight{ .color = colors[colorIndex], .intensity = 0.0f, .range = 1.8f });
+            commands.addComponent<Firefly>(entity, Firefly{ .home = home, .phase = static_cast<float>(i) * 2.4f, .intensity = 0.5f });
+            commands.addComponent<PendingModelInstance>(entity, models[colorIndex]);
+            commands.addComponent<LocalBounds>(entity);
+        }
     }
 
     void sponzaBootstrap(EntityCommands& commands, std::shared_ptr<AssetManager> assets) noexcept
@@ -345,6 +449,7 @@ namespace litl::samples
 
         cameraBootstrap(commands, objectPool, sceneView, assets, false);
         lightingBootstrap(commands, lights);
+        fireflyBootstrap(commands, assets);
         sponzaBootstrap(commands, assets);
         //transparentCubeBootstrap(commands, assets);
         //pbrSphereGridBootstrap(commands, assets, services.get<RenderManager>());
