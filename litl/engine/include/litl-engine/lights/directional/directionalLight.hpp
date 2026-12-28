@@ -43,6 +43,11 @@ namespace litl
     };
 
     static_assert(sizeof(DirectionalLightData) % 16u == 0u);
+
+    /// <summary>
+    /// Creates the data of a light from its component and the world matrix of the entity it is attached to. It shines along the forward of that matrix.
+    /// </summary>
+    [[nodiscard]] DirectionalLightDataEntity createDirectionalLightData(Entity entity, DirectionalLight const& light, mat4 const& worldMatrix) noexcept;
 }
 
 LITL_REGISTER_COMPONENT(litl::DirectionalLight);

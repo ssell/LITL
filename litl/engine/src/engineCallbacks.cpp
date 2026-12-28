@@ -161,8 +161,8 @@ namespace litl
 
                     const auto frameData = renderer->getFrameData();
 
-                    lightManager->onPreRender({}, frameData.framesInFlight, frameData.frameInFlightIndex);
                     sceneManager->onPreRender({}, *world);
+                    lightManager->onPreRender({}, frameData.framesInFlight, frameData.frameInFlightIndex);
                     shadowManager->onPreRender({}, frameData);
                     materialManager->onPreRender({});
                     userFrameCallbacks->invokePreGroup(services, dt, group);

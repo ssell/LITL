@@ -83,6 +83,15 @@ float sampleCascade(in ShadowRenderViewData* data, in ShadowInputs shadow, float
         float2(shadow.data->resolutionInverse));
 }
 
+/**
+ * How much of the next cascade to blend in: 0 for most of the cascade, ramping to 1 across the last CASCADE_BLEND_FRACTION of its depth range.
+ */
+float calcCascadeBlend(float viewDepth, float cascadeStart, float cascadeEnd)
+{
+    const float band = (cascadeEnd - cascadeStart) * CASCADE_BLEND_FRACTION;
+    return (band > 0.0f) ? saturate((viewDepth - (cascadeEnd - band)) / band) : 0.0f;
+}
+
 float calcDirectionalLightShadow(in float3 L, in ShadowInputs shadow, uint lightIndex)
 {
     if ((shadow.data == nullptr) || 
@@ -103,11 +112,9 @@ float calcDirectionalLightShadow(in float3 L, in ShadowInputs shadow, uint light
         return 1.0f;
     }
 
-    // Blend weight: 0 for most of the cascade, ramping to 1 across the last 10% before the next split.
     const float cascadeStart = (cidx == 0) ? 0.0f : data->cascadeSplits[cidx - 1];
     const float cascadeEnd = data->cascadeSplits[cidx];
-    const float band = (cascadeEnd - cascadeStart) * CASCADE_BLEND_FRACTION;
-    const float frac = saturate((shadow.viewDepth) - (cascadeEnd - band)) / band;
+    const float frac = calcCascadeBlend(shadow.viewDepth, cascadeStart, cascadeEnd);
 
     const float cascadeSampleA = sampleCascade(data, shadow, L, cidx);
 

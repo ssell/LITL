@@ -25,8 +25,8 @@ LateUpdate
     DirectionalLightSystem ──► LightManager::markActive   (deferred command, per job)
 
 PreRender onPreGroup  (EngineCallbacks, single-threaded, in this order)
-    1. LightManager::onPreRender     drain light commands, upload light buffers
-    2. SceneManager::onPreRender     world matrices, world bounds, cameras finalized
+    1. SceneManager::onPreRender     world matrices, world bounds, cameras finalized
+    2. LightManager::onPreRender     drain light commands, read their world matrices, upload light buffers
     3. ShadowManager::onPreRender    allocate layers, fit cascades, build ShadowViews
     4. MaterialManager::onPreRender
     5. user pre-group callbacks
@@ -47,6 +47,7 @@ Render
 
 The order inside the `PreRender` pre-group matters:
 
+- **Lights need finalized world matrices.** The systems that collect them run before the world matrices of the frame are calculated, so they only queue the entity. `LightManager` reads the matrices itself, after `SceneManager::onPreRender`.
 - **Shadows need finalized cameras.** `ShadowManager` fits cascades to each camera's frustum, so it must run after `SceneManager::onPreRender`.
 - **Culling needs shadow views.** `CullingSystem::prepare` reads `ShadowManager::getShadowViews()`, so shadow views must exist before the `PreRender` systems run.
 - **The light buffer is uploaded before shadows are built.** So nothing about shadows is written back into the light data. The link from a camera's shadow data back to its light goes the other way (`ShadowRenderViewData::lightIndex`).
@@ -353,7 +354,7 @@ struct DirectionalLight
 };
 ```
 
-The light shines along the entity's world-space forward vector. `DirectionalLightSystem` (`LateUpdate`) calls `LightManager::markActive` for every such entity with `toLight = -worldMatrix.forward()`. `markActive` only queues a command into a per-job vector, so the system runs in parallel safely.
+The light shines along the entity's world-space forward vector. `DirectionalLightSystem` (`LateUpdate`) calls `LightManager::markActive` for every such entity. `markActive` only queues a command into a per-job vector, so the system runs in parallel safely. The direction (`toLight = -worldMatrix.forward()`) is filled in by `LightManager::onPreRender` (`createDirectionalLightData`), so that it comes from the same frame as everything else. An entity that was destroyed in between is dropped.
 
 Lights are **rebuilt every frame** from these commands. There is no registration step: a light that stops being updated (its entity is destroyed, or loses the component) simply isn't in next frame's list.
 
@@ -495,7 +496,7 @@ The comparison uses `SamplerPredefines::ShadowCompare` (`DefaultSamplerIndex_Sha
 | `depthBiasClamp` | 0.0 | 0 = no clamp |
 | `normalOffsetTexels` | 1.0 | receiver normal offset, in shadow-map texels |
 
-`ShadowConfiguration::defaultDirectionalBias` applies to every directional light. A light is meant to override it with `DirectionalLight::shadowBias` + `overridesDepthBias`; see [What's not yet here](#whats-not-yet-here).
+`ShadowConfiguration::defaultDirectionalBias` applies to every directional light. A light replaces it as a whole by setting `DirectionalLight::overridesDepthBias` and filling in `shadowBias`.
 
 ### Configuration
 
@@ -590,10 +591,8 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 - **Spot and point light shadows.** The caster types, pool slots, and `MaxCullViews` budget exist; the pools have zero capacity and nothing allocates from them.
 - **More than one shadowed directional light.** `ShadowRenderViewData` is one block per camera. Supporting more would make it one block per (camera, light).
 - **Alpha-masked shadows.** The `Shadow` and `DepthOnly` variants are vertex-only, so masked materials cast (and depth-test) as if fully opaque.
-- **Per-light bias override.** `DirectionalLight::shadowBias` / `overridesDepthBias` aren't carried into the light list yet, so every light uses `defaultDirectionalBias`.
 - **Image-based lighting.** Ambient is a flat color, only darkened by the occlusion map of a material and SSAO.
 - **More post effects.** Exposure, bloom, tone mapping and vignette are per camera, and there is a basic TAA and SSAO.
-- **Light direction lags by a frame.** `DirectionalLightSystem` runs in `LateUpdate` and reads world matrices that are only recomputed in `PreRender`, so the light uses last frame's transform. Invisible for a static sun, but visible on a light rotated every frame.
 - **`DirectionalLightData::shadowIndex`** is reserved and always null; the camera → light link is `ShadowRenderViewData::lightIndex`.
 - **A GPU timing overlay.** Pass timings are only logged.
 
@@ -603,7 +602,7 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 
 | File | What lives here |
 |------|-----------------|
-| `litl/engine/src/engineCallbacks.cpp` | The `PreRender` pre-group ordering (lights → scene → shadows → materials) |
+| `litl/engine/src/engineCallbacks.cpp` | The `PreRender` pre-group ordering (scene → lights → shadows → materials) |
 | `litl/engine/src/render/renderManager.cpp` | `onRender`, view gathering, per-view data upload, pass order |
 | `litl/engine/include/litl-engine/render/renderView.hpp` | `RenderView`, `ResolvedView`, `RenderViewType` |
 | `litl/engine/include/litl-engine/render/renderStructs.hpp` | Push constants and per-frame / per-pass / per-instance structs |
@@ -612,7 +611,8 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 | `litl/engine/src/objects/material/material.cpp` | `Color` / `DepthOnly` / `Shadow` pipeline variants |
 | `litl/engine/src/ecs/systems/cullingSystem.cpp` | Camera and shadow `CullView`s, per-view visibility |
 | `litl/engine/src/lights/lightManager.cpp` | Light commands, light buffers |
-| `litl/engine/src/lights/directional/directionalLightSystem.cpp` | Where a light's direction comes from |
+| `litl/engine/src/lights/directional/directionalLightSystem.cpp` | Marks the entities with a directional light as active |
+| `litl/engine/src/lights/directional/directionalLight.cpp` | Where a light's direction and shadow settings come from |
 | `litl/engine/src/lights/shadows/shadowManager.cpp` | Pool creation, cascade splits, fitting, texel snapping, upload |
 | `litl/engine/src/lights/shadows/shadowAllocator.cpp` | Layer-range allocation, retirement, deferred reuse |
 | `litl/engine/include/litl-engine/lights/shadows/shadowConfiguration.hpp` | Shadow settings and their ranges |

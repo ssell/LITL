@@ -150,6 +150,9 @@ namespace litl
         m_pImpl->pSharedLightManager = m_pImpl->pServiceProvider->get<LightManager>();
         m_pImpl->pSharedShadowManager = m_pImpl->pServiceProvider->get<ShadowManager>();
 
+        // Must come before the setups below, as some of them copy their settings.
+        m_pImpl->pSharedConfig->set(config);
+
         m_pImpl->pSharedTaskManager->setup({}, *m_pImpl->pServiceProvider);
         m_pImpl->pSharedObjectPool->setup({}, *m_pImpl->pServiceProvider);
         m_pImpl->pSharedMaterialManager->setup({}, *m_pImpl->pServiceProvider);
@@ -157,7 +160,6 @@ namespace litl
         m_pImpl->pSharedSceneManager->setup({}, (*m_pImpl->pServiceProvider));
         m_pImpl->pSharedLightManager->setup({}, (*m_pImpl->pServiceProvider));
         m_pImpl->pSharedShadowManager->setup({}, (*m_pImpl->pServiceProvider));
-        m_pImpl->pSharedConfig->set(config);
         m_pImpl->pSharedFrameLimiter->setTargetFps(static_cast<float>(m_pImpl->pSharedConfig->engine.framesPerSecond));
 
         m_pImpl->setup.configureSystems(m_pImpl->pSharedECSWorld->getSystemCollection());

@@ -43,13 +43,7 @@ namespace litl
 
     void Configuration::set(Configuration& other) noexcept
     {
-        engine = other.engine;
-        platform = other.platform;
-        renderer = other.renderer;
-        scene = other.scene;
-
-        // ...
-
+        *this = other;
         sanitize();
     }
 }

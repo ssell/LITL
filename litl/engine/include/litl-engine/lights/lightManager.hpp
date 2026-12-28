@@ -31,6 +31,9 @@ namespace litl
 
         void setup(Authority<Engine> auth, ServiceProvider& services) noexcept;
         void destroy(Authority<Engine> auth) noexcept;
+        /// <summary>
+        /// Uploads the lights that were marked active. Must run after the world matrices of the frame were calculated.
+        /// </summary>
         void onPreRender(Authority<EngineCallbacks> auth, uint32_t framesInFlight, uint32_t framesInFlightIndex) noexcept;
 
         /// <summary>
@@ -40,9 +43,10 @@ namespace litl
         void setAmbientColor(color rgb) noexcept;
 
         /// <summary>
-        /// Marks the directional light attached to the specified entity as active.
+        /// Marks the directional light attached to the specified entity as active this frame.
+        /// Its direction is read from the world matrix of the entity later on, in onPreRender.
         /// </summary>
-        void markActive(Authority<DirectionalLightSystem> auth, Entity entity, DirectionalLight const& light, vec3 toLightDir) noexcept;
+        void markActive(Authority<DirectionalLightSystem> auth, Entity entity, DirectionalLight const& light) noexcept;
 
         /// <summary>
         /// Retrieves the general light data buffer.

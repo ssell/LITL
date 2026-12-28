@@ -31,10 +31,6 @@ namespace litl
         {
             Entity entity{};
             DirectionalLight light{};
-            vec3 toLightDir{};
-            ShadowBiasSettings shadowBias{};
-            bool castsShadows{ false };
-            bool biasOverride{ false };
         };
 
         using LightCommandVar = std::variant<
@@ -169,19 +165,17 @@ namespace litl
 
         void processMarkDirectionalLightActiveCommand(MarkDirectionalActiveCommand const& command) noexcept
         {
-            directionalLightData.data.push_back(DirectionalLightData{
-                .colorIntensity = vec4(command.light.color.r(), command.light.color.g(), command.light.color.b(), command.light.intensity),
-                .toLight = command.toLightDir,
-                .shadowIndex = constants::uint32_null_index
-            });
+            if (sceneView->getGpuBufferIndex(command.entity) == constants::uint32_null_index)
+            {
+                // The entity was destroyed after it was marked, or is not part of the scene. It has no world matrix.
+                return;
+            }
 
+            const auto light = createDirectionalLightData(command.entity, command.light, sceneView->getWorldMatrix(command.entity));
+
+            directionalLightData.data.push_back(light.data);
             directionalLightData.entities.push_back(command.entity);
-
-            directionalLightDataEntities.push_back(DirectionalLightDataEntity{
-                .data = directionalLightData.data.back(),
-                .entity = command.entity,
-                .castsShadows = command.castsShadows
-                });
+            directionalLightDataEntities.push_back(light);
         }
 
         // ---------------------------------------------------------------------------------
@@ -327,15 +321,11 @@ namespace litl
         m_pImpl->lightData.dirty = true;
     }
 
-    void LightManager::markActive(Authority<DirectionalLightSystem> auth, Entity entity, DirectionalLight const& light, vec3 toLightDir) noexcept
+    void LightManager::markActive(Authority<DirectionalLightSystem> auth, Entity entity, DirectionalLight const& light) noexcept
     {
         m_pImpl->enqueueCommand(LightCommandType::MarkDirectionalActive, MarkDirectionalActiveCommand{
             .entity = entity,
-            .light = light,
-            .toLightDir = toLightDir,
-            .shadowBias = light.shadowBias,
-            .castsShadows = light.castsShadows,
-            .biasOverride = light.overridesDepthBias
+            .light = light
         });
     }
 
