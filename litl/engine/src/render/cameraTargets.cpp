@@ -7,6 +7,11 @@ namespace litl
 {
     namespace
     {
+        /// <summary>
+        /// The smallest BloomChain mip is at least this high, and less than twice as high.
+        /// </summary>
+        static constexpr uint32_t BloomSmallestMipHeight = 8u;
+
         constexpr TextureUsageFlag AttachmentUsage = TextureUsageFlagBits::ColorAttachment | TextureUsageFlagBits::Sampled;
         constexpr TextureUsageFlag StorageUsage = TextureUsageFlagBits::Storage | TextureUsageFlagBits::Sampled;
 
@@ -111,12 +116,25 @@ namespace litl
 
     uint32_t getBloomMipCount(uint32_t chainHeight, uint32_t availableMips) noexcept
     {
-        constexpr uint32_t SmallestMipHeightBits = 5u;      // 16 to 31
+        constexpr uint32_t SmallestMipHeightBits = std::bit_width(BloomSmallestMipHeight);
 
         const uint32_t heightBits = static_cast<uint32_t>(std::bit_width(chainHeight));
         const uint32_t wanted = (heightBits > SmallestMipHeightBits) ? (heightBits - SmallestMipHeightBits + 1u) : 1u;
 
         return std::min(wanted, availableMips);
+    }
+
+    float getBloomSmallestMipWeight(uint32_t chainHeight, uint32_t mipCount) noexcept
+    {
+        if (mipCount == 0u)
+        {
+            return 0.0f;
+        }
+
+        // Not rounded down like the real mip, so that the weight changes smoothly.
+        const float smallestMipHeight = static_cast<float>(chainHeight) / static_cast<float>(1u << (mipCount - 1u));
+
+        return std::clamp((smallestMipHeight / static_cast<float>(BloomSmallestMipHeight)) - 1.0f, 0.0f, 1.0f);
     }
 
     uint64_t estimateCameraTargetBytes(CameraTargetDescriptor const& desc, uint32_t cameraWidth, uint32_t cameraHeight) noexcept

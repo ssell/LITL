@@ -103,13 +103,14 @@ namespace litl
         const uint32_t chainWidth = chain->getWidth();
         const uint32_t chainHeight = chain->getHeight();
         const uint32_t mipCount = getBloomMipCount(chainHeight, chain->getDescriptor().textureInfo.mipLevels);
+        const float smallestMipWeight = getBloomSmallestMipWeight(chainHeight, mipCount);
 
         // The whole render texture, not the camera viewport: the viewport is only applied by CompositePass.
         const uint32_t sceneWidth = view.renderTexture->getWidth();
         const uint32_t sceneHeight = view.renderTexture->getHeight();
 
         // Records one dispatch for the textures and mips in m_uses.
-        const auto dispatchMip = [&](BloomMode mode, uint32_t sourceWidth, uint32_t sourceHeight) noexcept -> bool
+        const auto dispatchMip = [&](BloomMode mode, uint32_t sourceWidth, uint32_t sourceHeight, float radius) noexcept -> bool
         {
             const uint32_t outputMip = m_uses[OutputIndex].mipLevel;
             const uint32_t outputWidth = getMipExtent(chainWidth, outputMip);
@@ -136,7 +137,7 @@ namespace litl
                     .sourceTexelWidth = 1.0f / static_cast<float>(std::max(sourceWidth, 1u)),
                     .sourceTexelHeight = 1.0f / static_cast<float>(std::max(sourceHeight, 1u)),
                     .mode = mode,
-                    .radius = view.bloom.radius
+                    .radius = radius
                 }
             });
 
@@ -150,7 +151,7 @@ namespace litl
 
         // Each mip is made from the one before it, so nothing after a failed dispatch would be valid.
         // The barriers of the first dispatch were already issued for declareResources.
-        if (!dispatchMip(BloomMode::DownsampleScene, sceneWidth, sceneHeight))
+        if (!dispatchMip(BloomMode::DownsampleScene, sceneWidth, sceneHeight, 0.0f))
         {
             return;
         }
@@ -160,7 +161,7 @@ namespace litl
             setUses(chainResource, mip - 1u, chainResource, mip, PassResourceAccess::StorageWrite);
             issueBarriers(context, m_uses);
 
-            if (!dispatchMip(BloomMode::Downsample, getMipExtent(chainWidth, mip - 1u), getMipExtent(chainHeight, mip - 1u)))
+            if (!dispatchMip(BloomMode::Downsample, getMipExtent(chainWidth, mip - 1u), getMipExtent(chainHeight, mip - 1u), 0.0f))
             {
                 return;
             }
@@ -168,10 +169,13 @@ namespace litl
 
         for (uint32_t mip = mipCount - 1u; mip > 0u; --mip)
         {
+            // Only the smallest mip has its own weight. The others already contain the blurs of the mips below them.
+            const float radius = view.bloom.radius * ((mip == (mipCount - 1u)) ? smallestMipWeight : 1.0f);
+
             setUses(chainResource, mip, chainResource, mip - 1u, PassResourceAccess::StorageReadWrite);
             issueBarriers(context, m_uses);
 
-            if (!dispatchMip(BloomMode::Upsample, getMipExtent(chainWidth, mip), getMipExtent(chainHeight, mip)))
+            if (!dispatchMip(BloomMode::Upsample, getMipExtent(chainWidth, mip), getMipExtent(chainHeight, mip), radius))
             {
                 return;
             }

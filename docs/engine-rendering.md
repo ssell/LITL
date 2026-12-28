@@ -299,7 +299,9 @@ The corners always get the full intensity, whatever the shape. `getVignetteScale
 
 `RenderManager` decides once per frame which views get bloom (`RenderView::hasBloom`, from `BloomPass::supportsView`), and both passes follow it. A view has none while the bloom shader is still loading, while it shows a debug view, or at an intensity of 0.
 
-The number of `BloomChain` mips to use comes from `getBloomMipCount`: the smallest is always 16 to 31 pixels high, so the glow covers about the same part of the image at any resolution.
+The number of `BloomChain` mips to use comes from `getBloomMipCount`: the smallest is always 8 to 15 pixels high, so the glow covers about the same part of the image at any resolution. `getBloomSmallestMipWeight` fades that mip in as the image gets taller. Without it, the glow would suddenly get twice as wide at each height where a mip is added (such as 1024).
+
+The first downsample uses a Karis average, so single very bright pixels barely glow. The glow of a very bright light that is only a few pixels wide can still flicker as the camera moves, because the average depends on how the light lines up with the pixels.
 
 `CompositePass` decides at setup whether the swapchain format is sRGB. If it is, the hardware encodes on write and the shader outputs linear; otherwise the shader encodes with `linearToSRGB`.
 

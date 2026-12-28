@@ -140,12 +140,20 @@ namespace litl
     [[nodiscard]] uint32_t getCameraTargetMipCount(CameraTargetDescriptor const& desc, uint32_t width, uint32_t height) noexcept;
 
     /// <summary>
-    /// The number of BloomChain mips to use. The smallest one is always 16 to 31 pixels high (if there are enough mips),
-    /// so that the widest blur covers about the same part of the image at any resolution.
+    /// The number of BloomChain mips to use. The smallest one is always 8 to 15 pixels high (if there are enough mips),
+    /// so that the widest blur covers about the same part of the image at any resolution. See also getBloomSmallestMipWeight.
     /// </summary>
     /// <param name="chainHeight">Height of the first mip of the chain, which is half that of the image.</param>
     /// <param name="availableMips">The number of mips that the chain was created with.</param>
     [[nodiscard]] uint32_t getBloomMipCount(uint32_t chainHeight, uint32_t availableMips) noexcept;
+
+    /// <summary>
+    /// How much of the smallest mip to use, on the range [0, 1]. It fades in as the image gets taller,
+    /// as otherwise the glow would suddenly get twice as wide at each height where getBloomMipCount adds a mip.
+    /// </summary>
+    /// <param name="chainHeight">Height of the first mip of the chain, which is half that of the image.</param>
+    /// <param name="mipCount">The result of getBloomMipCount.</param>
+    [[nodiscard]] float getBloomSmallestMipWeight(uint32_t chainHeight, uint32_t mipCount) noexcept;
 
     /// <summary>
     /// Approximate GPU memory for one target at the given camera size, all mips included. Ignores driver padding and alignment.

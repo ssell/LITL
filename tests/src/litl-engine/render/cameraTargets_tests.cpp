@@ -27,22 +27,37 @@ namespace litl::tests
     {
         const uint32_t available = getCameraTargetMipCount(getCameraTargetDescriptor(CameraTargetId::BloomChain), 3840u, 2160u);
 
-        REQUIRE(getBloomMipCount(270u, available) == 5u);           // 540p
-        REQUIRE(getBloomMipCount(540u, available) == 6u);           // 1080p
-        REQUIRE(getBloomMipCount(1080u, available) == 7u);          // 4K
-        REQUIRE(getBloomMipCount(2160u, available) == 8u);          // 8K
+        REQUIRE(getBloomMipCount(270u, available) == 6u);           // 540p
+        REQUIRE(getBloomMipCount(540u, available) == 7u);           // 1080p
+        REQUIRE(getBloomMipCount(1080u, available) == 8u);          // 4K
+        REQUIRE(getBloomMipCount(2160u, available) == 8u);          // 8K, limited by the chain
 
-        for (uint32_t height = 16u; height <= 2160u; ++height)
+        for (uint32_t height = 8u; height < 2048u; ++height)
         {
             const uint32_t smallest = height >> (getBloomMipCount(height, available) - 1u);
             INFO(height);
-            REQUIRE(smallest >= 16u);
-            REQUIRE(smallest <= 31u);
+            REQUIRE(smallest >= 8u);
+            REQUIRE(smallest <= 15u);
         }
 
         REQUIRE(getBloomMipCount(1u, 1u) == 1u);
         REQUIRE(getBloomMipCount(1080u, 3u) == 3u);                 // Never more than there are
         REQUIRE(getBloomMipCount(1080u, 0u) == 0u);
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Bloom Smallest Mip Weight", "[engine::render::cameraTargets]")
+    {
+        constexpr uint32_t available = 8u;
+
+        // A mip that was just added has no effect yet, and is fully used right before the next one is added.
+        REQUIRE(getBloomSmallestMipWeight(512u, getBloomMipCount(512u, available)) == 0.0f);
+        REQUIRE(getBloomSmallestMipWeight(768u, getBloomMipCount(768u, available)) == 0.5f);
+        REQUIRE(getBloomSmallestMipWeight(1023u, getBloomMipCount(1023u, available)) > 0.99f);
+        REQUIRE(getBloomSmallestMipWeight(1024u, getBloomMipCount(1024u, available)) == 0.0f);
+
+        // Fully used if there are not enough mips, and safe without any.
+        REQUIRE(getBloomSmallestMipWeight(2160u, getBloomMipCount(2160u, available)) == 1.0f);
+        REQUIRE(getBloomSmallestMipWeight(512u, 0u) == 0.0f);
     } LITL_END_TEST_CASE
 
     LITL_TEST_CASE("Target Mip Count", "[engine::render::cameraTargets]")
