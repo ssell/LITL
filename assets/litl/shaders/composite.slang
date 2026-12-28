@@ -96,6 +96,7 @@ float4 fragmentMain(VertexOutput input) : SV_Target
             color.rgb = lerp(color.rgb, sampleGlobalTexture(_pc.bloomTextureIndex, input.uv).rgb, _pc.bloomIntensity);
         }
 
+        color.a = 1.0f;         // TAA stores something else in it
         color.rgb = applyTonemap(color.rgb, _pc.tonemapper);
         color.rgb *= calculateVignette(input.uv);
 

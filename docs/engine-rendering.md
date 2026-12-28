@@ -112,6 +112,7 @@ Beyond its `RenderTexture` (scene color + depth), a `Camera` view may own **inte
 - **Clipping**: history is pulled to within `CLIP_DEVIATIONS` standard deviations of the 3x3 colors around the pixel, in YCoCg. That removes most of what was in front of a surface that just came into view. Lower values leave less of a trail but shimmer more.
 - **Bright pixels**: colors are weighed by `1 / (1 + luminance)` in the blend and the clipping, so that a very bright sample does not make its edge jagged again. It also makes tiny, very bright lights slightly dimmer.
 - **Moving objects**: on the deferred path, the [velocity](#velocity) of the followed surface is added to the camera reprojection. Transparent, unlit and forward-shaded objects have no velocity and may still leave a faint trail, and so may moving shadows, as the surface they fall on does not move. Only the clipping helps there.
+- **Uncovered surfaces**: the alpha of the history stores how fast the object at each pixel moved, in pixels per frame and without the camera. If that was a lot more than now, then the object has moved on, and the history at that pixel is dropped (`wasUncovered`). Clipping alone can miss this on coarse patterns. Nothing changes for static scenes, and the forward path has no velocity, so it only clips. The alpha of `finalColor` is therefore not an opacity.
 
 Passes read targets through `RenderView::targets` each frame and never keep the handles. Two `Camera` views sharing one render texture would share nothing here (each camera has its own targets, sized to the whole texture); that setup is not supported once the deferred path lands.
 
@@ -251,7 +252,7 @@ A `Material` owns one pipeline per `MaterialVariantType`. All but `GBuffer` are 
 - **`Shadow`** — same as `DepthOnly`, plus `depthClampEnabled`, `depthBiasEnabled`, and depth bias as dynamic state. Only created when the material casts shadows.
 - **`GBuffer`** — the same shader stages as `Color`, but with the `fragmentGBuffer` entry point, the G-buffer formats from `getGBufferRenderFormats`, and no blending. Created the first time `GBufferPass` asks for it.
 
-`MaterialDescriptor::castsShadows` defaults to true and is forced to false for transparent materials.
+`MaterialDescriptor::castsShadows` defaults to true and is forced to false for transparent materials. `.litlmat` files have no setting for it, so use `Material::setCastsShadows` for those. Turn it off for small objects that are drawn in large numbers, as every shadow map draws them again.
 
 #### Supporting the deferred path
 
@@ -575,7 +576,7 @@ Set `PointLight::castsShadows` to give a light shadows. They work in deferred, f
 - **Six faces.** A light has one square map per direction, in the order +X, -X, +Y, -Y, +Z, -Z, stored as six consecutive layers of a second pool texture. They are aligned to the world axes and do not depend on a camera, so all cameras share them (`ShadowKey::camera` stays empty).
 - **Slightly wider than 90°.** Each face has `PointShadowBorderTexels` (4) extra texels on every side that repeat what its neighbors see. The shadow filter then never reads past the edge of a face, which would leave bright seams.
 - **Depth.** Reverse-Z from `getPointShadowNear` (0.05 units, less for tiny lights) to the range of the light. Objects entirely closer than that are culled. The closer parts of larger ones still cast, as the shadow pipelines clamp depth.
-- **Rendering.** `ShadowManager` adds one `ShadowView` per face, after those of the cascades, and `ShadowPass` renders them like any other. Each face culls its casters separately. `ShadowConfiguration::defaultPointBias` applies to all of them.
+- **Rendering.** `ShadowManager` adds one `ShadowView` per face, after those of the cascades, and `ShadowPass` renders them like any other. Each face culls its casters separately, but only as whole meshes. A building that is a single mesh, like Sponza, is drawn completely for each face. `ShadowConfiguration::defaultPointBias` applies to all of them.
 - **Sampling.** `calcPointLightShadow` in `lighting.slang` needs no matrices. The longest axis of the direction from the light picks the face, and gives the depth to compare. The texture index, resolution and normal offset come from the `ShadowRenderViewData` of the camera, and the first layer from `PointLightData::shadowIndex`. If any of them is null then the light is unshadowed. The filter is the same as for cascades.
 - **Bias.** `defaultPointBias`, with the normal offset in texels of the face at that distance. Surfaces are also moved 0.1% closer to the light (`POINT_SHADOW_RECEIVER_BIAS`), because the other two are zero where light arrives head-on.
 - **Which lights.** Every frame, `selectPointShadowLights` picks up to `maxShadowedPointLights` of the lights with `castsShadows` set, by brightness over the squared distance to the closest camera with shadows. A light that already has a shadow counts for 25% more (`PointShadowKeepFactor`), so similar lights do not keep swapping. The rest shine without a shadow.

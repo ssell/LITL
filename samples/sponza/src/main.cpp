@@ -23,7 +23,7 @@ namespace litl::samples
     [[nodiscard]] Configuration buildConfig() noexcept
     {
         auto postProcessSettings = DefaultPostProcessACES;
-        postProcessSettings.bloom.intensity = 0.1f;
+        postProcessSettings.bloom.intensity = 0.25f;
 
         return Configuration{
             .engine = EngineConfiguration { .postProcess = postProcessSettings, .gpuTimingLogIntervalSeconds = 5.0f },
@@ -72,6 +72,7 @@ namespace litl::samples
         systems.addSystem<SpinSystem>(SystemGroup::Update);
         systems.addSystem<SunMoonSystem>(SystemGroup::Update);
         systems.addSystem<FireflySystem>(SystemGroup::Update);
+        systems.addSystem<LanternSystem>(SystemGroup::Update);
     }
 
     /// <summary>
@@ -91,7 +92,7 @@ namespace litl::samples
     }
 
     /// <summary>
-    /// Switches between day and night. The lights follow in SunMoonSystem and FireflySystem.
+    /// Switches between day and night. The lights follow in the systems of dayNight.hpp.
     /// </summary>
     void toggleNight(ServiceProvider& services) noexcept
     {
@@ -332,6 +333,34 @@ namespace litl::samples
     }
 
     /// <summary>
+    /// A small sphere that only glows, and does not show the light of others. Makes the source of a point light visible.
+    /// Casts no shadows. They would hardly be visible, and drawing hundreds of spheres into every shadow map is slow.
+    /// </summary>
+    PendingModelInstance createGlowModel(AssetManager& assets, color lightColor, float strength) noexcept
+    {
+        ModelAsset* modelAsset = assets.getModel("litl/models/sphere");
+        MaterialAsset* materialAsset = assets.getMaterial("materials/glow");
+
+        if ((modelAsset == nullptr) || (materialAsset == nullptr) || (materialAsset->material == nullptr))
+        {
+            return {};
+        }
+
+        const auto materialSlot = materialAsset->material->allocateSlot();
+        const color glow{ lightColor.r() * lightColor.r(), lightColor.g() * lightColor.g(), lightColor.b() * lightColor.b(), 1.0f };       // More saturated, as the tone mapper washes out bright colors
+
+        materialAsset->material->setCastsShadows(false);
+        materialAsset->material->setColor("emissiveColor"_sid, glow, materialSlot);
+        materialAsset->material->setFloat("emissiveStrength"_sid, strength, materialSlot);
+
+        return PendingModelInstance{
+            .modelHandle = modelAsset->selfHandle.modelHandle,
+            .fallbackMaterialHandle = materialAsset->materialHandle,
+            .fallbackMaterialSlot = materialSlot
+        };
+    }
+
+    /// <summary>
     /// Point lights that fill the hall at night. Each has a small glowing sphere, as a light itself is not visible.
     /// </summary>
     void fireflyBootstrap(EntityCommands& commands, std::shared_ptr<AssetManager> assets) noexcept
@@ -339,30 +368,11 @@ namespace litl::samples
         constexpr uint32_t fireflyCount = 256u;
         constexpr std::array colors{ color{ 1.0f, 0.55f, 0.2f }, color{ 1.0f, 0.75f, 0.35f }, color{ 0.45f, 1.0f, 0.4f }, color{ 0.3f, 0.7f, 1.0f }, color{ 1.0f, 0.35f, 0.6f } };
 
-        ModelAsset* modelAsset = assets->getModel("litl/models/sphere");
-        MaterialAsset* materialAsset = assets->getMaterial("litl/materials/lit");
-
-        if ((modelAsset == nullptr) || (materialAsset == nullptr) || (materialAsset->material == nullptr))
-        {
-            return;
-        }
-
         std::array<PendingModelInstance, colors.size()> models{};
 
         for (size_t i = 0u; i < colors.size(); ++i)
         {
-            const auto materialSlot = materialAsset->material->allocateSlot();
-            const color glow{ colors[i].r() * colors[i].r(), colors[i].g() * colors[i].g(), colors[i].b() * colors[i].b(), 1.0f };       // More saturated, as the tone mapper washes out bright colors
-
-            materialAsset->material->setColor("tint"_sid, colors::Black, materialSlot);        // Only show the glow, not the light of the others
-            materialAsset->material->setColor("emissiveColor"_sid, glow, materialSlot);
-            materialAsset->material->setFloat("emissiveStrength"_sid, 1.5f, materialSlot);
-
-            models[i] = PendingModelInstance{
-                .modelHandle = modelAsset->selfHandle.modelHandle,
-                .fallbackMaterialHandle = materialAsset->materialHandle,
-                .fallbackMaterialSlot = materialSlot
-            };
+            models[i] = createGlowModel(*assets, colors[i], 1.5f);
         }
 
         // Spreads the lights evenly without looking like a grid (R3 sequence).
@@ -378,10 +388,31 @@ namespace litl::samples
             const size_t colorIndex = i % colors.size();
 
             auto entity = commands.createEntity();
-            commands.addComponent<Transform>(entity, Transform::create(vec3{ home.x(), FireflySystem::HiddenHeight, home.z() }, quat::identity(), 0.015f));
+            commands.addComponent<Transform>(entity, Transform::create(vec3{ home.x(), HiddenHeight, home.z() }, quat::identity(), 0.015f));
             commands.addComponent<PointLight>(entity, PointLight{ .color = colors[colorIndex], .intensity = 0.0f, .range = 1.8f });
             commands.addComponent<Firefly>(entity, Firefly{ .home = home, .phase = static_cast<float>(i) * 2.4f, .intensity = 0.5f });
             commands.addComponent<PendingModelInstance>(entity, models[colorIndex]);
+            commands.addComponent<LocalBounds>(entity);
+        }
+    }
+
+    /// <summary>
+    /// Flames in the four bowls that hang in the hall. These cast shadows, unlike the fireflies: there are too many of those.
+    /// </summary>
+    void lanternBootstrap(EntityCommands& commands, std::shared_ptr<AssetManager> assets) noexcept
+    {
+        constexpr color flame{ 1.0f, 0.6f, 0.25f };
+        const std::array homes{ vec3{ 3.9f, 1.2f, 1.765f }, vec3{ 3.9f, 1.2f, -1.155f }, vec3{ -4.95f, 1.2f, 1.765f }, vec3{ -4.95f, 1.2f, -1.155f } };       // Just above the rims
+
+        const auto model = createGlowModel(*assets, flame, 6.0f);
+
+        for (size_t i = 0u; i < homes.size(); ++i)
+        {
+            auto entity = commands.createEntity();
+            commands.addComponent<Transform>(entity, Transform::create(vec3{ homes[i].x(), HiddenHeight, homes[i].z() }, quat::identity(), 0.05f));
+            commands.addComponent<PointLight>(entity, PointLight{ .color = flame, .intensity = 0.0f, .range = 8.0f, .castsShadows = true });
+            commands.addComponent<Lantern>(entity, Lantern{ .home = homes[i], .phase = static_cast<float>(i) * 1.7f, .intensity = 6.0f });
+            commands.addComponent<PendingModelInstance>(entity, model);
             commands.addComponent<LocalBounds>(entity);
         }
     }
@@ -450,6 +481,7 @@ namespace litl::samples
         cameraBootstrap(commands, objectPool, sceneView, assets, false);
         lightingBootstrap(commands, lights);
         fireflyBootstrap(commands, assets);
+        lanternBootstrap(commands, assets);
         sponzaBootstrap(commands, assets);
         //transparentCubeBootstrap(commands, assets);
         //pbrSphereGridBootstrap(commands, assets, services.get<RenderManager>());

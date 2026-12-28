@@ -12,6 +12,7 @@ import litl.compute;
 static const float HISTORY_WEIGHT = 0.9f;           // The rest is the new frame. Higher is smoother, but takes longer to adapt.
 static const float CLIP_DEVIATIONS = 1.25f;         // How far the history may be from the colors around the pixel. Lower leaves less of a trail, but shimmers more.
 static const float MAX_TAA_COLOR = 65000.0f;        // Just below the largest value that a 16-bit float can store
+static const float MIN_OBJECT_SPEED = 0.01f;         // In pixels per frame. Anything slower counts as not moving.
 
 // Must match TaaArgs in taaPass.cpp
 struct TaaArgs
@@ -27,7 +28,7 @@ struct TaaArgs
 
 [[vk::binding(0, BindSetPerObject)]] Texture2D<float4> g_SceneColor;
 [[vk::binding(1, BindSetPerObject)]] Texture2D<float> g_Depth;
-[[vk::binding(2, BindSetPerObject)]] Texture2D<float4> g_History;
+[[vk::binding(2, BindSetPerObject)]] Texture2D<float4> g_History;           // rgb = color, a = speed of the object at the pixel, see wasUncovered
 [[vk::binding(3, BindSetPerObject)]] RWTexture2D<float4> g_Output;
 [[vk::binding(4, BindSetPerObject)]] Texture2D<float2> g_Velocity;
 
@@ -155,6 +156,21 @@ float3 clipToBox(float3 color, float3 center, float3 extents)
     return (largest > 1.0f) ? (center + (offset / largest)) : color;
 }
 
+/**
+ * Was there an object in the previous frame that has since moved on? Whatever it left in the history has nothing to do with the surface that is there now.
+ *
+ * Clipping alone misses this if the surface has a coarse pattern, as the color of the object may then be within the range of the colors around the pixel.
+ * Only knows about the movement of the objects themselves, and not of the camera. So nothing is ever uncovered in a static scene, and it can not cause shimmer.
+ */
+bool wasUncovered(float2 previousUV, float objectSpeed)
+{
+    const int2 previousPixel = min(int2(previousUV * float2(_pc.args.outputSize)), int2(_pc.args.outputSize) - 1);
+    const float previousSpeed = g_History[previousPixel].a;
+
+    // Not just any difference, as the speed of an object is never exactly the same in two frames.
+    return (previousSpeed > MIN_OBJECT_SPEED) && (objectSpeed < (previousSpeed * 0.25f));
+}
+
 // -----------------------------------------------------------------------------------------
 // Resolve
 // -----------------------------------------------------------------------------------------
@@ -173,6 +189,7 @@ void computeMain(uint3 id: SV_DispatchThreadID)
     const float2 texelSize = 1.0f / float2(_pc.args.outputSize);
 
     float3 color = loadScene(pixel);
+    float objectSpeed = 0.0f;       // In pixels per frame, without the movement of the camera
 
     if (_pc.args.historyValid == LITL_TRUE)
     {
@@ -213,14 +230,17 @@ void computeMain(uint3 id: SV_DispatchThreadID)
         if (_pc.args.hasVelocity == LITL_TRUE)
         {
             // The movement of the object itself, on top of that of the camera. See calculateVelocity in gbuffer.slang.
-            closestPreviousUV += g_Velocity[closestPixel];
+            const float2 velocity = g_Velocity[closestPixel];
+
+            closestPreviousUV += velocity;
+            objectSpeed = length(velocity * float2(_pc.args.outputSize));
         }
 
         const float2 previousUV = uv + (closestPreviousUV - closestUV);
 
-        if (wasInFront && all(previousUV >= 0.0f) && all(previousUV <= 1.0f))
+        if (wasInFront && all(previousUV >= 0.0f) && all(previousUV <= 1.0f) && !wasUncovered(previousUV, objectSpeed))
         {
-            // Something else may have been here in the previous frame. Its color is then usually unlike anything around the pixel now.
+            // Something else may still have been here in the previous frame. Its color is then usually unlike anything around the pixel now.
             const float3 deviation = sqrt(max(meanOfSquares - (mean * mean), 0.0f));
             float3 history = compress(min(sampleHistory(previousUV) * _pc.args.historyExposureScale, MAX_TAA_COLOR));
 
@@ -229,5 +249,5 @@ void computeMain(uint3 id: SV_DispatchThreadID)
         }
     }
 
-    g_Output[pixel] = float4(min(decompress(color), MAX_TAA_COLOR), g_SceneColor[pixel].a);
+    g_Output[pixel] = float4(min(decompress(color), MAX_TAA_COLOR), objectSpeed);
 }
