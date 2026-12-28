@@ -70,7 +70,7 @@ A *view* is one thing being rendered from one point of view. There are three kin
 
 | `RenderViewType` | Comes from | Drawn by | Target |
 |------------------|------------|----------|--------|
-| `Camera` | a camera with color enabled | GBuffer and DeferredLighting (with `Deferred`), ForwardOpaque, ForwardTransparent, Blit | the camera's `RenderTexture` |
+| `Camera` | a camera with color enabled | GBuffer and DeferredLighting (deferred path), ForwardOpaque, ForwardTransparent, Blit | the camera's `RenderTexture` |
 | `DepthOnly` | a camera whose color is disabled | DepthOnly, Blit (as a depth visualization) | the camera's `RenderTexture` depth |
 | `Shadow` | a `ShadowView` | Shadow | one layer of a shadow pool texture |
 
@@ -149,14 +149,19 @@ Push constants survive pipeline binds because every pipeline layout shares the s
 |------|-------|------------------|-------------|--------------|-------|
 | `ShadowPass` | `Shadow` | `Shadow` | depth: one pool layer | clear / store | Skips materials with `castsShadows == false`. Sets depth bias per view. Afterwards transitions each written layer to shader-read. |
 | `DepthOnlyPass` | `DepthOnly` | `DepthOnly` | depth: camera RT | clear / store | Opaque entities only. |
-| `GBufferPass` | `Camera` with `Deferred` | `GBuffer` | color: `GBufferTargets`, depth: camera RT | clear / store | Opaque and masked entities whose material supports the `GBuffer` variant; the rest are skipped. Colors clear to zero. |
-| `DeferredLightingPass` | `Camera` with `Deferred` | none (compute) | scene color as a storage image | every pixel written | Shades the G-buffer with the same functions as `lit.slang`. Pixels without a surface get the exposed clear color. Skips views whose color format cannot be a storage image (sRGB, BGRA8). |
-| `ForwardOpaquePass` | `Camera` | `Color` | color + depth: camera RT | clear / store | Opaque and masked entities. Lit by `lit.slang`. |
+| `GBufferPass` | `Camera` on the deferred path | `GBuffer` | color: `GBufferTargets`, depth: camera RT | clear / store | Opaque and masked entities whose material supports the `GBuffer` variant; the rest are skipped. Colors clear to zero. |
+| `DeferredLightingPass` | `Camera` on the deferred path | none (compute) | scene color as a storage image | every pixel written | Shades the G-buffer with the same functions as `lit.slang`. Pixels without a surface get the exposed clear color. |
+| `ForwardOpaquePass` | `Camera` | `Color` | color + depth: camera RT | clear / store (deferred path: load / store) | Forward path: all opaque and masked entities. Deferred path: only those without a `GBuffer` variant, such as `unlit`. |
 | `ForwardTransparentPass` | `Camera` | `Color` | color + depth: camera RT | load / color store, depth read-only | Transparent entities, sorted back to front. They test against the opaque depth but never write it: depth is attached read-only, and transparent `Color` pipelines have depth writes disabled. |
 | `ComputeTestPass` | `Camera` with `Bloom` | none (compute) | scene color as a storage image | read / write in place | Temporary v0.5 smoke test that tints scene color. Its `processPass` call is commented out. Remove before release. |
 | `BlitPass` | every view with a color or depth source | its own pipeline | swapchain color | clear / store | Tone mapping and sRGB encode for color (already exposed, see below); a linearized-depth visualization for depth-only views. Uses each camera's viewport. |
 
-**The deferred path is not visible yet.** `ForwardOpaquePass` still draws every `Camera` view, overwriting the scene color and depth of the deferred passes. Enabling `Deferred` costs time and memory but does not change the image.
+**Shading path.** Every `Camera` view takes one of two paths, stored in `RenderView::shadingPath`. `RenderManager` decides it once per frame, right after acquiring the camera targets, and the passes only read it.
+
+- **Forward** (default): `ForwardOpaquePass` clears the targets and draws everything opaque.
+- **Deferred**: `GBufferPass` → `DeferredLightingPass` → `ForwardOpaquePass` for the entities the G-buffer cannot represent. That last step tests against the G-buffer depth, and is skipped if there are none.
+
+Transparents are drawn on top in both. A camera opts in with `enableFeature(CameraFeatureFlagBits::Deferred)`, which can be toggled at any time. It still renders forward while `DeferredLightingPass::supportsView` is false: until the lighting shader has loaded, or if the color format of its render texture cannot be a storage image (sRGB, BGRA8; logged once).
 
 **Skipped entities.** `isValidRenderPassMaterial` lets a pass reject a material. `compileRenderList` ends the current instance run at a rejected entity, so a draw never covers instances that belong to another material.
 
@@ -503,7 +508,7 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 - **Alpha-masked shadows.** The `Shadow` and `DepthOnly` variants are vertex-only, so masked materials cast (and depth-test) as if fully opaque.
 - **Per-light bias override.** `DirectionalLight::shadowBias` / `overridesDepthBias` aren't carried into the light list yet, so every light uses `defaultDirectionalBias`.
 - **Image-based lighting and screen-space ambient occlusion.** Ambient is a flat color, only darkened by the occlusion map of a material.
-- **A post-processing stack.** Tone mapping is a fixed step in `BlitPass`; a configurable stack is planned for v0.5, along with deferred rendering.
+- **A post-processing stack.** Tone mapping is a fixed step in `BlitPass`; a configurable stack is planned for v0.5.
 - **Shadow debug views.** Cascade visualization is a commented-out block in `lit.slang`, not a runtime toggle.
 - **Light direction lags by a frame.** `DirectionalLightSystem` runs in `LateUpdate` and reads world matrices that are only recomputed in `PreRender`, so the light uses last frame's transform. Invisible for a static sun, but visible on a light rotated every frame.
 - **`DirectionalLightData::shadowIndex`** is reserved and always null; the camera → light link is `ShadowRenderViewData::lightIndex`.

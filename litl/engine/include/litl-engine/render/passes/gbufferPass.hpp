@@ -6,8 +6,8 @@
 namespace litl
 {
     /// <summary>
-    /// Writes the surfaces of all opaque and masked items to the G-buffer and scene depth, for cameras with the Deferred feature.
-    /// Items whose material does not support MaterialVariantType::GBuffer are skipped, and have to be rendered forward.
+    /// Writes the surfaces of all opaque and masked items to the G-buffer and scene depth, for views on the Deferred shading path.
+    /// Items whose material does not support MaterialVariantType::GBuffer are skipped. ForwardOpaquePass draws them after the lighting.
     /// </summary>
     class GBufferPass : public RenderPass
     {

@@ -8,16 +8,20 @@
 namespace litl
 {
     /// <summary>
-    /// Shades the G-buffer into the scene color, for cameras with the Deferred feature. Runs after GBufferPass.
+    /// Shades the G-buffer into the scene color, for views on the Deferred shading path. Runs after GBufferPass.
     /// Every pixel is written: those without a surface get the camera's clear color.
-    ///
-    /// Requires a render texture whose color format supports storage images. Views without one are skipped.
     /// </summary>
     class DeferredLightingPass : public ComputePass
     {
     public:
 
         DeferredLightingPass() noexcept;
+
+        /// <summary>
+        /// Returns true if the view can be shaded deferred this frame. It needs the Deferred feature, a render texture whose color format
+        /// supports storage images, and the lighting shader to have finished loading. The RenderManager uses this to set RenderView::shadingPath.
+        /// </summary>
+        [[nodiscard]] bool supportsView(RenderView const& view) noexcept;
 
     protected:
 
@@ -32,6 +36,7 @@ namespace litl
         static constexpr std::size_t OutputIndex = DepthIndex + 1u;
 
         std::array<PassResourceUse, OutputIndex + 1u> m_uses{};
+        bool m_warnedUnsupportedFormat{ false };
     };
 }
 

@@ -770,6 +770,8 @@ namespace litl
         /// </summary>
         void acquireCameraTargets(std::vector<RenderView>& renderViews, uint32_t frame) noexcept
         {
+            auto& deferredLighting = static_cast<DeferredLightingPass&>(getPass(PassType::DeferredLighting));
+
             for (auto& renderView : renderViews)
             {
                 // DepthOnly cameras skip the post stack entirely, and shadow views have no camera.
@@ -791,6 +793,8 @@ namespace litl
                     renderView.renderTexture->getHeight(),
                     getCameraFeatures(*camera),
                     frame);
+
+                renderView.shadingPath = deferredLighting.supportsView(renderView) ? ShadingPath::Deferred : ShadingPath::Forward;
             }
 
             cameraTargets.releaseUnused(frame);

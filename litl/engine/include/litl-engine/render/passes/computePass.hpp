@@ -84,17 +84,17 @@ namespace litl
         /// </summary>
         bool bindTexture(CommandBufferHandle commandBuffer, TextureResourceHandle texture, StringId shaderName, TextureBindingView view) const noexcept;
 
+        /// <summary>
+        /// Creates the compute pipeline if it does not yet exist. Returns false while the shader is still loading, or if it failed to.
+        /// </summary>
+        [[nodiscard]] bool ensurePipelineExists() noexcept;
+
         Renderer const* m_pRenderer{ nullptr };
         ObjectPool* m_pObjectPool{ nullptr };
 
     private:
 
         bool pushConstantBytes(CommandBufferHandle commandBuffer, std::span<std::byte const> data) const noexcept;
-
-        /// <summary>
-        /// Creates the compute pipeline if it does not yet exist.
-        /// </summary>
-        [[nodiscard]] bool ensurePipelineExists() noexcept;
 
         std::string_view m_shaderPath;
         std::string_view m_entryPoint;

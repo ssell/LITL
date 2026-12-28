@@ -1,5 +1,6 @@
 #include "litl-engine/render/passes/deferredLightingPass.hpp"
 
+#include "litl-core/logging/logging.hpp"
 #include "litl-engine/objects/objectPool.hpp"
 #include "litl-engine/objects/renderTexture.hpp"
 #include "litl-renderer/renderer.hpp"
@@ -31,7 +32,7 @@ namespace litl
 
     }
 
-    bool DeferredLightingPass::wantsView(RenderView const& view) const noexcept
+    bool DeferredLightingPass::supportsView(RenderView const& view) noexcept
     {
         if (!ComputePass::wantsView(view) || (view.renderTexture == nullptr))
         {
@@ -41,9 +42,28 @@ namespace litl
         const Texture* sceneColor = m_pObjectPool->getTexture(view.renderTexture->getColorTextureHandle());
         const Texture* sceneDepth = m_pObjectPool->getTexture(view.renderTexture->getDepthTextureHandle());
 
-        return (sceneColor != nullptr) && 
-               (sceneDepth != nullptr) &&
-               ((sceneColor->getDescriptor().textureInfo.usage & TextureUsageFlagBits::Storage) == TextureUsageFlagBits::Storage);
+        if ((sceneColor == nullptr) || (sceneDepth == nullptr))
+        {
+            return false;
+        }
+
+        if ((sceneColor->getDescriptor().textureInfo.usage & TextureUsageFlagBits::Storage) != TextureUsageFlagBits::Storage)
+        {
+            if (!m_warnedUnsupportedFormat)
+            {
+                logWarning("A camera has the Deferred feature, but the color format of its render texture does not support storage images. It will be shaded forward.");
+                m_warnedUnsupportedFormat = true;
+            }
+
+            return false;
+        }
+
+        return ensurePipelineExists();
+    }
+
+    bool DeferredLightingPass::wantsView(RenderView const& view) const noexcept
+    {
+        return view.shadingPath == ShadingPath::Deferred;
     }
 
     std::span<PassResourceUse const> DeferredLightingPass::declareResources(RenderView const& view) noexcept

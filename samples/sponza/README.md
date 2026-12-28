@@ -24,6 +24,7 @@ Note that free-fly controls are not activated until the user clicks into the win
 | `~`          | Toggle tonemaps (None, ACES, Khronos Neutral) |
 | `1`          | Decrease tonemap exposure by 0.1              |
 | `2`          | Increase tonemap exposure by 0.1              |
+| `3`          | Toggle deferred and forward shading           |
 
 ### Gamepad
 
@@ -45,6 +46,8 @@ _Not yet implemented._
 
 ## Changes
 
+* LITL v0.5:
+    * The main camera uses deferred shading. Added a control to switch to forward shading.
 * LITL v0.4:
     * Added controls for tonemapping.
     * Added directional light source.

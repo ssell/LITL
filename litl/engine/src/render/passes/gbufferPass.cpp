@@ -6,21 +6,11 @@
 
 namespace litl
 {
-    namespace
-    {
-        [[nodiscard]] bool isDeferredView(RenderView const& renderView) noexcept
-        {
-            return (renderView.type == RenderViewType::Camera) &&
-                   (renderView.targets != nullptr) &&
-                   ((renderView.targets->features & CameraFeatureFlagBits::Deferred) == CameraFeatureFlagBits::Deferred);
-        }
-    }
-
     void GBufferPass::process(RenderPassContext const& context) noexcept
     {
         for (const RenderView& renderView : context.renderViews)
         {
-            if (isDeferredView(renderView))
+            if (renderView.shadingPath == ShadingPath::Deferred)
             {
                 render(context, renderView);
             }

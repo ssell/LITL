@@ -25,6 +25,15 @@ namespace litl
         Shadow = 2u
     };
 
+    /// <summary>
+    /// How the opaque and masked entities of a Camera view are shaded.
+    /// </summary>
+    enum class ShadingPath : uint8_t
+    {
+        Forward = 0u,       // ForwardOpaquePass draws everything
+        Deferred = 1u       // GBufferPass and DeferredLightingPass, then ForwardOpaquePass draws what the G-buffer cannot represent
+    };
+
     struct ResolvedView
     {
         mat4 viewMat{};
@@ -73,6 +82,12 @@ namespace litl
         /// Valid for this frame only; never keep it or its handles across frames.
         /// </summary>
         CameraTargets const* targets{ nullptr };
+
+        /// <summary>
+        /// Decided once per frame by the RenderManager, so that every pass agrees on it. A camera with the Deferred feature is still
+        /// Forward while deferred shading is not available for it, see DeferredLightingPass::supportsView.
+        /// </summary>
+        ShadingPath shadingPath{ ShadingPath::Forward };
 
         /// <summary>
         /// The clear color as it is written to scene color. The background is exposed like everything drawn on top of it.
