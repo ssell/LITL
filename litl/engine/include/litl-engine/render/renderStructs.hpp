@@ -22,7 +22,7 @@ namespace litl
 
     /// <summary>
     /// Engine-provided data that is pertinent for the current render pass.
-    /// If the view has TAA then the projection is jittered, and with it every matrix that contains it. See RenderView::hasTaa.
+    /// If the view has TAA then the projection is jittered, and with it every matrix that contains it except prevViewProjMatrix. See RenderView::hasTaa.
     /// </summary>
     struct RenderPerPassData
     {
@@ -38,13 +38,15 @@ namespace litl
         uint64_t shadowDataAddr{};
         float exposure{ 1.0f };             // Linear multiplier applied by every shader that writes scene color. See applyExposure in input.slang.
         uint32_t padding{ 0u };
+        mat4 prevViewProjMatrix{};           // Of the previous frame, and never jittered. That of this frame if the view has no TAA history, so that only objects have motion.
     };
 
     // Must match PerPassData in input.slang. gbufferShader_tests.cpp compares every offset with the compiled shader.
-    static_assert(sizeof(RenderPerPassData) == 432);
+    static_assert(sizeof(RenderPerPassData) == 496);
     static_assert(sizeof(RenderPerPassData) % 16 == 0);
     static_assert(offsetof(RenderPerPassData, cameraPosition) == 384);
     static_assert(offsetof(RenderPerPassData, shadowDataAddr) == 416);
+    static_assert(offsetof(RenderPerPassData, prevViewProjMatrix) == 432);
 
     /// <summary>
     /// Engine-provided data that maps an instance id (SV_InstanceID) to a

@@ -18,8 +18,10 @@ static const uint DebugViewEmissive = 6;
 static const uint DebugViewLinearDepth = 7;
 static const uint DebugViewCascadeIndex = 8;
 static const uint DebugViewSsao = 9;
+static const uint DebugViewVelocity = 10;
 
 static const float DEBUG_DEPTH_RANGE = 30.0f;       // View depth that is shown as black
+static const float DEBUG_VELOCITY_RANGE = 16.0f;     // Pixels per frame that are shown at full strength
 
 // Must match DeferredLightingArgs in deferredLightingPass.cpp
 struct DeferredLightingArgs
@@ -41,6 +43,7 @@ struct DeferredLightingArgs
 [[vk::binding(5, BindSetPerObject)]] RWTexture2D<float4> g_Output;
 [[vk::binding(6, BindSetPerObject)]] Texture2D<float> g_Ssao;             // Half resolution
 [[vk::binding(7, BindSetPerObject)]] Texture2D<float> g_SsaoDepth;        // Half resolution view depth
+[[vk::binding(8, BindSetPerObject)]] Texture2D<float2> g_Velocity;
 
 /**
  * The half resolution SSAO at a full resolution pixel. Blends the closest four pixels like a bilinear filter would,
@@ -95,10 +98,21 @@ float3 getCascadeDebugColor(in SurfaceData surface, in ShadowInputs shadow)
 }
 
 /**
+ * The direction that an object moves in, as red (right) and green (down). The square root keeps slow movement visible.
+ */
+float3 getVelocityDebugColor(float2 velocity)
+{
+    const float2 pixels = -velocity * float2(_pc.args.outputSize);         // Stored as where the surface came from
+    const float2 strength = sqrt(saturate(abs(pixels) / DEBUG_VELOCITY_RANGE)) * sign(pixels);
+
+    return float3((strength * 0.5f) + 0.5f, 0.5f);
+}
+
+/**
  * The value to show for a debug view. CompositePass does not tone map it, but does encode it to sRGB.
  * Values that are not colors are decoded first to cancel that out, so a stored 0.5 shows up as 0.5 (128) on screen.
  */
-float3 getDebugColor(uint debugView, in SurfaceData surface, float3 emissive, float ssao, in ShadowInputs shadow)
+float3 getDebugColor(uint debugView, in SurfaceData surface, float3 emissive, float ssao, float2 velocity, in ShadowInputs shadow)
 {
     switch (debugView)
     {
@@ -111,6 +125,7 @@ float3 getDebugColor(uint debugView, in SurfaceData surface, float3 emissive, fl
     case DebugViewLinearDepth:      return sRGBToLinear(float3(1.0f - saturate(shadow.viewDepth / DEBUG_DEPTH_RANGE)));
     case DebugViewCascadeIndex:     return getCascadeDebugColor(surface, shadow);
     case DebugViewSsao:             return sRGBToLinear(float3(ssao));
+    case DebugViewVelocity:         return sRGBToLinear(getVelocityDebugColor(velocity));
     default:                        return float3(0.0f);
     }
 }
@@ -151,7 +166,7 @@ void computeMain(uint3 id: SV_DispatchThreadID)
 
     if (_pc.args.debugView != DebugViewNone)
     {
-        g_Output[pixel] = float4(getDebugColor(_pc.args.debugView, surface, emissive, ssao, shadowInput), 1.0f);
+        g_Output[pixel] = float4(getDebugColor(_pc.args.debugView, surface, emissive, ssao, g_Velocity.Load(texel), shadowInput), 1.0f);
         return;
     }
 

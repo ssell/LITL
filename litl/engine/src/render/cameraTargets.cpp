@@ -20,6 +20,7 @@ namespace litl
         ///
         /// Notes on formats:
         ///     * GBuffer1 holds an octahedral normal remapped to [0, 1], see encodeOctahedral in gbuffer.slang. UNorm spreads its precision evenly over the sphere.
+        ///     * Velocity is an offset in uv and needs a sign. Halves are precise around 0, which is where nearly all of it is.
         ///     * SsaoRaw/SsaoBlurred (R8_UNorm) as storage images need shaderStorageImageExtendedFormats.
         ///     * BloomChain has more mips than are used at common resolutions, see getBloomMipCount.
         /// </summary>
@@ -70,11 +71,6 @@ namespace litl
             {
                 mask |= toTargetMask(id);
             }
-        }
-
-        if (has_any(features, CameraFeatureFlagBits::ObjectMotion))
-        {
-            mask |= toTargetMask(CameraTargetId::Velocity);
         }
 
         if (has_any(features, CameraFeatureFlagBits::Ssao))

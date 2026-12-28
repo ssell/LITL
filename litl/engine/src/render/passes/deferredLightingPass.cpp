@@ -27,7 +27,7 @@ namespace litl
         static_assert(offsetof(ComputePushConstants<DeferredLightingArgs>, perPassArgs) == 16u);
 
         // Entry N is the shader's name for GBufferTargets[N].
-        constexpr std::array<StringId, GBufferTargets.size()> GBufferShaderNames{ "g_GBuffer0"_sid, "g_GBuffer1"_sid, "g_GBuffer2"_sid, "g_GBuffer3"_sid };
+        constexpr std::array<StringId, GBufferTargets.size()> GBufferShaderNames{ "g_GBuffer0"_sid, "g_GBuffer1"_sid, "g_GBuffer2"_sid, "g_GBuffer3"_sid, "g_Velocity"_sid };
     }
 
     DeferredLightingPass::DeferredLightingPass() noexcept

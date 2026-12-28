@@ -60,6 +60,7 @@ namespace litl
     {
         vec2 jitter{ vec2::zero() };                    // Pixels
         mat4 reprojection{ mat4::identity() };          // Clip space of this frame to that of the previous one, both without jitter
+        mat4 previousViewProj{ mat4::identity() };      // Without jitter. Only meaningful if historyValid is set.
         float historyExposureScale{ 1.0f };             // Multiply the history with this, as it was written with the exposure of the previous frame
         bool historyValid{ false };                     // If not set, then there is no history to blend with
     };

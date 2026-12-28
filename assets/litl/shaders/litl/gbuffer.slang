@@ -106,6 +106,33 @@ public float3 decodeOctahedral(float2 encoded)
 }
 
 // -----------------------------------------------------------------------------------------
+// Velocity
+// -----------------------------------------------------------------------------------------
+
+// Far enough to be outside of the image from any pixel, so that whatever looks up the previous frame rejects it.
+static const float MAX_VELOCITY = 100.0f;
+
+/**
+ * How far a surface moved on screen since the previous frame because the object itself moved, as an offset in UV from where it is to where it was.
+ * Exactly 0 for anything that did not move, no matter what the camera did.
+ *
+ * Both positions are seen by the camera of the previous frame. Add this to where the camera movement alone would put the pixel (see reproject in taa.slang).
+ */
+public float2 calculateVelocity(float3 positionWS, float3 previousPositionWS, PerPassData* passData)
+{
+    const float4 current = mul(passData->previousViewProjection, float4(positionWS, 1.0f));
+    const float4 previous = mul(passData->previousViewProjection, float4(previousPositionWS, 1.0f));
+
+    if ((current.w <= 0.0f) || (previous.w <= 0.0f))
+    {
+        // Behind the camera, so it was not visible
+        return all(positionWS == previousPositionWS) ? float2(0.0f) : float2(MAX_VELOCITY);
+    }
+
+    return clamp(((previous.xy / previous.w) - (current.xy / current.w)) * 0.5f, -MAX_VELOCITY, MAX_VELOCITY);
+}
+
+// -----------------------------------------------------------------------------------------
 // Surface Packing
 // -----------------------------------------------------------------------------------------
 
@@ -119,12 +146,13 @@ public struct GBufferOutput
     public float2 target1 : SV_Target1;         // Octahedral world-space normal
     public float4 target2 : SV_Target2;         // r = roughness, g = metallic, ba = reserved for the shading model and flags
     public float3 target3 : SV_Target3;         // Emissive, already exposed
+    public float2 target4 : SV_Target4;         // Velocity, see calculateVelocity
 };
 
 /**
- * Packs a surface for the G-buffer. SurfaceData::toView is not stored, as it follows from the position.
+ * Packs a surface for the G-buffer, along with its velocity (see calculateVelocity). SurfaceData::toView is not stored, as it follows from the position.
  */
-public GBufferOutput packGBuffer(in SurfaceData surface, PerPassData* passData)
+public GBufferOutput packGBuffer(in SurfaceData surface, float2 velocity, PerPassData* passData)
 {
     GBufferOutput output;
 
@@ -132,6 +160,7 @@ public GBufferOutput packGBuffer(in SurfaceData surface, PerPassData* passData)
     output.target1 = encodeOctahedral(surface.normal);
     output.target2 = float4(surface.roughness, surface.metallic, 0.0f, 0.0f);
     output.target3 = clamp(applyExposure(surface.emissive, passData), 0.0f, MAX_R11G11B10);
+    output.target4 = velocity;
 
     return output;
 }

@@ -12,7 +12,8 @@ namespace litl
     /// which is looked up at where each surface was back then. Runs after everything that writes scene color, and before bloom.
     /// The result goes into the current history buffer, which is also what the passes after it read (RenderView::finalColor).
     /// 
-    /// Only follows camera movement, so moving objects leave a trail.
+    /// Follows the camera, and on the Deferred shading path also the movement of objects. Those that are not in the G-buffer
+    /// (transparent, unlit, or shaded forward) may leave a trail.
     /// </summary>
     class TaaPass : public ComputePass
     {
@@ -40,9 +41,10 @@ namespace litl
         static constexpr std::size_t DepthIndex = 1u;
         static constexpr std::size_t HistoryIndex = 2u;
         static constexpr std::size_t OutputIndex = 3u;
+        static constexpr std::size_t VelocityIndex = 4u;        // Only if the view is deferred
 
         RenderManager* m_pRenderManager{ nullptr };
-        std::array<PassResourceUse, 4u> m_uses{};
+        std::array<PassResourceUse, VelocityIndex + 1u> m_uses{};
     };
 }
 

@@ -89,9 +89,9 @@ A shadow view has no `RenderTexture`. Instead it sets `RenderView::depthTargetOv
 
 ### Camera targets
 
-Beyond its `RenderTexture` (scene color + depth), a `Camera` view may own **intermediate targets**: the G-buffer, velocity, half-res depth, SSAO, the bloom chain and the TAA history pair. They are listed in `CameraTargetId`, defined once in the `CameraTargetDescs` table (`litl-engine/render/cameraTargets.hpp`), and owned by the `CameraTargetRegistry` inside `RenderManager`.
+Beyond its `RenderTexture` (scene color + depth), a `Camera` view may own **intermediate targets**: the G-buffer (including velocity), half-res depth, SSAO, the bloom chain and the TAA history pair. They are listed in `CameraTargetId`, defined once in the `CameraTargetDescs` table (`litl-engine/render/cameraTargets.hpp`), and owned by the `CameraTargetRegistry` inside `RenderManager`.
 
-- **Which targets** a camera gets is decided by its `CameraFeatureFlag`s (`Deferred`, `ObjectMotion`, `Ssao`, `Bloom`, `Taa`) via `getTargetsForFeatures`. Disabling a feature releases its targets; a camera with no features owns none. Features are off by default and set with `Camera::enableFeature`.
+- **Which targets** a camera gets is decided by its `CameraFeatureFlag`s (`Deferred`, `Ssao`, `Bloom`, `Taa`) via `getTargetsForFeatures`. Disabling a feature releases its targets; a camera with no features owns none. Features are off by default and set with `Camera::enableFeature`.
 - **Size** follows the camera's render texture (not its viewport), shifted by each target's `extentShift` (half-res targets round up).
 - **Lifetime**: `RenderManager::onRender` calls `acquire` for each `Camera` view between `createRenderViews` and `writeViewData`, and sets `RenderView::targets`; `DepthOnly` and `Shadow` views get none. Targets of a camera that stops rendering are released after a grace period (60 frames). `ObjectPool::destroyCamera` releases them immediately.
 - **G-buffer**: `GBufferTargets` lists the G-buffer targets in `SV_Target` order. The targets a `Deferred` camera owns, the attachments of the G-buffer pass, and its pipeline formats (`getGBufferRenderFormats`) all come from that list and the descriptor table, so they can't disagree.
@@ -109,7 +109,7 @@ Beyond its `RenderTexture` (scene color + depth), a `Camera` view may own **inte
 - **Sampling the history** uses a Catmull-Rom filter. Bilinear would blur the image a bit more every frame that the camera moves.
 - **Clipping**: history is pulled to within `CLIP_DEVIATIONS` standard deviations of the 3x3 colors around the pixel, in YCoCg. That removes most of what was in front of a surface that just came into view. Lower values leave less of a trail but shimmer more.
 - **Bright pixels**: colors are weighed by `1 / (1 + luminance)` in the blend and the clipping, so that a very bright sample does not make its edge jagged again. It also makes tiny, very bright lights slightly dimmer.
-- **Not handled yet**: only camera movement is followed, so moving objects are smoothed by the clipping alone and may leave a faint trail.
+- **Moving objects**: on the deferred path, the [velocity](#velocity) of the followed surface is added to the camera reprojection. Transparent, unlit and forward-shaded objects have no velocity and may still leave a faint trail, and so may moving shadows, as the surface they fall on does not move. Only the clipping helps there.
 
 Passes read targets through `RenderView::targets` each frame and never keep the handles. Two `Camera` views sharing one render texture would share nothing here (each camera has its own targets, sized to the whole texture); that setup is not supported once the deferred path lands.
 
@@ -129,11 +129,11 @@ All engine shader inputs are reached through buffer device addresses in one push
 | `lightDataAddr` | `LightData` | per frame |
 | `prevWorldMatricesAddr` | the same as `worldMatricesAddr`, but as of the previous frame | per frame |
 
-`RenderPerPassData` carries the view, projection, and view-projection matrices, the eye position, and `shadowDataAddr`, the address of this camera's `ShadowRenderViewData` (see [Shadows](#shadows)). Shadow views fill the same struct from their `ShadowView`; their `shadowDataAddr` is left 0.
+`RenderPerPassData` carries the view, projection, and view-projection matrices, the eye position, and `shadowDataAddr`, the address of this camera's `ShadowRenderViewData` (see [Shadows](#shadows)). Shadow views fill the same struct from their `ShadowView`; their `shadowDataAddr` is left 0. `prevViewProjMatrix` is the unjittered view-projection matrix that the TAA history was rendered with, or that of this frame if there is no history.
 
 Every one of these buffers is a persistent-mapped, frame-buffered (`GpuBufferingStrategy::Frame`) BDA buffer, so the CPU writes frame N+1 while the GPU reads frame N. Per-view and per-instance buffers grow on demand.
 
-`prevWorldMatricesAddr` is what object motion will be derived from (`getPreviousWorldMatrix` in `input.slang`). Nothing reads it yet. Both arrays use the GPU index of the current frame, so one index fits both, and an entity without motion has the exact same matrix in each. See [`scene.md`](./scene.md) for how it is tracked and when to call `SceneView::resetMotion`.
+`prevWorldMatricesAddr` is what the velocity of an object is derived from (`getPreviousWorldMatrix` in `input.slang`, see [Velocity](#velocity)). Both arrays use the GPU index of the current frame, so one index fits both, and an entity without motion has the exact same matrix in each. See [`scene.md`](./scene.md) for how it is tracked and when to call `SceneView::resetMotion`.
 
 ### Instance data
 
@@ -171,7 +171,7 @@ Push constants survive pipeline binds because every pipeline layout shares the s
 | `DeferredLightingPass` | `Camera` on the deferred path | none (compute) | scene color as a storage image | every pixel written | Shades the G-buffer with the same functions as `lit.slang`. Pixels without a surface get the exposed clear color. |
 | `ForwardOpaquePass` | `Camera` | `Color` | color + depth: camera RT | clear / store (deferred path: load / store) | Forward path: all opaque and masked entities. Deferred path: only those without a `GBuffer` variant, such as `unlit`. |
 | `ForwardTransparentPass` | `Camera` | `Color` | color + depth: camera RT | load / color store, depth read-only | Transparent entities, sorted back to front. They test against the opaque depth but never write it: depth is attached read-only, and transparent `Color` pipelines have depth writes disabled. |
-| `TaaPass` | `Camera` with `Taa`, if `hasTaa` is set | none (compute) | current TAA history buffer as a storage image | every pixel written | Blends scene color with the reprojected history. The result is what bloom and composite read (`finalColor`). |
+| `TaaPass` | `Camera` with `Taa`, if `hasTaa` is set | none (compute) | current TAA history buffer as a storage image | every pixel written | Blends scene color with the reprojected history, following the velocity of objects on the deferred path. The result is what bloom and composite read (`finalColor`). |
 | `BloomPass` | `Camera` with `Bloom`, if `hasBloom` is set | none (compute) | mips of `BloomChain` as storage images | every pixel written, then blended | Downsamples scene color into the chain and upsamples it again, one dispatch per mip. The result is in mip 0. |
 | `ComputeTestPass` | `Camera` with `Bloom` | none (compute) | scene color as a storage image | read / write in place | Temporary v0.5 smoke test that tints scene color. Its `processPass` call is commented out. Remove before release. |
 | `CompositePass` | every view with a color or depth source | its own pipeline | swapchain color | clear / store | Bloom blend, tone mapping, vignette and sRGB encode for color (already exposed, see below); a linearized-depth visualization for depth-only views. Uses each camera's viewport. |
@@ -254,7 +254,7 @@ A `Material` owns one pipeline per `MaterialVariantType`. All but `GBuffer` are 
 
 A shader opts in by defining a fragment entry point named `fragmentGBuffer` (`Material::GBufferEntryPointName`) next to its forward one. The material finds it through reflection, so nothing changes in the `.litlmat`. `Material::supportsVariant(MaterialVariantType::GBuffer)` is true if the entry point exists and the material is opaque or masked. Everything else, such as `unlit` and all transparent materials, can only be rendered forward.
 
-The entry point fills in a `SurfaceData` and returns `packGBuffer(surface, _pc.passData)`. In `lit.slang` both entry points get their surface from the same `buildSurface`, which also does the alpha masking, so the two paths cannot disagree about it.
+The entry point fills in a `SurfaceData` and returns `packGBuffer(surface, velocity, _pc.passData)`, with the velocity from `calculateVelocity`. That needs the world-space position of the previous frame, which the vertex shader gets with `getPreviousWorldMatrix`. A shader that moves vertices itself has to apply the movement of the previous frame there too. In `lit.slang` both entry points get their surface from the same `buildSurface`, which also does the alpha masking, so the two paths cannot disagree about it.
 
 | Target | Contents |
 |--------|----------|
@@ -262,6 +262,7 @@ The entry point fills in a `SurfaceData` and returns `packGBuffer(surface, _pc.p
 | `GBuffer1` | Octahedral world-space normal |
 | `GBuffer2` | Roughness, metallic, two channels reserved for the shading model and flags |
 | `GBuffer3` | Emissive, already exposed |
+| `Velocity` | Movement of the surface since the previous frame, see [Velocity](#velocity) |
 
 ### Scene formats and HDR
 
@@ -538,12 +539,23 @@ View-space +Z points forward, so a fragment's view depth is `mul(view, positionW
 | `reconstructPositionWS` / `reconstructPositionVS` | World- or view-space position from UV and depth |
 | `reconstructViewDepth` | Distance along the view direction, as used by the cascade splits |
 | `encodeOctahedral` / `decodeOctahedral` | Unit normal to and from two values on [0, 1] |
+| `calculateVelocity` | Offset in UV to where a moving surface was in the previous frame |
 | `packGBuffer` / `unpackGBuffer` | `SurfaceData` to and from the targets. Emission stays separate when unpacking, because it is already exposed |
 
 - **Size:** `viewportSize` is the whole render texture. A camera viewport is only applied by `CompositePass`, so it plays no part here. It is 0 for shadow views.
 - **Background:** a depth of 0 is the background and has no surface to reconstruct. Check for it first.
 - **Precision:** `GBuffer1` is `RG16_UNorm`, which keeps a decoded normal within 0.006° of the original. Read it unfiltered, since encoded normals do not interpolate across the folds of the octahedron.
 - **C++ mirror:** the math is repeated in `gbufferShader_tests.cpp`, so change both together.
+
+### Velocity
+
+The `Velocity` target (`RG16_SFloat`) holds the movement of objects **without that of the camera**, as the offset in UV from where a surface is to where it was in the previous frame. Both ends are projected with the camera of the previous frame, so it can be added to the result of the camera reprojection.
+
+- **Static surfaces are exactly 0**, whatever the camera does. So is the background, as that is the clear value.
+- **Unlit objects** are drawn after the G-buffer and leave no velocity. They keep that of whatever is behind them.
+- **A surface that was behind the camera** gets an offset that always ends up off screen, so that its history is rejected.
+- **Teleports** need `SceneView::resetMotion`, see [`scene.md`](./scene.md).
+- Every deferred camera writes it, with or without TAA. The `Velocity` debug view shows it: gray is no movement, more red is to the right, and more green is down.
 
 ### C++ ↔ shader structs move together
 

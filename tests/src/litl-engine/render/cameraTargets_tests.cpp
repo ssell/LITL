@@ -78,13 +78,13 @@ namespace litl::tests
         REQUIRE(getTargetsForFeatures(CameraFeatureFlagBits::None) == 0u);
 
         const CameraTargetMask deferred = getTargetsForFeatures(CameraFeatureFlagBits::Deferred);
-        REQUIRE(deferred == (toTargetMask(CameraTargetId::GBuffer0) | toTargetMask(CameraTargetId::GBuffer1) | toTargetMask(CameraTargetId::GBuffer2) | toTargetMask(CameraTargetId::GBuffer3)));
+        REQUIRE(deferred == (toTargetMask(CameraTargetId::GBuffer0) | toTargetMask(CameraTargetId::GBuffer1) | toTargetMask(CameraTargetId::GBuffer2) | toTargetMask(CameraTargetId::GBuffer3) | toTargetMask(CameraTargetId::Velocity)));
 
         const CameraTargetMask taa = getTargetsForFeatures(CameraFeatureFlagBits::Taa);
         REQUIRE(taa == (toTargetMask(CameraTargetId::TaaHistory0) | toTargetMask(CameraTargetId::TaaHistory1)));
 
         const CameraTargetMask all = getTargetsForFeatures(
-            CameraFeatureFlagBits::Deferred | CameraFeatureFlagBits::ObjectMotion | CameraFeatureFlagBits::Ssao | CameraFeatureFlagBits::Bloom | CameraFeatureFlagBits::Taa);
+            CameraFeatureFlagBits::Deferred | CameraFeatureFlagBits::Ssao | CameraFeatureFlagBits::Bloom | CameraFeatureFlagBits::Taa);
 
         REQUIRE(all == ((1u << CameraTargetCount) - 1u));        // Every target belongs to some feature
     } LITL_END_TEST_CASE

@@ -19,13 +19,24 @@ namespace litl
             uint32_t outputHeight{ 0u };
             float historyExposureScale{ 1.0f };
             uint32_t historyValid{ 0u };
+            uint32_t hasVelocity{ 0u };
+            uint32_t padding{ 0u };
         };
 
-        static_assert(sizeof(TaaArgs) == 80u);
+        static_assert(sizeof(TaaArgs) == 88u);
         static_assert(offsetof(TaaArgs, outputWidth) == 64u);
         static_assert(offsetof(TaaArgs, historyExposureScale) == 72u);
         static_assert(offsetof(TaaArgs, historyValid) == 76u);
+        static_assert(offsetof(TaaArgs, hasVelocity) == 80u);
         static_assert(offsetof(ComputePushConstants<TaaArgs>, perPassArgs) == 16u);
+
+        /// <summary>
+        /// Velocity is part of the G-buffer, so its contents are only from this frame if the G-buffer was drawn.
+        /// </summary>
+        [[nodiscard]] bool hasVelocity(RenderView const& view) noexcept
+        {
+            return view.shadingPath == ShadingPath::Deferred;
+        }
     }
 
     TaaPass::TaaPass() noexcept
@@ -81,6 +92,16 @@ namespace litl
             .discard = true         // Every pixel is written
         };
 
+        if (!hasVelocity(view))
+        {
+            return std::span{ m_uses }.first<VelocityIndex>();
+        }
+
+        m_uses[VelocityIndex] = PassResourceUse{
+            .texture = resolveTextureResource(view.targets->get(CameraTargetId::Velocity)),
+            .access = PassResourceAccess::Sampled
+        };
+
         return m_uses;
     }
 
@@ -94,6 +115,9 @@ namespace litl
         ready &= bindTexture(commandBuffer, m_uses[HistoryIndex].texture, "g_History"_sid, sampledView);
         ready &= bindTexture(commandBuffer, m_uses[OutputIndex].texture, "g_Output"_sid, TextureBindingView{ .kind = TextureViewKind::MipStorage, .index = 0u, .layout = ImageLayoutType::General });
 
+        // Something has to be bound even if the shader does not read it.
+        ready &= bindTexture(commandBuffer, m_uses[hasVelocity(view) ? VelocityIndex : DepthIndex].texture, "g_Velocity"_sid, sampledView);
+
         // The whole render texture, not the camera viewport: the viewport is only applied by CompositePass.
         const uint32_t width = view.renderTexture->getWidth();
         const uint32_t height = view.renderTexture->getHeight();
@@ -106,7 +130,8 @@ namespace litl
                 .outputWidth = width,
                 .outputHeight = height,
                 .historyExposureScale = view.taa.historyExposureScale,
-                .historyValid = view.taa.historyValid ? 1u : 0u
+                .historyValid = view.taa.historyValid ? 1u : 0u,
+                .hasVelocity = hasVelocity(view) ? 1u : 0u
             }
         });
 

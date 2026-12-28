@@ -22,6 +22,7 @@ namespace litl
         LinearDepth = 7u,       // Near = white
         CascadeIndex = 8u,      // Red, green, blue, yellow. Gray = beyond the last cascade, or no shadows.
         Ssao = 9u,              // Screen-space ambient occlusion, without that of the material. White = not occluded, or no SSAO.
+        Velocity = 10u,         // Motion of objects since the previous frame, without that of the camera. Gray = none, more red = right, more green = down.
         Count
     };
 
@@ -42,6 +43,7 @@ namespace litl
         case DebugView::LinearDepth:    return "LinearDepth";
         case DebugView::CascadeIndex:   return "CascadeIndex";
         case DebugView::Ssao:           return "Ssao";
+        case DebugView::Velocity:       return "Velocity";
         default:                        return "Unknown";
         }
     }

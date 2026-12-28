@@ -144,7 +144,7 @@ namespace litl
 
         /// <summary>
         /// Call when moving an entity somewhere else at once, such as a teleport or respawn. Otherwise it is treated as having travelled
-        /// the whole distance within a frame, and temporal effects would smear it. Descendants of the entity are included.
+        /// the whole distance within a frame, and temporal effects look for it at its old location. Descendants of the entity are included.
         /// 
         /// Applies to the next update of the world matrices, so call it in the same frame as changing the Transform and
         /// before the PreRender group. Not needed for new entities. May be called from a parallel system.

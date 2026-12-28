@@ -839,6 +839,7 @@ namespace litl
             if (targets.historyValid)
             {
                 renderView.taa.reprojection = getReprojectionMatrix(renderView.view.viewProjMat, targets.historyViewProj);
+                renderView.taa.previousViewProj = targets.historyViewProj;
                 renderView.taa.historyExposureScale = renderView.exposure / targets.historyExposure;
             }
 
@@ -960,6 +961,7 @@ namespace litl
                     perPassData.viewMatrix = renderView.view.viewMat;
                     perPassData.projMatrix = renderView.view.projMat;
                     perPassData.viewProjMatrix = renderView.view.viewProjMat;
+                    perPassData.prevViewProjMatrix = (renderView.hasTaa && renderView.taa.historyValid) ? renderView.taa.previousViewProj : renderView.view.viewProjMat;
                     perPassData.cameraPosition = vec4(renderView.view.position);
                     perPassData.exposure = renderView.exposure;
 

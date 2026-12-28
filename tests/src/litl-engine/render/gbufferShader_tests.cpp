@@ -76,6 +76,25 @@ namespace litl::tests
             return vec3{ e.x() - (signNotZero(e.x()) * fold), e.y() - (signNotZero(e.y()) * fold), z }.normalized();
         }
 
+        [[nodiscard]] vec2 calculateVelocity(vec3 position, vec3 previousPosition, mat4 const& previousViewProj) noexcept
+        {
+            constexpr float MaxVelocity = 100.0f;
+
+            const vec4 current = previousViewProj * vec4{ position.x(), position.y(), position.z(), 1.0f };
+            const vec4 previous = previousViewProj * vec4{ previousPosition.x(), previousPosition.y(), previousPosition.z(), 1.0f };
+
+            if ((current.w() <= 0.0f) || (previous.w() <= 0.0f))
+            {
+                const bool moved = (position.x() != previousPosition.x()) || (position.y() != previousPosition.y()) || (position.z() != previousPosition.z());
+                return moved ? vec2{ MaxVelocity, MaxVelocity } : vec2::zero();
+            }
+
+            return vec2{
+                std::clamp(((previous.x() / previous.w()) - (current.x() / current.w())) * 0.5f, -MaxVelocity, MaxVelocity),
+                std::clamp(((previous.y() / previous.w()) - (current.y() / current.w())) * 0.5f, -MaxVelocity, MaxVelocity)
+            };
+        }
+
         // ---------------------------------------------------------------------------------
         // Utilities
         // ---------------------------------------------------------------------------------
@@ -272,6 +291,55 @@ namespace litl::tests
     } LITL_END_TEST_CASE
 
     // -------------------------------------------------------------------------------------
+    // Velocity
+    // -------------------------------------------------------------------------------------
+
+    LITL_TEST_CASE("Velocity added to camera reprojection finds the previous pixel", "[engine::render::gbufferShader]")
+    {
+        const mat4 proj = mat4::perspective(constants::pi / 3.0f, 16.0f / 9.0f, 0.01f, 1000.0f);
+        const mat4 previousViewProj = proj * mat4::lookAt(vec3{ -5.0f, 1.5f, 0.25f }, vec3{ 5.0f, 1.5f, 0.25f }, vec3::up());
+        const mat4 currentViewProj = proj * mat4::lookAt(vec3{ -4.9f, 1.6f, 0.2f }, vec3{ 5.0f, 1.4f, 0.5f }, vec3::up());
+
+        const vec3 previousPosition{ 1.0f, 2.0f, -0.5f };
+        const vec3 position{ 1.2f, 1.9f, -0.1f };
+
+        const auto project = [](mat4 const& matrix, vec3 p)
+        {
+            const vec4 clip = matrix * vec4{ p.x(), p.y(), p.z(), 1.0f };
+            return vec3{ ((clip.x() / clip.w()) + 1.0f) * 0.5f, ((clip.y() / clip.w()) + 1.0f) * 0.5f, clip.z() / clip.w() };
+        };
+
+        // What taa.slang does with the depth buffer, which only follows the camera
+        const vec3 now = project(currentViewProj, position);
+        const vec4 clip = getReprojectionMatrix(currentViewProj, previousViewProj) * vec4{ (now.x() * 2.0f) - 1.0f, (now.y() * 2.0f) - 1.0f, now.z(), 1.0f };
+        const vec2 cameraOnly{ ((clip.x() / clip.w()) + 1.0f) * 0.5f, ((clip.y() / clip.w()) + 1.0f) * 0.5f };
+
+        const vec2 velocity = calculateVelocity(position, previousPosition, previousViewProj);
+        const vec3 expected = project(previousViewProj, previousPosition);
+
+        REQUIRE(std::abs(cameraOnly.x() - expected.x()) > 0.01f);       // The camera alone is not enough
+        REQUIRE(std::abs(cameraOnly.x() + velocity.x() - expected.x()) < 0.00005f);
+        REQUIRE(std::abs(cameraOnly.y() + velocity.y() - expected.y()) < 0.00005f);
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Velocity without motion or behind the camera", "[engine::render::gbufferShader]")
+    {
+        const mat4 viewProj = mat4::perspective(constants::pi / 3.0f, 1.0f, 0.01f, 1000.0f) * mat4::lookAt(vec3::zero(), vec3{ 1.0f, 0.0f, 0.0f }, vec3::up());
+        const vec3 inFront{ 5.0f, 1.0f, 1.0f };
+        const vec3 behind{ -5.0f, 1.0f, 1.0f };
+
+        const vec2 still = calculateVelocity(inFront, inFront, viewProj);
+        const vec2 stillBehind = calculateVelocity(behind, behind, viewProj);
+        const vec2 fromBehind = calculateVelocity(inFront, behind, viewProj);
+
+        REQUIRE(still.x() == 0.0f);
+        REQUIRE(still.y() == 0.0f);
+        REQUIRE(stillBehind.x() == 0.0f);
+        REQUIRE(stillBehind.y() == 0.0f);
+        REQUIRE(fromBehind.x() == 100.0f);          // Ends up off screen, so the history is not used
+    } LITL_END_TEST_CASE
+
+    // -------------------------------------------------------------------------------------
     // Struct layout
     // -------------------------------------------------------------------------------------
 
@@ -316,7 +384,8 @@ namespace litl::tests
             ExpectedField{ "viewportSize", offsetof(RenderPerPassData, viewportSize) },
             ExpectedField{ "invViewportSize", offsetof(RenderPerPassData, invViewportSize) },
             ExpectedField{ "shadowData", offsetof(RenderPerPassData, shadowDataAddr) },
-            ExpectedField{ "exposure", offsetof(RenderPerPassData, exposure) }
+            ExpectedField{ "exposure", offsetof(RenderPerPassData, exposure) },
+            ExpectedField{ "previousViewProjection", offsetof(RenderPerPassData, prevViewProjMatrix) }
         };
 
         for (const auto& expected : expectedFields)
@@ -423,7 +492,7 @@ namespace litl::tests
         REQUIRE((*entryPoint)->computeInfo->localSizeZ == 1u);
 
         // Bound by name, so a rename on either side would only show up as a runtime error.
-        constexpr std::array<std::string_view, GBufferTargets.size() + 4u> expected{ "g_GBuffer0", "g_GBuffer1", "g_GBuffer2", "g_GBuffer3", "g_Depth", "g_Output", "g_Ssao", "g_SsaoDepth" };
+        constexpr std::array<std::string_view, GBufferTargets.size() + 4u> expected{ "g_GBuffer0", "g_GBuffer1", "g_GBuffer2", "g_GBuffer3", "g_Velocity", "g_Depth", "g_Output", "g_Ssao", "g_SsaoDepth" };
 
         for (std::string_view name : expected)
         {
@@ -467,7 +536,7 @@ namespace litl::tests
         REQUIRE((*entryPoint)->computeInfo.has_value());
         REQUIRE((*entryPoint)->computeInfo->localSizeZ == 1u);
 
-        for (std::string_view name : { std::string_view{ "g_SceneColor" }, std::string_view{ "g_Depth" }, std::string_view{ "g_History" }, std::string_view{ "g_Output" } })
+        for (std::string_view name : { std::string_view{ "g_SceneColor" }, std::string_view{ "g_Depth" }, std::string_view{ "g_History" }, std::string_view{ "g_Output" }, std::string_view{ "g_Velocity" } })
         {
             INFO(name);
             REQUIRE(std::ranges::any_of((*entryPoint)->resources, [name](ResourceBinding const& resource) { return resource.name == name; }));

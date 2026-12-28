@@ -25,7 +25,7 @@ namespace litl
         GBuffer1,               // World normal, octahedral encoded
         GBuffer2,               // Roughness, metallic, shading model / flags
         GBuffer3,               // Emissive radiance (pre-exposed)
-        Velocity,               // Screen-space motion
+        Velocity,               // Screen-space motion of the surface itself, without that of the camera
         HalfDepth,              // Half resolution depth for SSAO
         SsaoRaw,                // Half resolution AO before denoising
         SsaoBlurred,            // Half resolution AO after the bilateral blur
@@ -45,7 +45,8 @@ namespace litl
         CameraTargetId::GBuffer0,
         CameraTargetId::GBuffer1,
         CameraTargetId::GBuffer2,
-        CameraTargetId::GBuffer3
+        CameraTargetId::GBuffer3,
+        CameraTargetId::Velocity
     };
 
     static_assert(GBufferTargets.size() <= constants::MaxColorAttachments);
@@ -67,12 +68,11 @@ namespace litl
     /// </summary>
     enum class CameraFeatureFlagBits : uint32_t
     {
-        None         = 0u,
-        Deferred     = 1u << 0u,        // G-buffer
-        ObjectMotion = 1u << 1u,        // Velocity target (TAA phase B)
-        Ssao         = 1u << 2u,
-        Bloom        = 1u << 3u,
-        Taa          = 1u << 4u
+        None     = 0u,
+        Deferred = 1u << 0u,        // G-buffer, including velocity
+        Ssao     = 1u << 1u,
+        Bloom    = 1u << 2u,
+        Taa      = 1u << 3u
     };
 
     LITL_ENABLE_BITMASK(CameraFeatureFlagBits);

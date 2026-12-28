@@ -41,6 +41,7 @@ struct VertexOutput
     float2 uv;
     float3 color;
     float3 positionWS;
+    float3 previousPositionWS;          // Where this point of the object was in the previous frame
     nointerpolation uint materialSlot;
 };
 
@@ -56,6 +57,7 @@ VertexOutput vertexMain(VertexInput input, uint globalInstanceId: SV_VulkanInsta
 
     output.position     = mul(mvpMatrix, float4(input.position.xyz, 1.0f));
     output.positionWS   = mul(worldMatrix, float4(input.position.xyz, 1.0f)).xyz;
+    output.previousPositionWS = mul(_pc.getPreviousWorldMatrix(globalInstanceId), float4(input.position.xyz, 1.0f)).xyz;
     output.normal       = mul(cofactor(m3), input.normal) * detS;       // Fine only for uniform scaled objects. Non-uniform scaled will need to transform by the inverse-transpose of the world matrix.
     output.tangent.xyz  = mul(m3, input.tangent.xyz);
     output.tangent.w    = input.tangent.w * detS;                       // Mirroring flips the handiness
@@ -131,8 +133,9 @@ GBufferOutput fragmentGBuffer(VertexOutput input, bool isFrontFace: SV_IsFrontFa
 {
     float alpha;            // Only used for masking, which buildSurface already did. Blended materials are always forward.
     const SurfaceData surface = buildSurface(input, isFrontFace, alpha);
+    const float2 velocity = calculateVelocity(input.positionWS, input.previousPositionWS, _pc.passData);
 
-    return packGBuffer(surface, _pc.passData);
+    return packGBuffer(surface, velocity, _pc.passData);
 }
 
 // -----------------------------------------------------------------------------------------

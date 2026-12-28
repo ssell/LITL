@@ -20,6 +20,7 @@ struct TaaArgs
     uint2 outputSize;
     float historyExposureScale;     // The history was exposed for the previous frame
     uint historyValid;              // If LITL_FALSE then the contents of g_History are undefined
+    uint hasVelocity;               // If LITL_FALSE then g_Velocity is not the velocity target, and only the camera is followed
 };
 
 [[vk::push_constant]] ConstantBuffer<ComputePushConstants<TaaArgs>> _pc;
@@ -28,6 +29,7 @@ struct TaaArgs
 [[vk::binding(1, BindSetPerObject)]] Texture2D<float> g_Depth;
 [[vk::binding(2, BindSetPerObject)]] Texture2D<float4> g_History;
 [[vk::binding(3, BindSetPerObject)]] RWTexture2D<float4> g_Output;
+[[vk::binding(4, BindSetPerObject)]] Texture2D<float2> g_Velocity;
 
 // -----------------------------------------------------------------------------------------
 // Color
@@ -80,7 +82,7 @@ float3 loadScene(int2 pixel)
 // -----------------------------------------------------------------------------------------
 
 /**
- * Where the surface seen at uv was in the previous frame. Returns false if that was behind the camera.
+ * Where the surface seen at uv was in the previous frame if only the camera moved. Returns false if that was behind the camera.
  *
  * Uses the center of the pixel, and not the jittered position that was drawn. The history has no jitter,
  * so with a still camera this has to return uv itself.
@@ -207,6 +209,13 @@ void computeMain(uint3 id: SV_DispatchThreadID)
         float2 closestPreviousUV;
 
         const bool wasInFront = reproject(closestUV, closestDepth, closestPreviousUV);
+
+        if (_pc.args.hasVelocity == LITL_TRUE)
+        {
+            // The movement of the object itself, on top of that of the camera. See calculateVelocity in gbuffer.slang.
+            closestPreviousUV += g_Velocity[closestPixel];
+        }
+
         const float2 previousUV = uv + (closestPreviousUV - closestUV);
 
         if (wasInFront && all(previousUV >= 0.0f) && all(previousUV <= 1.0f))
