@@ -54,6 +54,7 @@ namespace litl::vulkan
     void cmdEndRender(litl::RendererContext* context, CommandBufferHandle handle) noexcept;
     void cmdPipelineBarrier(litl::RendererContext* context, CommandBufferHandle handle, PipelineBarrierCommand const& command) noexcept;
     void cmdPipelineBarriers(litl::RendererContext* context, CommandBufferHandle handle, std::span<PipelineBarrierCommand const> commands) noexcept;
+    void cmdBufferBarrier(litl::RendererContext* context, CommandBufferHandle handle, BufferBarrierCommand const& command) noexcept;
     void cmdClearImage(litl::RendererContext* context, CommandBufferHandle handle, ClearImageCommand const& command) noexcept;
     void cmdSetViewportAndScissor(litl::RendererContext* context, CommandBufferHandle handle, SetViewportAndScissorCommand const& command) noexcept;
     void cmdBindGraphicsPipeline(litl::RendererContext* context, CommandBufferHandle handle, GraphicsPipelineHandle graphicsPipelineHandle) noexcept;
@@ -137,6 +138,7 @@ namespace litl::vulkan
         .cmdEndRender = &cmdEndRender,
         .cmdPipelineBarrier = &cmdPipelineBarrier,
         .cmdPipelineBarriers = &cmdPipelineBarriers,
+        .cmdBufferBarrier = &cmdBufferBarrier,
         .cmdClearImage = &cmdClearImage,
         .cmdSetViewportAndScissor = &cmdSetViewportAndScissor,
         .cmdBindGraphicsPipeline = &cmdBindGraphicsPipeline,

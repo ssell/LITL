@@ -19,9 +19,11 @@ static const uint DebugViewLinearDepth = 7;
 static const uint DebugViewCascadeIndex = 8;
 static const uint DebugViewSsao = 9;
 static const uint DebugViewVelocity = 10;
+static const uint DebugViewLightCount = 11;
 
 static const float DEBUG_DEPTH_RANGE = 30.0f;       // View depth that is shown as black
 static const float DEBUG_VELOCITY_RANGE = 16.0f;     // Pixels per frame that are shown at full strength
+static const float DEBUG_LIGHT_COUNT_RANGE = 32.0f;  // Number of point lights that is shown as red
 
 // Must match DeferredLightingArgs in deferredLightingPass.cpp
 struct DeferredLightingArgs
@@ -109,10 +111,23 @@ float3 getVelocityDebugColor(float2 velocity)
 }
 
 /**
+ * Heat map from black (no lights) over blue, green and yellow to red.
+ */
+float3 getLightCountDebugColor(uint count)
+{
+    static const float3 colors[5] = { float3(0.0f), float3(0.0f, 0.2f, 1.0f), float3(0.0f, 1.0f, 0.2f), float3(1.0f, 1.0f, 0.0f), float3(1.0f, 0.0f, 0.0f) };
+
+    const float position = saturate(float(count) / DEBUG_LIGHT_COUNT_RANGE) * 4.0f;
+    const uint index = min(uint(position), 3);
+
+    return lerp(colors[index], colors[index + 1], position - float(index));
+}
+
+/**
  * The value to show for a debug view. CompositePass does not tone map it, but does encode it to sRGB.
  * Values that are not colors are decoded first to cancel that out, so a stored 0.5 shows up as 0.5 (128) on screen.
  */
-float3 getDebugColor(uint debugView, in SurfaceData surface, float3 emissive, float ssao, float2 velocity, in ShadowInputs shadow)
+float3 getDebugColor(uint debugView, in SurfaceData surface, float3 emissive, float ssao, float2 velocity, in ShadowInputs shadow, in LightClusterInputs cluster)
 {
     switch (debugView)
     {
@@ -126,6 +141,7 @@ float3 getDebugColor(uint debugView, in SurfaceData surface, float3 emissive, fl
     case DebugViewCascadeIndex:     return getCascadeDebugColor(surface, shadow);
     case DebugViewSsao:             return sRGBToLinear(float3(ssao));
     case DebugViewVelocity:         return sRGBToLinear(getVelocityDebugColor(velocity));
+    case DebugViewLightCount:       return sRGBToLinear(getLightCountDebugColor(countPointLights(_pc.args.lightData, cluster)));
     default:                        return float3(0.0f);
     }
 }
@@ -161,19 +177,21 @@ void computeMain(uint3 id: SV_DispatchThreadID)
     shadowInput.geometricNormal = surface.normal;
     shadowInput.viewDepth = reconstructViewDepth(depth, _pc.passData);
 
+    const LightClusterInputs cluster = getLightClusterInputs(pixelToUV(pixel, _pc.passData), shadowInput.viewDepth, _pc.passData);
+
     const float3 emissive = g_GBuffer3.Load(texel);         // Already exposed
     const float ssao = (_pc.args.hasSsao == LITL_TRUE) ? upsampleSsao(pixel, shadowInput.viewDepth) : 1.0f;
 
     if (_pc.args.debugView != DebugViewNone)
     {
-        g_Output[pixel] = float4(getDebugColor(_pc.args.debugView, surface, emissive, ssao, g_Velocity.Load(texel), shadowInput), 1.0f);
+        g_Output[pixel] = float4(getDebugColor(_pc.args.debugView, surface, emissive, ssao, g_Velocity.Load(texel), shadowInput, cluster), 1.0f);
         return;
     }
 
     // Both describe what blocks the ambient light: the material in fine detail, SSAO for larger shapes. Multiplying them would darken creases twice.
     surface.occlusion = min(surface.occlusion, ssao);
 
-    const float3 lighting = shadeLights(_pc.args.lightData, surface, shadowInput);
+    const float3 lighting = shadeLights(_pc.args.lightData, surface, shadowInput, cluster);
     const float3 ambient  = shadeAmbient(_pc.args.lightData, surface);
 
     g_Output[pixel] = float4(applyExposure(lighting + ambient, _pc.passData) + emissive, 1.0f);

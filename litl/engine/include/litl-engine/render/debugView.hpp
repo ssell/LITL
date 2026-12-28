@@ -23,6 +23,7 @@ namespace litl
         CascadeIndex = 8u,      // Red, green, blue, yellow. Gray = beyond the last cascade, or no shadows.
         Ssao = 9u,              // Screen-space ambient occlusion, without that of the material. White = not occluded, or no SSAO.
         Velocity = 10u,         // Motion of objects since the previous frame, without that of the camera. Gray = none, more red = right, more green = down.
+        LightCount = 11u,       // How many point lights are evaluated. Black = none, then blue, green, yellow, and red = 32 or more.
         Count
     };
 
@@ -44,6 +45,7 @@ namespace litl
         case DebugView::CascadeIndex:   return "CascadeIndex";
         case DebugView::Ssao:           return "Ssao";
         case DebugView::Velocity:       return "Velocity";
+        case DebugView::LightCount:     return "LightCount";
         default:                        return "Unknown";
         }
     }

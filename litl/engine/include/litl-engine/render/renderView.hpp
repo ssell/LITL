@@ -83,6 +83,13 @@ namespace litl
         uint64_t perPassDataAddr{ 0ull };
         uint64_t opaqueInstanceDataAddr{ 0ull };
         uint64_t transparentInstanceDataAddr{ 0ull };
+
+        /// <summary>
+        /// The clusters that LightClusterPass writes for this view, or 0 if it has none. Then every light is evaluated for every pixel.
+        /// Set before the RenderPerPassData is written. See LightClusterPass::assignClusters.
+        /// </summary>
+        uint64_t lightClustersAddr{ 0ull };
+
         RenderViewType type{ RenderViewType::Camera };
         ShadowBiasSettings shadowBias{};
         uint32_t priority{ 0u };

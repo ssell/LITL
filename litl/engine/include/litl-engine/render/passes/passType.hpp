@@ -10,15 +10,16 @@ namespace litl
     {
         Shadow = 0u,
         DepthOnly = 1u,
-        GBuffer = 2u,
-        Ssao = 3u,
-        DeferredLighting = 4u,
-        ForwardOpaque = 5u,
-        ForwardTransparent = 6u,
-        Taa = 7u,
-        Bloom = 8u,
-        Composite = 9u,
-        TestCompute = 10u,
+        LightClusters = 2u,
+        GBuffer = 3u,
+        Ssao = 4u,
+        DeferredLighting = 5u,
+        ForwardOpaque = 6u,
+        ForwardTransparent = 7u,
+        Taa = 8u,
+        Bloom = 9u,
+        Composite = 10u,
+        TestCompute = 11u,
         Count
     };
 
@@ -31,6 +32,7 @@ namespace litl
         {
         case PassType::Shadow:              return "Shadow";
         case PassType::DepthOnly:           return "DepthOnly";
+        case PassType::LightClusters:       return "LightClusters";
         case PassType::GBuffer:             return "GBuffer";
         case PassType::Ssao:                return "SSAO";
         case PassType::DeferredLighting:    return "DeferredLighting";

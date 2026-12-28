@@ -42,7 +42,7 @@ Render
         upload    → PerFrameData, world matrices (current and previous)
         views     → create the RenderViews, acquire CameraTargets, decide which passes each view gets
         upload    → PerPassData[], InstanceData[]
-        passes    → Shadow → DepthOnly → GBuffer → SSAO → DeferredLighting → ForwardOpaque → ForwardTransparent → TAA → Bloom → Composite
+        passes    → Shadow → DepthOnly → LightClusters → GBuffer → SSAO → DeferredLighting → ForwardOpaque → ForwardTransparent → TAA → Bloom → Composite
                     (all inside a "Frame" GPU timestamp scope, one nested scope per pass)
 ```
 
@@ -131,7 +131,7 @@ All engine shader inputs are reached through buffer device addresses in one push
 | `lightDataAddr` | `LightData` | per frame |
 | `prevWorldMatricesAddr` | the same as `worldMatricesAddr`, but as of the previous frame | per frame |
 
-`RenderPerPassData` carries the view, projection, and view-projection matrices, the eye position, and `shadowDataAddr`, the address of this camera's `ShadowRenderViewData` (see [Shadows](#shadows)). Shadow views fill the same struct from their `ShadowView`; their `shadowDataAddr` is left 0. `prevViewProjMatrix` is the unjittered view-projection matrix that the TAA history was rendered with, or that of this frame if there is no history.
+`RenderPerPassData` carries the view, projection, and view-projection matrices, the eye position, and `shadowDataAddr`, the address of this camera's `ShadowRenderViewData` (see [Shadows](#shadows)). `lightClustersAddr` is that of its [light clusters](#light-clusters), or 0 if it has none. Shadow views fill the same struct from their `ShadowView`; their `shadowDataAddr` is left 0. `prevViewProjMatrix` is the unjittered view-projection matrix that the TAA history was rendered with, or that of this frame if there is no history.
 
 Every one of these buffers is a persistent-mapped, frame-buffered (`GpuBufferingStrategy::Frame`) BDA buffer, so the CPU writes frame N+1 while the GPU reads frame N. Per-view and per-instance buffers grow on demand.
 
@@ -168,6 +168,7 @@ Push constants survive pipeline binds because every pipeline layout shares the s
 |------|-------|------------------|-------------|--------------|-------|
 | `ShadowPass` | `Shadow` | `Shadow` | depth: one pool layer | clear / store | Skips materials with `castsShadows == false`. Sets depth bias per view. Afterwards transitions each written layer to shader-read. |
 | `DepthOnlyPass` | `DepthOnly` | `DepthOnly` | depth: camera RT | clear / store | Opaque entities only. |
+| `LightClusterPass` | `Camera`, if there are point lights | none (compute) | the light cluster buffer | every used word written | One dispatch per view that finds the point lights that reach each [cluster](#light-clusters). |
 | `GBufferPass` | `Camera` on the deferred path | `GBuffer` | color: `GBufferTargets`, depth: camera RT | clear / store | Opaque and masked entities whose material supports the `GBuffer` variant; the rest are skipped. Colors clear to zero. |
 | `SsaoPass` | `Camera` with `Ssao` on the deferred path, if `hasSsao` is set | none (compute) | `HalfDepth`, `SsaoRaw`, then `SsaoBlurred` as storage images | every pixel written | Three dispatches at half resolution: store the view depth of every other pixel, calculate the occlusion (GTAO), and blur away its noise. |
 | `DeferredLightingPass` | `Camera` on the deferred path | none (compute) | scene color as a storage image | every pixel written | Shades the G-buffer with the same functions as `lit.slang`. Pixels without a surface get the exposed clear color. |
@@ -185,7 +186,7 @@ Push constants survive pipeline binds because every pipeline layout shares the s
 
 Transparents are drawn on top in both. A camera opts in with `enableFeature(CameraFeatureFlagBits::Deferred)`, which can be toggled at any time. It still renders forward while `DeferredLightingPass::supportsView` is false: until the lighting shader has loaded, or if the color format of its render texture cannot be a storage image (sRGB, BGRA8; logged once).
 
-**Debug views.** `PostProcessSettings::debugView` of a camera makes `DeferredLightingPass` write one part of the surface instead of shading it: base color, normal, roughness, metallic, occlusion, emissive, linear depth, shadow cascade, or SSAO (white if the view has none). See `DebugView` in `debugView.hpp`.
+**Debug views.** `PostProcessSettings::debugView` of a camera makes `DeferredLightingPass` write one part of the surface instead of shading it: base color, normal, roughness, metallic, occlusion, emissive, linear depth, shadow cascade, SSAO (white if the view has none), velocity, or the number of point lights evaluated per pixel (black, blue, green, yellow, then red for 32 or more). See `DebugView` in `debugView.hpp`.
 
 - They only affect cameras on the deferred path. `RenderView::debugView` is `None` for all others.
 - The forward passes skip the view, so forward-only and transparent entities are not shown. The background is black.
@@ -392,6 +393,25 @@ illuminance = intensity × saturate(1 − (d / range)⁴)² / max(d², 0.01²)
 
 The scale of the entity does not affect the range. Point lights are not blocked by anything yet, so they shine through walls. At a daylight EV100 a household bulb is too dim to see, as it is in reality.
 
+### Light clusters
+
+Looping over every point light for every pixel gets slow with many lights. `LightClusterPass` (`lightClusters.slang`) therefore divides the view frustum of each camera into a grid of 16 x 9 tiles by 24 depth slices, and finds the lights that reach each of the 3,456 clusters. It runs before anything is shaded, and the deferred, forward, and transparent paths all read the result.
+
+- **Slices:** the first ends at a view depth of 0.5 units, the last starts at 100 and has no end, and those in between grow with the distance.
+- **Test:** the sphere of a light against a view-space box around the cluster. The box is a little larger than the cluster, so some clusters list a light that does not reach them. That only costs time, because the shading checks the range again.
+- **Storage:** one bit per light, so 512 lights take 64 bytes per cluster and about 216 KB per camera. All cameras share one buffer, one after the other.
+- **More than 512 lights:** the ones past that are evaluated for every pixel. They look the same, but are slow.
+- **No clusters:** if `RenderView::lightClustersAddr` is 0, then the shaders loop over every light. This is the case until the shader has loaded, and gives the same image.
+
+Shaders that call `shadeLights` pass it the cluster of the surface:
+
+```hlsl
+const LightClusterInputs cluster = getLightClusterInputs(input.position.xy * _pc.passData->invViewportSize, shadowInput.viewDepth, _pc.passData);
+const float3 lighting = shadeLights(_pc.lightData, surface, shadowInput, cluster);
+```
+
+The buffer is written and read by the GPU in the same frame, so the pass surrounds its dispatches with `cmdBufferBarrier`. `LightClusters` in `lightClusters.hpp` and `clusters.slang` must match. The `LightCount` debug view shows how many lights each pixel evaluates.
+
 ### Light data on the GPU
 
 `LightManager::onPreRender` drains the queued commands and uploads up to three buffers:
@@ -434,7 +454,7 @@ The light arrays are rewritten every frame. `LightData` is only rewritten when i
 
 For each directional light, the result is multiplied by that light's shadow factor (see [Sampling](#sampling)). Shadows affect direct light only.
 
-Point lights are added in the same function, so they work on both shading paths and on transparent objects. Every pixel loops over every point light, and skips those out of range.
+Point lights are added in the same function, so they work on both shading paths and on transparent objects. Each pixel only evaluates the lights of its [cluster](#light-clusters), and skips those out of range.
 
 Ambient is **`shadeAmbient`**: `ambientColor × (diffuseColor × (1 − f0) + f0) × occlusion`. The `f0` term is a stand-in for image-based lighting, so that metals (which have no diffuse color) are not black in shadow. It is flat: it ignores roughness and view angle, and reflects no environment. There is no image-based lighting yet. Occlusion only affects ambient, never direct light. A material that uses `lit.slang` must set `occlusionFactor` (normally 1): unset properties are 0, which removes all ambient light.
 
@@ -635,7 +655,6 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 
 ## What's not yet here
 
-- **Clustered point lights.** Every pixel loops over all of them, so the cost grows with the number of lights in the scene.
 - **Spot lights.**
 - **Spot and point light shadows.** The caster types, pool slots, and `MaxCullViews` budget exist; the pools have zero capacity and nothing allocates from them.
 - **More than one shadowed directional light.** `ShadowRenderViewData` is one block per camera. Supporting more would make it one block per (camera, light).
@@ -663,6 +682,7 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 | `litl/engine/src/lights/directional/directionalLightSystem.cpp` | Marks the entities with a directional light as active |
 | `litl/engine/src/lights/directional/directionalLight.cpp` | Where a light's direction and shadow settings come from |
 | `litl/engine/src/lights/point/pointLight.cpp` | The point light counterpart |
+| `litl/engine/src/render/passes/lightClusterPass.cpp` | Finds the point lights that reach each cluster |
 | `litl/engine/src/lights/shadows/shadowManager.cpp` | Pool creation, cascade splits, fitting, texel snapping, upload |
 | `litl/engine/src/lights/shadows/shadowAllocator.cpp` | Layer-range allocation, retirement, deferred reuse |
 | `litl/engine/include/litl-engine/lights/shadows/shadowConfiguration.hpp` | Shadow settings and their ranges |

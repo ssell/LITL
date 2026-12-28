@@ -386,7 +386,8 @@ namespace litl::tests
             ExpectedField{ "invViewportSize", offsetof(RenderPerPassData, invViewportSize) },
             ExpectedField{ "shadowData", offsetof(RenderPerPassData, shadowDataAddr) },
             ExpectedField{ "exposure", offsetof(RenderPerPassData, exposure) },
-            ExpectedField{ "previousViewProjection", offsetof(RenderPerPassData, prevViewProjMatrix) }
+            ExpectedField{ "previousViewProjection", offsetof(RenderPerPassData, prevViewProjMatrix) },
+            ExpectedField{ "lightClusters", offsetof(RenderPerPassData, lightClustersAddr) }
         };
 
         for (const auto& expected : expectedFields)

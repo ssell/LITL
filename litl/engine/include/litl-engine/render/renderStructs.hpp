@@ -39,14 +39,17 @@ namespace litl
         float exposure{ 1.0f };             // Linear multiplier applied by every shader that writes scene color. See applyExposure in input.slang.
         uint32_t padding{ 0u };
         mat4 prevViewProjMatrix{};           // Of the previous frame, and never jittered. That of this frame if the view has no TAA history, so that only objects have motion.
+        uint64_t lightClustersAddr{};       // 0 if the view has no clusters. See LightClusters.
+        uint64_t padding1{ 0ull };
     };
 
     // Must match PerPassData in input.slang. gbufferShader_tests.cpp compares every offset with the compiled shader.
-    static_assert(sizeof(RenderPerPassData) == 496);
+    static_assert(sizeof(RenderPerPassData) == 512);
     static_assert(sizeof(RenderPerPassData) % 16 == 0);
     static_assert(offsetof(RenderPerPassData, cameraPosition) == 384);
     static_assert(offsetof(RenderPerPassData, shadowDataAddr) == 416);
     static_assert(offsetof(RenderPerPassData, prevViewProjMatrix) == 432);
+    static_assert(offsetof(RenderPerPassData, lightClustersAddr) == 496);
 
     /// <summary>
     /// Engine-provided data that maps an instance id (SV_InstanceID) to a

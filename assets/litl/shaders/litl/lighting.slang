@@ -6,6 +6,7 @@
 module lighting;
 import common;
 import textures;
+import clusters;
 
 __exported import brdf;
 
@@ -195,35 +196,78 @@ float calcPointLightAttenuation(float distanceSquared, float range)
     return (window * window) / max(distanceSquared, MIN_LIGHT_DISTANCE_SQUARED);
 }
 
-float3 shadePointLights(LightData *lightData, in SurfaceData surface, in BrdfParams brdf, float3 positionWS)
+// The cluster that a surface is in. See getLightClusterInputs in input.slang.
+public struct LightClusterInputs
+{
+    public uint* lights;                            // One bit per light, WORDS_PER_CLUSTER for each cluster. If null then every light is evaluated.
+    public uint index;
+};
+
+float3 shadePointLight(in PointLight light, in SurfaceData surface, in BrdfParams brdf, float3 positionWS)
+{
+    const float3 toLight = light.positionWS - positionWS;
+    const float distanceSquared = dot(toLight, toLight);
+
+    if (distanceSquared >= (light.range * light.range))
+    {
+        return float3(0.0f);
+    }
+
+    const float3 L = toLight / sqrt(max(distanceSquared, MIN_LIGHT_DISTANCE_SQUARED));
+
+    return evaluateBRDF(surface, brdf, L, light.colorIntensity * calcPointLightAttenuation(distanceSquared, light.range));
+}
+
+float3 shadePointLights(LightData *lightData, in SurfaceData surface, in BrdfParams brdf, float3 positionWS, in LightClusterInputs cluster)
 {
     float3 total = 0;
 
-    for (uint i = 0; i < lightData->pointLightCount; ++i)
+    const uint clusteredCount = (cluster.lights != nullptr) ? min(lightData->pointLightCount, MAX_CLUSTERED_LIGHTS) : 0;
+
+    for (uint first = 0; first < clusteredCount; first += 32)
     {
-        const PointLight light = lightData->pointLights[i];
-        const float3 toLight = light.positionWS - positionWS;
-        const float distanceSquared = dot(toLight, toLight);
+        uint mask = cluster.lights[(cluster.index * WORDS_PER_CLUSTER) + (first / 32)];
 
-        if (distanceSquared >= (light.range * light.range))
+        while (mask != 0)
         {
-            continue;
+            const uint i = first + firstbitlow(mask);
+            mask &= mask - 1;                       // Clears the lowest bit
+
+            total += shadePointLight(lightData->pointLights[i], surface, brdf, positionWS);
         }
+    }
 
-        const float3 L = toLight / sqrt(max(distanceSquared, MIN_LIGHT_DISTANCE_SQUARED));
-
-        total += evaluateBRDF(surface, brdf, L, light.colorIntensity * calcPointLightAttenuation(distanceSquared, light.range));
+    // The lights that did not fit into the clusters, or all of them if there are none.
+    for (uint i = clusteredCount; i < lightData->pointLightCount; ++i)
+    {
+        total += shadePointLight(lightData->pointLights[i], surface, brdf, positionWS);
     }
 
     return total;
 }
 
-public float3 shadeLights(LightData *lightData, in SurfaceData surface, in ShadowInputs shadow)
+/**
+ * The number of point lights that shadeLights evaluates for a surface in a cluster. For the debug view.
+ */
+public uint countPointLights(LightData *lightData, in LightClusterInputs cluster)
+{
+    const uint clusteredCount = (cluster.lights != nullptr) ? min(lightData->pointLightCount, MAX_CLUSTERED_LIGHTS) : 0;
+    uint total = lightData->pointLightCount - clusteredCount;
+
+    for (uint first = 0; first < clusteredCount; first += 32)
+    {
+        total += countbits(cluster.lights[(cluster.index * WORDS_PER_CLUSTER) + (first / 32)]);
+    }
+
+    return total;
+}
+
+public float3 shadeLights(LightData *lightData, in SurfaceData surface, in ShadowInputs shadow, in LightClusterInputs cluster)
 {
     const BrdfParams brdf = prepareBRDF(surface);
 
     const float3 directionalLighting = shadeDirectionalLights(lightData, surface, brdf, shadow);
-    const float3 pointLighting = shadePointLights(lightData, surface, brdf, shadow.positionWS);
+    const float3 pointLighting = shadePointLights(lightData, surface, brdf, shadow.positionWS, cluster);
     // ... todo other light types ...
 
     return directionalLighting + pointLighting;

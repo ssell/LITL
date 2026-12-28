@@ -551,6 +551,47 @@ namespace litl::vulkan
         vkCmdPipelineBarrier2(commandBuffer->vkCommandBuffer, &info);
     }
 
+    void cmdBufferBarrier(litl::RendererContext* context, CommandBufferHandle handle, BufferBarrierCommand const& command) noexcept
+    {
+        auto* vulkanContext = unwrap(context);
+        auto* commandBuffer = unwrapCommandBuffer(context, handle);
+
+        if (!isValid(commandBuffer))
+        {
+            return;
+        }
+
+        const auto* buffer = vulkanContext->resources.getBuffer(command.buffer);
+
+        if (buffer == nullptr)
+        {
+            logError("Failed to issue cmdBufferBarrier - failed to retrieve buffer specified in command.");
+            return;
+        }
+
+        const VkBufferMemoryBarrier2 barrier{
+            .sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2,
+            .srcStageMask = toVkPipelineStageFlag(command.sourceStage),
+            .srcAccessMask = toVkAccessFlag(command.sourceAccess),
+            .dstStageMask = toVkPipelineStageFlag(command.destStage),
+            .dstAccessMask = toVkAccessFlag(command.destAccess),
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .buffer = buffer->vkBuffer,
+            .offset = 0ull,
+            .size = VK_WHOLE_SIZE
+        };
+
+        const VkDependencyInfo info{
+            .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+            .dependencyFlags = {},
+            .bufferMemoryBarrierCount = 1u,
+            .pBufferMemoryBarriers = &barrier
+        };
+
+        vkCmdPipelineBarrier2(commandBuffer->vkCommandBuffer, &info);
+    }
+
     void cmdClearImage(litl::RendererContext* context, CommandBufferHandle handle, ClearImageCommand const& command) noexcept
     {
         auto* vulkanContext = unwrap(context);

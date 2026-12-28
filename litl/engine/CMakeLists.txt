@@ -52,6 +52,7 @@ add_library(litl-engine STATIC
 	"src/render/passes/gbufferPass.cpp"
 	"src/render/passes/deferredLightingPass.cpp"
 	"src/render/passes/ssaoPass.cpp"
+	"src/render/passes/lightClusterPass.cpp"
 	"src/render/passes/bloomPass.cpp"
 	"src/render/passes/taaPass.cpp"
 	"src/render/passes/compositePass.cpp" 

@@ -196,6 +196,12 @@ namespace litl
         m_pOps->cmdPipelineBarriers(m_pContext, handle, commands);
     }
 
+    void Renderer::cmdBufferBarrier(CommandBufferHandle handle, BufferBarrierCommand const& command) const noexcept
+    {
+        LITL_FATAL_ASSERT(valid());
+        m_pOps->cmdBufferBarrier(m_pContext, handle, command);
+    }
+
     void Renderer::cmdClearImage(CommandBufferHandle handle, ClearImageCommand const& command) const noexcept
     {
         LITL_FATAL_ASSERT(valid());

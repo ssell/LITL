@@ -161,7 +161,9 @@ FragmentOutput fragmentMain(VertexOutput input, bool isFrontFace: SV_IsFrontFace
     shadowInput.geometricNormal = surface.normal;
     shadowInput.viewDepth = mul(_pc.passData->view, float4(input.positionWS, 1.0f)).z;      // LH: +z forward
 
-    const float3 lighting = shadeLights(_pc.lightData, surface, shadowInput);
+    const LightClusterInputs cluster = getLightClusterInputs(input.position.xy * _pc.passData->invViewportSize, shadowInput.viewDepth, _pc.passData);
+
+    const float3 lighting = shadeLights(_pc.lightData, surface, shadowInput, cluster);
     const float3 ambient  = shadeAmbient(_pc.lightData, surface);
     const float3 color    = lighting + ambient + surface.emissive;
 

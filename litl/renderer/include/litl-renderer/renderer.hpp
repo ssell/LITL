@@ -64,6 +64,7 @@ namespace litl
         void (*cmdEndRender)(RendererContext*, CommandBufferHandle);
         void (*cmdPipelineBarrier)(RendererContext*, CommandBufferHandle, PipelineBarrierCommand const&);
         void (*cmdPipelineBarriers)(RendererContext*, CommandBufferHandle, std::span<PipelineBarrierCommand const>);
+        void (*cmdBufferBarrier)(RendererContext*, CommandBufferHandle, BufferBarrierCommand const&);
         void (*cmdClearImage)(RendererContext*, CommandBufferHandle, ClearImageCommand const&);
         void (*cmdSetViewportAndScissor)(RendererContext*, CommandBufferHandle, SetViewportAndScissorCommand const&);
         void (*cmdBindGraphicsPipeline)(RendererContext*, CommandBufferHandle, GraphicsPipelineHandle);
@@ -289,6 +290,11 @@ namespace litl
         /// Issues multiple pipeline barrier commands.
         /// </summary>
         void cmdPipelineBarriers(CommandBufferHandle handle, std::span<PipelineBarrierCommand const> commands) const noexcept;
+
+        /// <summary>
+        /// Issues a barrier for a buffer that is written by the GPU. See BufferBarrierCommand.
+        /// </summary>
+        void cmdBufferBarrier(CommandBufferHandle handle, BufferBarrierCommand const& command) const noexcept;
         
         /// <summary>
         /// Issues a command to clear the specified image/texture.

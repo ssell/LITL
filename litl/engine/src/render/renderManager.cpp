@@ -26,6 +26,7 @@
 #include "litl-engine/render/passes/forwardTransparentPass.hpp"
 #include "litl-engine/render/passes/gbufferPass.hpp"
 #include "litl-engine/render/passes/shadowPass.hpp"
+#include "litl-engine/render/passes/lightClusterPass.hpp"
 #include "litl-engine/render/passes/ssaoPass.hpp"
 #include "litl-engine/render/passes/taaPass.hpp"
 #include "litl-engine/render/passes/computeTestPass.hpp"
@@ -386,6 +387,7 @@ namespace litl
         {
             passes[static_cast<uint32_t>(PassType::Shadow)] = std::make_unique<ShadowPass>();
             passes[static_cast<uint32_t>(PassType::DepthOnly)] = std::make_unique<DepthOnlyPass>();
+            passes[static_cast<uint32_t>(PassType::LightClusters)] = std::make_unique<LightClusterPass>();
             passes[static_cast<uint32_t>(PassType::GBuffer)] = std::make_unique<GBufferPass>();
             passes[static_cast<uint32_t>(PassType::Ssao)] = std::make_unique<SsaoPass>();
             passes[static_cast<uint32_t>(PassType::DeferredLighting)] = std::make_unique<DeferredLightingPass>();
@@ -513,6 +515,7 @@ namespace litl
             gatherPreparedViews(cullingBucket, framePreparedViews);
             createRenderViews(framePreparedViews, frameRenderViews);
             acquireCameraTargets(frameRenderViews, frameData.frameCount);
+            static_cast<LightClusterPass&>(getPass(PassType::LightClusters)).assignClusters(frameRenderViews, lightManager->getPointLightCount());
             writeViewData(frameCommandBuffer, framePreparedViews, frameRenderViews);
 
             if (!frameRenderViews.empty() && goodToGo())
@@ -526,6 +529,7 @@ namespace litl
 
                 processPass(PassType::Shadow, renderPassContext);
                 processPass(PassType::DepthOnly, renderPassContext);
+                processPass(PassType::LightClusters, renderPassContext);
                 processPass(PassType::GBuffer, renderPassContext);
                 processPass(PassType::Ssao, renderPassContext);
                 processPass(PassType::DeferredLighting, renderPassContext);
@@ -964,6 +968,7 @@ namespace litl
                     perPassData.prevViewProjMatrix = (renderView.hasTaa && renderView.taa.historyValid) ? renderView.taa.previousViewProj : renderView.view.viewProjMat;
                     perPassData.cameraPosition = vec4(renderView.view.position);
                     perPassData.exposure = renderView.exposure;
+                    perPassData.lightClustersAddr = renderView.lightClustersAddr;
 
                     if (preparedView.type != RenderViewType::Shadow)
                     {

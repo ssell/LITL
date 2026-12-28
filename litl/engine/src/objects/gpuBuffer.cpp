@@ -330,6 +330,6 @@ namespace litl
 
     bool GpuBuffer::resizeItems(uint32_t items, uint32_t modifier, bool canShrink, bool immediate) noexcept
     {
-        return resizeBytes(items * m_descriptor.itemBytes, modifier);
+        return resizeBytes(items * m_descriptor.itemBytes, modifier, canShrink, immediate);
     }
 }

@@ -272,7 +272,7 @@ renderer->cmdDispatch(cb, groupsX, groupsY, 1u);                                
 - **Push constants** share the single fixed range every layout has (`{ VK_SHADER_STAGE_ALL, 0, 128 }`), so the layouts are push-constant compatible. They are still pushed with the layout of the pipeline for the given bind type, which is what validation checks against.
 - **Group size** comes from reflection (`EntryPointReflection::computeInfo`, the shader's `[numthreads]`). Round the dispatch up to whole groups and bounds-check `SV_DispatchThreadID` in the shader.
 - **Bound state resets at `cmdBegin`.** Both bound-pipeline handles are cleared when a recording starts, so the first bind of each recording always reaches Vulkan (and binds set 0) even when the same pipeline was bound last time this command buffer was used.
-- Barriers around a dispatch are the caller's job, through `cmdPipelineBarrier(s)` with the `ComputeShader` stage and `ShaderStorageRead` / `ShaderStorageWrite` access.
+- Barriers around a dispatch are the caller's job, through `cmdPipelineBarrier(s)` with the `ComputeShader` stage and `ShaderStorageRead` / `ShaderStorageWrite` access. Those are for images; for a buffer that a shader writes, use `cmdBufferBarrier`.
 
 ---
 
