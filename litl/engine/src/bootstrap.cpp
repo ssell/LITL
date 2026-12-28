@@ -9,6 +9,7 @@
 #include "litl-engine/lights/lightManager.hpp"
 #include "litl-engine/lights/shadows/shadowManager.hpp"
 #include "litl-engine/lights/directional/directionalLightSystem.hpp"
+#include "litl-engine/lights/point/pointLightSystem.hpp"
 #include "litl-engine/scene/sceneManager.hpp"
 #include "litl-engine/scene/sceneView.hpp"
 #include "litl-engine/tasks/taskManager.hpp"
@@ -50,6 +51,7 @@ namespace litl::Internal
         systems.addSystem<ModelInstantiationSystem>(SystemGroup::Startup);
         systems.addSystem<ActiveMaterialSystem>(SystemGroup::PreRender);
         systems.addSystem<DirectionalLightSystem>(SystemGroup::LateUpdate);
+        systems.addSystem<PointLightSystem>(SystemGroup::LateUpdate);
         systems.addSystem<ActiveVariableMaterialSystem>(SystemGroup::PreRender);
         systems.addSystem<PendingModelMaterialSystem>(SystemGroup::PreRender);
         systems.addSystem<CullingSystem>(SystemGroup::PreRender);

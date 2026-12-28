@@ -1,0 +1,47 @@
+#ifndef LITL_ENGINE_LIGHTS_POINT_H__
+#define LITL_ENGINE_LIGHTS_POINT_H__
+
+#include "litl-ecs/register.hpp"
+#include "litl-ecs/entity/entity.hpp"
+#include "litl-core/math/types.hpp"
+
+namespace litl
+{
+    /// <summary>
+    /// Point light component attached to an entity. Shines equally in every direction from the position of the entity.
+    /// </summary>
+    struct PointLight
+    {
+        color color{ colors::White };       // Color of the light.
+        float intensity{ 100.0f };          // Luminous intensity in candela. Roughly 1 for a candle and 65 for an 800 lumen bulb (lumen / 4 pi).
+        float range{ 10.0f };               // Distance in world units (meters) at which the light has faded to nothing. Not affected by the scale of the entity.
+        bool castsShadows{ false };         // Reserved. Point lights do not cast shadows yet, so they shine through walls.
+    };
+
+    /// <summary>
+    /// Point light data as it is stored on the GPU. Must match PointLight in lighting.slang.
+    /// </summary>
+    struct PointLightData
+    {
+        vec3 positionWS{};                  // World-space position.
+        float range{ 0.0f };                // See PointLight::range.
+        vec3 colorIntensity{};              // Color RGB * intensity.
+        uint32_t shadowIndex{ 0u };         // Reserved. Shadow map index that correlates to this light.
+    };
+
+    static_assert(sizeof(PointLightData) == 32u);
+
+    /// <summary>
+    /// Can the light have any effect? False if the intensity or range is not a positive and finite number.
+    /// </summary>
+    [[nodiscard]] bool isPointLightVisible(PointLight const& light) noexcept;
+
+    /// <summary>
+    /// Creates the data of a light from its component and the world matrix of the entity it is attached to.
+    /// </summary>
+    [[nodiscard]] PointLightData createPointLightData(PointLight const& light, mat4 const& worldMatrix) noexcept;
+}
+
+LITL_REGISTER_COMPONENT(litl::PointLight);
+
+#endif

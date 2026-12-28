@@ -19,6 +19,9 @@ public static const uint MAX_SHADOW_CASCADES = 4;
 // Must match CascadeBlendFraction in ShadowManager
 static const float CASCADE_BLEND_FRACTION = 0.1f;       // 10% of the cascade's depth range
 
+// Point lights do not get any brighter than they are at 1 cm, so that surfaces right next to them do not divide by zero.
+static const float MIN_LIGHT_DISTANCE_SQUARED = 0.0001f;
+
 // Must match ShadowRenderViewData.hpp
 public struct ShadowRenderViewData
 {
@@ -139,11 +142,24 @@ public struct DirectionalLight
     public uint shadowIndex;                        // Index to the shadowmap that corresponds to this directional light.
 };
 
+// Must match PointLightData in pointLight.hpp
+public struct PointLight
+{
+    public float3 positionWS;
+    public float range;                             // Distance at which the light has faded to nothing.
+    public float3 colorIntensity;                   // color.rgb * intensity, in candela.
+    public uint shadowIndex;                        // Reserved.
+};
+
+// Must match LightData in lightData.hpp
 public struct LightData
 {
     public float4 ambient;                          // (color.r, color.g, color.b, unused)
     public DirectionalLight* directionalLights;     // Pointer to the directional light buffer.
-    public uint directionalLightCount;              // Number of directional lights;
+    public uint directionalLightCount;              // Number of directional lights.
+    public uint pointLightCount;                    // Number of point lights.
+    public PointLight* pointLights;                 // Pointer to the point light buffer.
+    public uint2 padding;
 }
 
 float3 shadeDirectionalLights(LightData *lightData, in SurfaceData surface, in BrdfParams brdf, in ShadowInputs shadow)
@@ -167,15 +183,50 @@ float3 shadeDirectionalLights(LightData *lightData, in SurfaceData surface, in B
     return total;
 }
 
+/**
+ * How much of the intensity (candela) of a point light arrives at a distance, as illuminance (lux).
+ * The inverse-square law never reaches zero, so a window fades it out smoothly towards the range of the light. It barely changes anything up to half the range.
+ */
+float calcPointLightAttenuation(float distanceSquared, float range)
+{
+    const float ratioSquared = distanceSquared / (range * range);
+    const float window = saturate(1.0f - (ratioSquared * ratioSquared));
+
+    return (window * window) / max(distanceSquared, MIN_LIGHT_DISTANCE_SQUARED);
+}
+
+float3 shadePointLights(LightData *lightData, in SurfaceData surface, in BrdfParams brdf, float3 positionWS)
+{
+    float3 total = 0;
+
+    for (uint i = 0; i < lightData->pointLightCount; ++i)
+    {
+        const PointLight light = lightData->pointLights[i];
+        const float3 toLight = light.positionWS - positionWS;
+        const float distanceSquared = dot(toLight, toLight);
+
+        if (distanceSquared >= (light.range * light.range))
+        {
+            continue;
+        }
+
+        const float3 L = toLight / sqrt(max(distanceSquared, MIN_LIGHT_DISTANCE_SQUARED));
+
+        total += evaluateBRDF(surface, brdf, L, light.colorIntensity * calcPointLightAttenuation(distanceSquared, light.range));
+    }
+
+    return total;
+}
+
 public float3 shadeLights(LightData *lightData, in SurfaceData surface, in ShadowInputs shadow)
 {
     const BrdfParams brdf = prepareBRDF(surface);
 
     const float3 directionalLighting = shadeDirectionalLights(lightData, surface, brdf, shadow);
+    const float3 pointLighting = shadePointLights(lightData, surface, brdf, shadow.positionWS);
     // ... todo other light types ...
-    // float3 lighting = directionalLighting + ...;
 
-    return directionalLighting;
+    return directionalLighting + pointLighting;
 }
 
 /**

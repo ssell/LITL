@@ -18,6 +18,8 @@ namespace litl
     class Camera;
     class DirectionalLightSystem;
     struct DirectionalLight;
+    class PointLightSystem;
+    struct PointLight;
 
     class LightManager
     {
@@ -50,6 +52,12 @@ namespace litl
         void markActive(Authority<DirectionalLightSystem> auth, Entity entity, DirectionalLight const& light) noexcept;
 
         /// <summary>
+        /// Marks the point light attached to the specified entity as active this frame.
+        /// Its position is read from the world matrix of the entity later on, in onPreRender.
+        /// </summary>
+        void markActive(Authority<PointLightSystem> auth, Entity entity, PointLight const& light) noexcept;
+
+        /// <summary>
         /// Retrieves the general light data buffer.
         /// This stores ambient light color and information for each light type (buffer, count, etc.).
         /// </summary>
@@ -59,6 +67,11 @@ namespace litl
         /// Returns the number of tracked directional lights.
         /// </summary>
         [[nodiscard]] uint32_t getDirectionalLightCount() const noexcept;
+
+        /// <summary>
+        /// Returns the number of tracked point lights.
+        /// </summary>
+        [[nodiscard]] uint32_t getPointLightCount() const noexcept;
 
         /// <summary>
         /// Returns a copy of all directional light data and the entities they are attached to.

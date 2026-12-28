@@ -23,6 +23,7 @@ The governing idea: **everything that varies per frame is decided on the CPU bef
 ```
 LateUpdate
     DirectionalLightSystem ──► LightManager::markActive   (deferred command, per job)
+    PointLightSystem       ──► LightManager::markActive
 
 PreRender onPreGroup  (EngineCallbacks, single-threaded, in this order)
     1. SceneManager::onPreRender     world matrices, world bounds, cameras finalized
@@ -292,6 +293,7 @@ Lights are in physical units, so EV100 values from photography charts apply: aro
 | Value | Unit | Examples |
 |-------|------|----------|
 | `DirectionalLight::intensity` | lux | 100,000 full sun, 1,000 overcast, 0.25 full moon |
+| `PointLight::intensity` | candela | 1 candle, 65 for an 800 lumen bulb |
 | `LightManager::setAmbientColor` | nits (cd/m²) | 5,000 to 15,000 daytime sky |
 | Emission | nits (cd/m²) | |
 
@@ -355,7 +357,7 @@ A directional light is an entity with a `DirectionalLight` component and a `Tran
 struct DirectionalLight
 {
     color color{ colors::White };
-    float intensity{ 1.0f };
+    float intensity{ DaylightLux };
     ShadowBiasSettings shadowBias{};    // used only when overridesDepthBias is true
     bool castsShadows{ false };
     bool overridesDepthBias{ false };
@@ -366,9 +368,33 @@ The light shines along the entity's world-space forward vector. `DirectionalLigh
 
 Lights are **rebuilt every frame** from these commands. There is no registration step: a light that stops being updated (its entity is destroyed, or loses the component) simply isn't in next frame's list.
 
+### Point lights
+
+A point light is an entity with a `PointLight` component and a `Transform`, and shines equally in every direction from the position of the entity:
+
+```cpp
+struct PointLight
+{
+    color color{ colors::White };
+    float intensity{ 100.0f };          // candela
+    float range{ 10.0f };               // world units (meters)
+    bool castsShadows{ false };         // reserved
+};
+```
+
+It takes the same route as a directional light, through `PointLightSystem` and `createPointLightData`. Lights whose intensity or range is not a positive, finite number are dropped (`isPointLightVisible`).
+
+The light that arrives at distance `d` follows the inverse-square law, times a window that brings it to exactly zero at `range` (`calcPointLightAttenuation`):
+
+```
+illuminance = intensity × saturate(1 − (d / range)⁴)² / max(d², 0.01²)
+```
+
+The scale of the entity does not affect the range. Point lights are not blocked by anything yet, so they shine through walls. At a daylight EV100 a household bulb is too dim to see, as it is in reality.
+
 ### Light data on the GPU
 
-`LightManager::onPreRender` drains the queued commands and uploads two buffers:
+`LightManager::onPreRender` drains the queued commands and uploads up to three buffers:
 
 ```cpp
 struct LightData                       // what lightDataAddr points to
@@ -376,6 +402,9 @@ struct LightData                       // what lightDataAddr points to
     color ambientColor;
     uint64_t directionalLightsAddr;
     uint32_t directionalLightsCount;
+    uint32_t pointLightsCount;
+    uint64_t pointLightsAddr;
+    uint64_t padding;
 };
 
 struct DirectionalLightData            // one per active light
@@ -384,9 +413,17 @@ struct DirectionalLightData            // one per active light
     vec3 toLight;
     uint32_t shadowIndex;              // currently always the null index; see ShadowRenderViewData::lightIndex
 };
+
+struct PointLightData                  // one per active light
+{
+    vec3 positionWS;
+    float range;
+    vec3 colorIntensity;               // rgb × intensity
+    uint32_t shadowIndex;              // always the null index
+};
 ```
 
-The directional array is rewritten every frame. `LightData` is only rewritten when it changes (new address, new count, or `setAmbientColor`), and then for `framesInFlight` frames so every frame-buffered copy catches up.
+The light arrays are rewritten every frame. `LightData` is only rewritten when it changes (new address, new count, or `setAmbientColor`), and then for `framesInFlight` frames so every frame-buffered copy catches up.
 
 ### Shading
 
@@ -396,6 +433,8 @@ The directional array is rewritten every frame. `LightData` is only rewritten wh
 - **`evaluateBRDF`**, once per light: GGX/Trowbridge-Reitz D, height-correlated Smith-GGX visibility V (Heitz 2014; a cheaper Hammon 2017 approximation is also provided), Schlick F on `V·H`, and Lambert diffuse weighted by `(1 − F)`, matching the glTF mix. Returns `(diffuse + specular) × radiance × N·L`.
 
 For each directional light, the result is multiplied by that light's shadow factor (see [Sampling](#sampling)). Shadows affect direct light only.
+
+Point lights are added in the same function, so they work on both shading paths and on transparent objects. Every pixel loops over every point light, and skips those out of range.
 
 Ambient is **`shadeAmbient`**: `ambientColor × (diffuseColor × (1 − f0) + f0) × occlusion`. The `f0` term is a stand-in for image-based lighting, so that metals (which have no diffuse color) are not black in shadow. It is flat: it ignores roughness and view angle, and reflects no environment. There is no image-based lighting yet. Occlusion only affects ambient, never direct light. A material that uses `lit.slang` must set `occlusionFactor` (normally 1): unset properties are 0, which removes all ambient light.
 
@@ -596,6 +635,8 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 
 ## What's not yet here
 
+- **Clustered point lights.** Every pixel loops over all of them, so the cost grows with the number of lights in the scene.
+- **Spot lights.**
 - **Spot and point light shadows.** The caster types, pool slots, and `MaxCullViews` budget exist; the pools have zero capacity and nothing allocates from them.
 - **More than one shadowed directional light.** `ShadowRenderViewData` is one block per camera. Supporting more would make it one block per (camera, light).
 - **Alpha-masked shadows.** The `Shadow` and `DepthOnly` variants are vertex-only, so masked materials cast (and depth-test) as if fully opaque.
@@ -621,6 +662,7 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 | `litl/engine/src/lights/lightManager.cpp` | Light commands, light buffers |
 | `litl/engine/src/lights/directional/directionalLightSystem.cpp` | Marks the entities with a directional light as active |
 | `litl/engine/src/lights/directional/directionalLight.cpp` | Where a light's direction and shadow settings come from |
+| `litl/engine/src/lights/point/pointLight.cpp` | The point light counterpart |
 | `litl/engine/src/lights/shadows/shadowManager.cpp` | Pool creation, cascade splits, fitting, texel snapping, upload |
 | `litl/engine/src/lights/shadows/shadowAllocator.cpp` | Layer-range allocation, retirement, deferred reuse |
 | `litl/engine/include/litl-engine/lights/shadows/shadowConfiguration.hpp` | Shadow settings and their ranges |

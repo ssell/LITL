@@ -14,6 +14,7 @@
 #include "litl-core/file.hpp"
 #include "litl-core/math/types.hpp"
 #include "litl-engine/objects/material/material.hpp"
+#include "litl-engine/lights/lightData.hpp"
 #include "litl-engine/render/cameraTargets.hpp"
 #include "litl-engine/render/debugView.hpp"
 #include "litl-engine/render/renderStructs.hpp"
@@ -394,6 +395,45 @@ namespace litl::tests
 
             INFO(expected.name);
             REQUIRE(field != passData->properties.end());
+            REQUIRE(field->offset == expected.offset);
+        }
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("LightData matches the shader", "[engine::render::gbufferShader]")
+    {
+        import::ImportedData data{};
+
+        REQUIRE(importEngineShader("assets/litl/shaders/lit.slang", data));
+
+        const auto* shader = data.items[0].getDataPtr<import::ShaderImportResult>();
+
+        REQUIRE(shader->intermediateShader != nullptr);
+
+        const auto& entryPoints = shader->intermediateShader->getReflection().entryPoints;
+
+        REQUIRE(!entryPoints.empty());
+        REQUIRE(!entryPoints[0].pushConstants.empty());
+
+        const auto& references = entryPoints[0].pushConstants[0].referenceProperties;
+        const auto lightData = std::ranges::find_if(references, [](PushConstantReferenceProperty const& reference) { return reference.name == "lightData"; });
+
+        REQUIRE(lightData != references.end());
+        REQUIRE(lightData->stride == sizeof(LightData));
+
+        constexpr std::array expectedFields{
+            ExpectedField{ "ambient", offsetof(LightData, ambientColor) },
+            ExpectedField{ "directionalLights", offsetof(LightData, directionalLightsAddr) },
+            ExpectedField{ "directionalLightCount", offsetof(LightData, directionalLightsCount) },
+            ExpectedField{ "pointLightCount", offsetof(LightData, pointLightsCount) },
+            ExpectedField{ "pointLights", offsetof(LightData, pointLightsAddr) }
+        };
+
+        for (const auto& expected : expectedFields)
+        {
+            const auto field = std::ranges::find_if(lightData->properties, [&expected](ResourceProperty const& property) { return property.name == expected.name; });
+
+            INFO(expected.name);
+            REQUIRE(field != lightData->properties.end());
             REQUIRE(field->offset == expected.offset);
         }
     } LITL_END_TEST_CASE

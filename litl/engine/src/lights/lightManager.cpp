@@ -1,4 +1,6 @@
 #include <array>
+#include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -13,6 +15,8 @@
 #include "litl-engine/lights/lightData.hpp"
 #include "litl-engine/lights/directional/directionalLight.hpp"
 #include "litl-engine/lights/directional/directionalLightSystem.hpp"
+#include "litl-engine/lights/point/pointLight.hpp"
+#include "litl-engine/lights/point/pointLightSystem.hpp"
 #include "litl-engine/lights/shadows/shadowManager.hpp"
 #include "litl-engine/objects/objectPool.hpp"
 #include "litl-engine/scene/sceneView.hpp"
@@ -24,7 +28,8 @@ namespace litl
         enum class LightCommandType
         {
             Unknown = 0u,
-            MarkDirectionalActive = 1u
+            MarkDirectionalActive = 1u,
+            MarkPointActive = 2u
         };
 
         struct MarkDirectionalActiveCommand
@@ -33,9 +38,16 @@ namespace litl
             DirectionalLight light{};
         };
 
+        struct MarkPointActiveCommand
+        {
+            Entity entity{};
+            PointLight light{};
+        };
+
         using LightCommandVar = std::variant<
             std::monostate,                         // LightCommandType::Unknown
-            MarkDirectionalActiveCommand            // LightCommandType::MarkDirectionalActive
+            MarkDirectionalActiveCommand,           // LightCommandType::MarkDirectionalActive
+            MarkPointActiveCommand                  // LightCommandType::MarkPointActive
         >;
 
         struct LightCommand
@@ -70,6 +82,12 @@ namespace litl
                 entities.clear();
             }
         };
+
+        struct PointLightDataInfo
+        {
+            std::vector<PointLightData> data{};
+            GpuBufferHandle handle{};
+        };
     }
 
     struct LightManager::Impl
@@ -82,6 +100,7 @@ namespace litl
         LightDataInfo lightData{};
         DirectionalLightDataInfo directionalLightData{};
         std::vector<DirectionalLightDataEntity> directionalLightDataEntities;
+        PointLightDataInfo pointLightData{};
 
         PerJobVector<LightCommand> commands;
         std::vector<LightCommand> commandsCopy;
@@ -104,6 +123,7 @@ namespace litl
 
             commands.reserve_each(32ull);
             directionalLightData.reserve(32ull);
+            pointLightData.data.reserve(32ull);
         }
 
         void destroy() noexcept
@@ -115,9 +135,10 @@ namespace litl
         {
             directionalLightData.clear();
             directionalLightDataEntities.clear();
+            pointLightData.data.clear();
 
             processDeferredCommands();
-            updateDirectionalLightDataBuffer(framesInFlightIndex);
+            updateLightListBuffers(framesInFlightIndex);
             updateLightDataBuffer(framesInFlight, framesInFlightIndex);
         }
 
@@ -154,6 +175,18 @@ namespace litl
                     break;
                 }
 
+                case LightCommandType::MarkPointActive:
+                {
+                    const MarkPointActiveCommand* ptr = std::get_if<MarkPointActiveCommand>(&command.command);
+
+                    if (ptr != nullptr)
+                    {
+                        processMarkPointLightActiveCommand(*ptr);
+                    }
+
+                    break;
+                }
+
                 case LightCommandType::Unknown:
                 default:
                     break;
@@ -178,70 +211,85 @@ namespace litl
             directionalLightDataEntities.push_back(light);
         }
 
+        void processMarkPointLightActiveCommand(MarkPointActiveCommand const& command) noexcept
+        {
+            if (sceneView->getGpuBufferIndex(command.entity) == constants::uint32_null_index)
+            {
+                // See processMarkDirectionalLightActiveCommand
+                return;
+            }
+
+            if (isPointLightVisible(command.light))
+            {
+                pointLightData.data.push_back(createPointLightData(command.light, sceneView->getWorldMatrix(command.entity)));
+            }
+        }
+
         // ---------------------------------------------------------------------------------
         // Updates
         // ---------------------------------------------------------------------------------
 
-        GpuBuffer* getDirectionalLightDataBuffer() noexcept
+        /// <summary>
+        /// Uploads the lights of one type, and stores where they are for the shaders.
+        /// </summary>
+        template<typename T>
+        void updateLightListBuffer(std::vector<T> const& lights, GpuBufferHandle& handle, std::string_view name, uint32_t framesInFlightIndex, uint64_t& address, uint32_t& count) noexcept
         {
-            if (!directionalLightData.handle.isValid())
+            const uint64_t prevAddr = address;
+            const uint32_t prevCount = count;
+
+            address = 0ull;
+            count = 0u;
+
+            if (!lights.empty())
             {
-                // Lazily create the buffer as the renderer may not be render when Setup is called.
-                directionalLightData.handle = objectPool->createGpuBuffer(GpuBufferDescriptor{
-                    .objectInfo = ObjectDescriptor{.name = "LITL_INTERNAL_Buffer_DirectionalLightData" },
-                    .type = BufferTypeFlagBits::BufferDeviceAddress,
-                    .memoryUsage = BufferMemoryUsage::PersistentMap,
-                    .bufferStrategy = GpuBufferingStrategy::Frame,
-                    .bytes = sizeof(DirectionalLightData) * directionalLightData.data.size(),
-                    .itemBytes = sizeof(DirectionalLightData),
-                    .canResize = true
-                });
-
-                LITL_FATAL_ASSERT_MSG(directionalLightData.handle.isValid(), "Failed to create Directional Light Data buffer.");
-            }
-
-            return objectPool->getGpuBuffer(directionalLightData.handle);
-        }
-
-        void updateDirectionalLightDataBuffer(uint32_t framesInFlightIndex) noexcept
-        {
-            const uint64_t prevAddr = lightData.data.directionalLightsAddr;
-            const uint32_t prevCount = lightData.data.directionalLightsCount;
-
-            if (directionalLightData.data.empty())
-            {
-                lightData.data.directionalLightsAddr = 0ull;
-                lightData.data.directionalLightsCount = 0u;
-            }
-            else
-            {
-                auto* directionalLightDataBuffer = getDirectionalLightDataBuffer();
-                LITL_ASSERT_MSG((directionalLightDataBuffer != nullptr), "Failed to retrieve Directional Light Data buffer.", );
-
-                directionalLightDataBuffer->swapBuffers(framesInFlightIndex);
-
-                if (directionalLightDataBuffer->getItemCapacity() < directionalLightData.data.size())
+                if (!handle.isValid())
                 {
-                    if (!directionalLightDataBuffer->resizeItems(directionalLightData.data.size(), 2u, false, true))
-                    {
-                        logError("Failed to resize Directional Light Data buffer.");
-                        return;
-                    }
+                    // Lazily create the buffer as the renderer may not be render when Setup is called.
+                    handle = objectPool->createGpuBuffer(GpuBufferDescriptor{
+                        .objectInfo = ObjectDescriptor{.name = std::string(name) },
+                        .type = BufferTypeFlagBits::BufferDeviceAddress,
+                        .memoryUsage = BufferMemoryUsage::PersistentMap,
+                        .bufferStrategy = GpuBufferingStrategy::Frame,
+                        .bytes = sizeof(T) * lights.size(),
+                        .itemBytes = sizeof(T),
+                        .canResize = true
+                    });
                 }
 
-                directionalLightDataBuffer->recordChunkDataWrite(GpuBufferChunk{
-                    .sourcePtr = generic_as_byte_span(directionalLightData.data.data(), sizeof(DirectionalLightData) * directionalLightData.data.size()),
-                    .offset = 0ull
+                auto* buffer = objectPool->getGpuBuffer(handle);
+                LITL_FATAL_ASSERT_MSG((buffer != nullptr), "Failed to create or retrieve a light list buffer.");
+
+                buffer->swapBuffers(framesInFlightIndex);
+
+                if ((buffer->getItemCapacity() < lights.size()) && !buffer->resizeItems(static_cast<uint32_t>(lights.size()), 2u, false, true))
+                {
+                    logError("Failed to resize ", name, ". Its lights are skipped this frame.");
+                }
+                else
+                {
+                    buffer->recordChunkDataWrite(GpuBufferChunk{
+                        .sourcePtr = generic_as_byte_span(lights.data(), sizeof(T) * lights.size()),
+                        .offset = 0ull
                     });
 
-                lightData.data.directionalLightsAddr = directionalLightDataBuffer->getBufferDeviceAddress().value();
-                lightData.data.directionalLightsCount = static_cast<uint32_t>(directionalLightData.data.size());
+                    address = buffer->getBufferDeviceAddress().value();
+                    count = static_cast<uint32_t>(lights.size());
+                }
             }
 
-            if ((prevAddr != lightData.data.directionalLightsAddr) || (prevCount != lightData.data.directionalLightsCount))
+            if ((prevAddr != address) || (prevCount != count))
             {
                 lightData.dirty = true;
             }
+        }
+
+        void updateLightListBuffers(uint32_t framesInFlightIndex) noexcept
+        {
+            auto& data = lightData.data;
+
+            updateLightListBuffer(directionalLightData.data, directionalLightData.handle, "LITL_INTERNAL_Buffer_DirectionalLightData", framesInFlightIndex, data.directionalLightsAddr, data.directionalLightsCount);
+            updateLightListBuffer(pointLightData.data, pointLightData.handle, "LITL_INTERNAL_Buffer_PointLightData", framesInFlightIndex, data.pointLightsAddr, data.pointLightsCount);
         }
 
         GpuBuffer* getLightDataBuffer() noexcept
@@ -329,6 +377,14 @@ namespace litl
         });
     }
 
+    void LightManager::markActive(Authority<PointLightSystem> auth, Entity entity, PointLight const& light) noexcept
+    {
+        m_pImpl->enqueueCommand(LightCommandType::MarkPointActive, MarkPointActiveCommand{
+            .entity = entity,
+            .light = light
+        });
+    }
+
     GpuBuffer const* LightManager::getLightDataBuffer() const noexcept
     {
         return m_pImpl->getLightDataBuffer();
@@ -337,6 +393,11 @@ namespace litl
     uint32_t LightManager::getDirectionalLightCount() const noexcept
     {
         return static_cast<uint32_t>(m_pImpl->directionalLightData.data.size());
+    }
+
+    uint32_t LightManager::getPointLightCount() const noexcept
+    {
+        return static_cast<uint32_t>(m_pImpl->pointLightData.data.size());
     }
 
     std::span<DirectionalLightDataEntity const> LightManager::getDirectionalLightData() const noexcept
