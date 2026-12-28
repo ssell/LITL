@@ -29,6 +29,7 @@ Note that free-fly controls are not activated until the user clicks into the win
 | `5`          | Toggle the vignette                           |
 | `6`          | Toggle bloom                                  |
 | `7`          | Toggle temporal anti-aliasing (TAA)           |
+| `8`          | Toggle ambient occlusion (deferred only)      |
 
 ### Gamepad
 
@@ -57,6 +58,7 @@ _Not yet implemented._
     * Added a control to toggle the vignette.
     * Bloom is enabled for the main camera. Added a control to toggle it.
     * TAA is enabled for the main camera. Added a control to toggle it.
+    * SSAO is enabled for the main camera. Added a control to toggle it.
 * LITL v0.4:
     * Added controls for tonemapping.
     * Added directional light source.

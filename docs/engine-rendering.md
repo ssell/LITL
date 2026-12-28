@@ -307,14 +307,14 @@ The value is `RenderPerPassData::exposure`, filled per view by `RenderManager`. 
 
 The corners always get the full intensity, whatever the shape. `getVignetteScale` calculates the shape on the CPU from the aspect ratio of the viewport on screen, not that of the render texture.
 
-**SSAO.** `SsaoPass` (`ssao.slang`) calculates how much of the ambient light reaches each pixel, for cameras with `CameraFeatureFlagBits::Ssao` on the deferred path. `RenderManager` decides once per frame which views get it (`RenderView::hasSsao`, from `SsaoPass::supportsView`). **It is only shown in the `Ssao` debug view for now**, and not applied to the shading yet.
+**SSAO.** `SsaoPass` (`ssao.slang`) calculates how much of the ambient light reaches each pixel, for cameras with `CameraFeatureFlagBits::Ssao` on the deferred path. `RenderManager` decides once per frame which views get it (`RenderView::hasSsao`, from `SsaoPass::supportsView`). `DeferredLightingPass` applies it to the ambient light only, as `min(material occlusion, SSAO)`: both describe the same blocked light, so multiplying them would darken creases twice. The `Occlusion` and `Ssao` debug views show the two separately.
 
 - **Method:** GTAO at half resolution. Each pixel looks along 2 directions, with 3 samples to each side, for the highest point that is in the way, and integrates the light that passes over it. `SsaoSettings` holds the `radius` (world units) and `intensity`.
 - **Flat surfaces are exactly 1.** The result is divided by what the same directions would give without occluders, and samples are moved along the surface into the plane that is being looked at. Without these, few directions and whole-pixel samples make flat surfaces speckled and too dark.
 - **Noise:** the directions are different for each pixel. They also change every frame, but only if the view has TAA to average them. It would flicker otherwise.
 - **Blur:** a 5x5 blur where closer pixels count for more, and pixels on other surfaces do not count. A neighbor is on the same surface if its depth is where a flat surface would continue, which also works for floors seen at a sharp angle. `BLUR_DEPTH_TOLERANCE` in the shader trades noise against detail.
 - **Upsample:** `deferredLighting.slang` blends the closest four half resolution pixels, weighted by how well their depth matches that of the full resolution pixel. This keeps the edges of objects sharp.
-- **Limits:** the depth buffer does not know what is off screen or behind other surfaces, nor how thick anything is. The radius is limited to 20% of the image height for nearby surfaces.
+- **Limits:** views on the forward path, transparents and forward-only entities do not get SSAO, so the two shading paths look different while it is on. The depth buffer does not know what is off screen or behind other surfaces, nor how thick anything is. The radius is limited to 20% of the image height for nearby surfaces.
 
 **Bloom.** `BloomSettings` holds the `intensity` and `radius`, and `CameraFeatureFlagBits::Bloom` is what turns it on for a camera. `BloomPass` leaves the blurred scene in mip 0 of the `BloomChain`, and `CompositePass` shows `lerp(scene color, bloom, intensity)`, before tone mapping. That is a blend as well: bloom spreads light without adding any, so high intensities blur the image instead of making it brighter.
 
@@ -576,8 +576,8 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 - **More than one shadowed directional light.** `ShadowRenderViewData` is one block per camera. Supporting more would make it one block per (camera, light).
 - **Alpha-masked shadows.** The `Shadow` and `DepthOnly` variants are vertex-only, so masked materials cast (and depth-test) as if fully opaque.
 - **Per-light bias override.** `DirectionalLight::shadowBias` / `overridesDepthBias` aren't carried into the light list yet, so every light uses `defaultDirectionalBias`.
-- **Image-based lighting and screen-space ambient occlusion.** Ambient is a flat color, only darkened by the occlusion map of a material.
-- **More post effects.** Exposure, bloom, tone mapping and vignette are per camera, and there is a basic TAA. SSAO is planned for v0.5.
+- **Image-based lighting.** Ambient is a flat color, only darkened by the occlusion map of a material and SSAO.
+- **More post effects.** Exposure, bloom, tone mapping and vignette are per camera, and there is a basic TAA and SSAO.
 - **Light direction lags by a frame.** `DirectionalLightSystem` runs in `LateUpdate` and reads world matrices that are only recomputed in `PreRender`, so the light uses last frame's transform. Invisible for a static sun, but visible on a light rotated every frame.
 - **`DirectionalLightData::shadowIndex`** is reserved and always null; the camera → light link is `ShadowRenderViewData::lightIndex`.
 - **A GPU timing overlay.** Pass timings are only logged.

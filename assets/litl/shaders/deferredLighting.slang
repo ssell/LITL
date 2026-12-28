@@ -138,7 +138,7 @@ void computeMain(uint3 id: SV_DispatchThreadID)
 
     const float3 positionWS = reconstructPositionWS(pixelToUV(pixel, _pc.passData), depth, _pc.passData);
     const float3 toView = normalize(_pc.passData.cameraPosition.xyz - positionWS);
-    const SurfaceData surface = unpackGBuffer(g_GBuffer0.Load(texel), g_GBuffer1.Load(texel), g_GBuffer2.Load(texel), toView);
+    SurfaceData surface = unpackGBuffer(g_GBuffer0.Load(texel), g_GBuffer1.Load(texel), g_GBuffer2.Load(texel), toView);
 
     ShadowInputs shadowInput;
     shadowInput.data = _pc.passData.shadowData;
@@ -147,13 +147,16 @@ void computeMain(uint3 id: SV_DispatchThreadID)
     shadowInput.viewDepth = reconstructViewDepth(depth, _pc.passData);
 
     const float3 emissive = g_GBuffer3.Load(texel);         // Already exposed
-    const float ssao = (_pc.args.hasSsao == LITL_TRUE) ? upsampleSsao(pixel, shadowInput.viewDepth) : 1.0f;        // Only shown in the debug view for now
+    const float ssao = (_pc.args.hasSsao == LITL_TRUE) ? upsampleSsao(pixel, shadowInput.viewDepth) : 1.0f;
 
     if (_pc.args.debugView != DebugViewNone)
     {
         g_Output[pixel] = float4(getDebugColor(_pc.args.debugView, surface, emissive, ssao, shadowInput), 1.0f);
         return;
     }
+
+    // Both describe what blocks the ambient light: the material in fine detail, SSAO for larger shapes. Multiplying them would darken creases twice.
+    surface.occlusion = min(surface.occlusion, ssao);
 
     const float3 lighting = shadeLights(_pc.args.lightData, surface, shadowInput);
     const float3 ambient  = shadeAmbient(_pc.args.lightData, surface);
