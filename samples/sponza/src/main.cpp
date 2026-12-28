@@ -189,7 +189,7 @@ namespace litl::samples
         {
             for (float metallic = 0.0f; metallic <= 1.0f; metallic += 0.1f)
             {
-                const float x = (roughness * 10.0f) * spacing;
+                const float x = (roughness * 10.0f) * spacing; 
                 const float z = (metallic * 10.0f) * spacing;
 
                 const auto materialSlot = materialAsset->material->allocateSlot();

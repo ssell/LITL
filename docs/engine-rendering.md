@@ -12,7 +12,7 @@ Rendering is split across a handful of services and one ECS system:
 - **`ShadowManager`** — decides which shadow maps exist this frame, allocates layers for them in a shared pool texture, fits a light-space projection for each, and uploads the per-camera data the shaders sample with.
 - **`CullingSystem`** (`PreRender`) — frustum-culls renderables once for every view: each camera and each shadow map.
 - **`RenderManager`** — turns the culled results into `RenderView`s, uploads the per-view data, and runs the render passes in a fixed order.
-- **Passes** (`PassBase`) — the graphics `RenderPass` subclasses `ShadowPass`, `DepthOnlyPass`, `ForwardOpaquePass`, `ForwardTransparentPass`, and `BlitPass`, plus `ComputePass` subclasses for per-camera compute work. Each picks the views it cares about and processes them.
+- **Passes** (`PassBase`) — the graphics `RenderPass` subclasses `ShadowPass`, `DepthOnlyPass`, `GBufferPass`, `ForwardOpaquePass`, `ForwardTransparentPass`, and `BlitPass`, plus `ComputePass` subclasses for per-camera compute work. Each picks the views it cares about and processes them.
 
 The governing idea: **everything that varies per frame is decided on the CPU before `Render` starts, and reaches the GPU as flat structs behind buffer device addresses.** Shaders get one push-constant block of addresses and never see an engine type.
 
@@ -40,7 +40,7 @@ Render
         sort      → per-view entity lists (opaque by material/mesh, transparent back-to-front)
         upload    → PerFrameData, world matrices, PerPassData[], InstanceData[]
         targets   → acquire each camera view's CameraTargets
-        passes    → Shadow → DepthOnly → ForwardOpaque → ForwardTransparent → TestCompute → Blit
+        passes    → Shadow → DepthOnly → GBuffer → ForwardOpaque → ForwardTransparent → Blit
                     (all inside a "Frame" GPU timestamp scope, one nested scope per pass)
 ```
 
@@ -70,7 +70,7 @@ A *view* is one thing being rendered from one point of view. There are three kin
 
 | `RenderViewType` | Comes from | Drawn by | Target |
 |------------------|------------|----------|--------|
-| `Camera` | a camera with color enabled | ForwardOpaque, ForwardTransparent, Blit | the camera's `RenderTexture` |
+| `Camera` | a camera with color enabled | GBuffer (with `Deferred`), ForwardOpaque, ForwardTransparent, Blit | the camera's `RenderTexture` |
 | `DepthOnly` | a camera whose color is disabled | DepthOnly, Blit (as a depth visualization) | the camera's `RenderTexture` depth |
 | `Shadow` | a `ShadowView` | Shadow | one layer of a shadow pool texture |
 
@@ -90,7 +90,7 @@ A shadow view has no `RenderTexture`. Instead it sets `RenderView::depthTargetOv
 
 Beyond its `RenderTexture` (scene color + depth), a `Camera` view may own **intermediate targets**: the G-buffer, velocity, half-res depth, SSAO, the bloom chain and the TAA history pair. They are listed in `CameraTargetId`, defined once in the `CameraTargetDescs` table (`litl-engine/render/cameraTargets.hpp`), and owned by the `CameraTargetRegistry` inside `RenderManager`.
 
-- **Which targets** a camera gets is decided by its `CameraFeatureFlag`s (`Deferred`, `ObjectMotion`, `Ssao`, `Bloom`, `Taa`) via `getTargetsForFeatures`. Disabling a feature releases its targets; a camera with no features owns none. Until the deferred path and post stack exist, every camera has no features, so the registry is inert.
+- **Which targets** a camera gets is decided by its `CameraFeatureFlag`s (`Deferred`, `ObjectMotion`, `Ssao`, `Bloom`, `Taa`) via `getTargetsForFeatures`. Disabling a feature releases its targets; a camera with no features owns none. Features are off by default and set with `Camera::enableFeature`.
 - **Size** follows the camera's render texture (not its viewport), shifted by each target's `extentShift` (half-res targets round up).
 - **Lifetime**: `RenderManager::onRender` calls `acquire` for each `Camera` view after `writeViewData` and sets `RenderView::targets`; `DepthOnly` and `Shadow` views get none. Targets of a camera that stops rendering are released after a grace period (60 frames). `ObjectPool::destroyCamera` releases them immediately.
 - **G-buffer**: `GBufferTargets` lists the G-buffer targets in `SV_Target` order. The targets a `Deferred` camera owns, the attachments of the G-buffer pass, and its pipeline formats (`getGBufferRenderFormats`) all come from that list and the descriptor table, so they can't disagree.
@@ -149,10 +149,15 @@ Push constants survive pipeline binds because every pipeline layout shares the s
 |------|-------|------------------|-------------|--------------|-------|
 | `ShadowPass` | `Shadow` | `Shadow` | depth: one pool layer | clear / store | Skips materials with `castsShadows == false`. Sets depth bias per view. Afterwards transitions each written layer to shader-read. |
 | `DepthOnlyPass` | `DepthOnly` | `DepthOnly` | depth: camera RT | clear / store | Opaque entities only. |
+| `GBufferPass` | `Camera` with `Deferred` | `GBuffer` | color: `GBufferTargets`, depth: camera RT | clear / store | Opaque and masked entities whose material supports the `GBuffer` variant; the rest are skipped. Colors clear to zero. |
 | `ForwardOpaquePass` | `Camera` | `Color` | color + depth: camera RT | clear / store | Opaque and masked entities. Lit by `lit.slang`. |
 | `ForwardTransparentPass` | `Camera` | `Color` | color + depth: camera RT | load / color store, depth read-only | Transparent entities, sorted back to front. They test against the opaque depth but never write it: depth is attached read-only, and transparent `Color` pipelines have depth writes disabled. |
-| `ComputeTestPass` | `Camera` with `Bloom` | none (compute) | scene color as a storage image | read / write in place | Temporary v0.5 smoke test that tints scene color. Remove before release. |
+| `ComputeTestPass` | `Camera` with `Bloom` | none (compute) | scene color as a storage image | read / write in place | Temporary v0.5 smoke test that tints scene color. Its `processPass` call is commented out. Remove before release. |
 | `BlitPass` | every view with a color or depth source | its own pipeline | swapchain color | clear / store | Tone mapping and sRGB encode for color (already exposed, see below); a linearized-depth visualization for depth-only views. Uses each camera's viewport. |
+
+**The deferred path is not finished.** Nothing reads the G-buffer yet, so `ForwardOpaquePass` still draws every `Camera` view, clearing the depth `GBufferPass` wrote. Enabling `Deferred` costs time and memory but does not change the image.
+
+**Skipped entities.** `isValidRenderPassMaterial` lets a pass reject a material. `compileRenderList` ends the current instance run at a rejected entity, so a draw never covers instances that belong to another material.
 
 When there are no views at all, `RenderManager` skips the passes and just clears the swapchain.
 
@@ -206,7 +211,7 @@ A `Material` owns one pipeline per `MaterialVariantType`. All but `GBuffer` are 
 - **`Color`** — the material's full shader set, scene attachment formats (`RGBA16_SFloat` color + swapchain depth format), and the material's blend state.
 - **`DepthOnly`** — vertex stage only, no color attachments, `D32_SFloat` depth.
 - **`Shadow`** — same as `DepthOnly`, plus `depthClampEnabled`, `depthBiasEnabled`, and depth bias as dynamic state. Only created when the material casts shadows.
-- **`GBuffer`** — the same shader stages as `Color`, but with the `fragmentGBuffer` entry point, the G-buffer formats from `getGBufferRenderFormats`, and no blending. Created the first time a pass asks for it. No pass does yet.
+- **`GBuffer`** — the same shader stages as `Color`, but with the `fragmentGBuffer` entry point, the G-buffer formats from `getGBufferRenderFormats`, and no blending. Created the first time `GBufferPass` asks for it.
 
 `MaterialDescriptor::castsShadows` defaults to true and is forced to false for transparent materials.
 
@@ -511,7 +516,7 @@ Views, shadow allocations, cascade fits, and light lists are all fixed before th
 | `litl/engine/include/litl-engine/render/renderView.hpp` | `RenderView`, `ResolvedView`, `RenderViewType` |
 | `litl/engine/include/litl-engine/render/renderStructs.hpp` | Push constants and per-frame / per-pass / per-instance structs |
 | `litl/engine/src/render/renderPass.cpp` | Render target resolution, render list batching, the draw loop |
-| `litl/engine/src/render/passes/*.cpp` | The five passes |
+| `litl/engine/src/render/passes/*.cpp` | The render passes |
 | `litl/engine/src/objects/material/material.cpp` | `Color` / `DepthOnly` / `Shadow` pipeline variants |
 | `litl/engine/src/ecs/systems/cullingSystem.cpp` | Camera and shadow `CullView`s, per-view visibility |
 | `litl/engine/src/lights/lightManager.cpp` | Light commands, light buffers |

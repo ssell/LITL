@@ -21,6 +21,7 @@
 #include "litl-engine/render/passes/depthOnlyPass.hpp"
 #include "litl-engine/render/passes/forwardOpaquePass.hpp"
 #include "litl-engine/render/passes/forwardTransparentPass.hpp"
+#include "litl-engine/render/passes/gbufferPass.hpp"
 #include "litl-engine/render/passes/shadowPass.hpp"
 #include "litl-engine/render/passes/computeTestPass.hpp"
 #include "litl-engine/lights/lightManager.hpp"
@@ -368,6 +369,7 @@ namespace litl
         {
             passes[static_cast<uint32_t>(PassType::Shadow)] = std::make_unique<ShadowPass>();
             passes[static_cast<uint32_t>(PassType::DepthOnly)] = std::make_unique<DepthOnlyPass>();
+            passes[static_cast<uint32_t>(PassType::GBuffer)] = std::make_unique<GBufferPass>();
             passes[static_cast<uint32_t>(PassType::ForwardOpaque)] = std::make_unique<ForwardOpaquePass>();
             passes[static_cast<uint32_t>(PassType::ForwardTransparent)] = std::make_unique<ForwardTransparentPass>();
             passes[static_cast<uint32_t>(PassType::Blit)] = std::make_unique<BlitPass>();
@@ -502,6 +504,7 @@ namespace litl
 
                 processPass(PassType::Shadow, renderPassContext);
                 processPass(PassType::DepthOnly, renderPassContext);
+                processPass(PassType::GBuffer, renderPassContext);
                 processPass(PassType::ForwardOpaque, renderPassContext);
                 processPass(PassType::ForwardTransparent, renderPassContext);
                 //processPass(PassType::TestCompute, renderPassContext);

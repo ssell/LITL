@@ -34,6 +34,7 @@ namespace litl
         std::optional<MaterialHandle> currMaterialHandle{ std::nullopt };
         std::optional<uint32_t> currFirstIndex{ std::nullopt };
         std::optional<uint32_t> currIndexCount{ std::nullopt };
+        bool isRunOpen{ false };            // True while the last item is still collecting instances
 
         //std::optional<MaterialBindingsHandle> currMaterialBindingsHandle{ std::nullopt };
 
@@ -50,17 +51,24 @@ namespace litl
                 continue;
             }
 
-            if (!m_renderPassItems.empty())
+            if (isRunOpen)
             {
                 m_renderPassItems.back().instanceCount = i - m_renderPassItems.back().instanceOffset;
             }
 
-            if (createRenderPassItems(renderableEntity, i))
+            isRunOpen = createRenderPassItems(renderableEntity, i);
+
+            if (isRunOpen)
             {
                 currMeshHandle = renderableEntity.meshRef.handle;
                 currMaterialHandle = renderableEntity.materialRef.handle;
                 currFirstIndex = renderableEntity.firstIndex;
                 currIndexCount = renderableEntity.indexCount;
+            }
+            else
+            {
+                // Rejected (e.g. material not valid for this pass). Its instance must not be drawn, so the next entity always starts a new item.
+                currMeshHandle.reset();
             }
         }
 
@@ -69,7 +77,10 @@ namespace litl
             return false;
         }
 
-        m_renderPassItems.back().instanceCount = static_cast<uint32_t>(entities.size()) - m_renderPassItems.back().instanceOffset;    // Update instance count for the last drawable item
+        if (isRunOpen)
+        {
+            m_renderPassItems.back().instanceCount = static_cast<uint32_t>(entities.size()) - m_renderPassItems.back().instanceOffset;    // Update instance count for the last drawable item
+        }
 
         return true;
     }
