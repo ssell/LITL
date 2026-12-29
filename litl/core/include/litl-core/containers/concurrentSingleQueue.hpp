@@ -59,7 +59,10 @@ namespace litl
             return value;
         }
 
-        std::optional<T> peek()
+        /// <summary>
+        /// Returns a copy of the next item without removing it. As with dequeue, only the consumer may call this.
+        /// </summary>
+        std::optional<T> peek() const
         {
             auto readAt = m_readAt.load(std::memory_order_relaxed);
 
@@ -68,8 +71,7 @@ namespace litl
                 return std::nullopt;        // queue is empty
             }
 
-            T value = std::move(m_buffer[readAt]);
-            return value;
+            return m_buffer[readAt];
         }
 
         uint32_t size() const
@@ -83,7 +85,8 @@ namespace litl
             }
             else
             {
-                return (m_capacity - readAt) + writeAt;
+                // The buffer has one more slot than the capacity, to tell a full queue from an empty one.
+                return (static_cast<uint32_t>(m_buffer.size()) - readAt) + writeAt;
             }
         }
 

@@ -50,7 +50,10 @@ namespace litl
                 else if (depth != nullptr)
                 {
                     pushConstants.sourceTextureIndex = packTextureSlotSamplerIndex(depth->getTextureTableIndex(), static_cast<uint32_t>(SamplerPredefines::LinearClampNoMip));
-                    pushConstants.mode = static_cast<uint32_t>(Mode::DepthInfinite);
+
+                    // Only a perspective projection writes the view depth to w.
+                    const bool isPerspective = (renderView.view.projMat.get(2u, 3u) != 0.0f);
+                    pushConstants.mode = static_cast<uint32_t>(isPerspective ? Mode::DepthFinite : Mode::DepthOrthographic);
                 }
 
                 if ((renderView.type == RenderViewType::Camera) || (renderView.type == RenderViewType::DepthOnly))

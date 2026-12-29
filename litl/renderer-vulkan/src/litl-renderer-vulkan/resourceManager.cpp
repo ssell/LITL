@@ -388,7 +388,7 @@ namespace litl::vulkan
 
             if (!entryPoint.has_value() || (*entryPoint) == nullptr)
             {
-                logWarning("Vulkan Graphics Pipeline creation requested invalid shader with entry point of '", shaderDescriptor.entryPoint, "'");
+                logWarning("Vulkan Pipeline creation requested invalid shader with entry point of '", shaderDescriptor.entryPoint, "'");
                 return;
             }
 
@@ -438,7 +438,7 @@ namespace litl::vulkan
 
             if (mergeResult != MergeShaderReflectionResult::Success)
             {
-                logError("Failed to create Vulkan Compute Pipeline due to failed pipeline layout merger with result '", MergeShaderReflectionResultStrings[static_cast<uint32_t>(mergeResult)], "'");
+                logError("Failed to create Vulkan Pipeline Layout due to failed merger with result '", MergeShaderReflectionResultStrings[static_cast<uint32_t>(mergeResult)], "'");
                 return VK_NULL_HANDLE;
             }
 
@@ -446,7 +446,7 @@ namespace litl::vulkan
 
             if (vkPipelineLayout == VK_NULL_HANDLE)
             {
-                logError("Failed to create Vulkan Compute Pipeline due to failure to get or create Pipeline Layout");
+                logError("Failed to get or create Vulkan Pipeline Layout");
                 return VK_NULL_HANDLE;
             }
 

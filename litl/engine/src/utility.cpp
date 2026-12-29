@@ -110,6 +110,7 @@ namespace litl
 
         if (modelAsset == nullptr)
         {
+            logError("Requested to load unknown model '", modelResource, "'");
             return {};
         }
 

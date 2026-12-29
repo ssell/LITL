@@ -864,17 +864,17 @@ namespace litl
                 return;
             }
 
-            constexpr auto isSpecConstantDuplicated = [](SpecializationConstant const& specConstant, std::vector<SpecializationConstant>& known)
+            constexpr auto findSpecConstant = [](SpecializationConstant const& specConstant, std::vector<SpecializationConstant> const& known) -> SpecializationConstant const*
                 {
                     for (const auto& sc : known)
                     {
                         if ((specConstant.id == sc.id) || (specConstant.name == sc.name))
                         {
-                            return true;
+                            return &sc;
                         }
                     }
 
-                    return false;
+                    return nullptr;
                 };
 
             // Reflected specialization constants
@@ -882,9 +882,16 @@ namespace litl
             {
                 const auto& specConstant = reflection->specializationConstants[i];
 
-                if (isSpecConstantDuplicated(specConstant, reflectedSpecConstants))
+                const SpecializationConstant* known = findSpecConstant(specConstant, reflectedSpecConstants);
+
+                if (known != nullptr)
                 {
-                    logWarning("Specialization constant duplicated on id (", specConstant.id, ") or name (", specConstant.name, "). Rejecting.");
+                    // The stages of a material usually share their constants, so only a partial match is a problem.
+                    if ((specConstant.id != known->id) || (specConstant.name != known->name))
+                    {
+                        logWarning("Specialization constant '", specConstant.name, "' (id ", specConstant.id, ") conflicts with '", known->name, "' (id ", known->id, "). Rejecting.");
+                    }
+
                     continue;
                 }
 

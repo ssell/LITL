@@ -67,7 +67,7 @@ float linearizeReverseZInfinite(float depth, float near, float far)
 
 float linearizeReverseZOrthographic(float depth, float near, float far)
 {
-    return depth;
+    return far - (depth * (far - near));
 }
 
 /**

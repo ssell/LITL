@@ -188,7 +188,6 @@ float3 shadeDirectionalLights(LightData *lightData, in SurfaceData surface, in B
 
         float3 lighting = evaluateBRDF(surface, brdf, L, radiance);
         float shadow = calcDirectionalLightShadow(L, shadow, i);
-        // ... todo multiply by per-light shadow/visibility factor ...
 
         total += lighting * shadow;
     }

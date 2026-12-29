@@ -529,23 +529,33 @@ namespace litl::vulkan
             return;
         }
 
-        vulkanContext->scratch.memoryBarrierScratch.clear();
-        vulkanContext->scratch.memoryBarrierScratch.resize(commands.size());
+        auto& barriers = vulkanContext->scratch.memoryBarrierScratch;
+        barriers.clear();
 
         for (size_t i = 0ull; i < commands.size(); ++i)
         {
-            if (!createVkImageMemoryBarrier2(vulkanContext, commands[i], vulkanContext->scratch.memoryBarrierScratch[i]))
+            VkImageMemoryBarrier2 barrier{};
+
+            if (!createVkImageMemoryBarrier2(vulkanContext, commands[i], barrier))
             {
+                // Only skip this one. The other images still need theirs, and the caller already considers them done.
                 logError("Failed to create VkImageMemoryBarrier2 at index ", i);
-                return;
+                continue;
             }
+
+            barriers.push_back(barrier);
+        }
+
+        if (barriers.empty())
+        {
+            return;
         }
 
         const VkDependencyInfo info{
             .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
             .dependencyFlags = {},
-            .imageMemoryBarrierCount = static_cast<uint32_t>(vulkanContext->scratch.memoryBarrierScratch.size()),
-            .pImageMemoryBarriers = vulkanContext->scratch.memoryBarrierScratch.data()
+            .imageMemoryBarrierCount = static_cast<uint32_t>(barriers.size()),
+            .pImageMemoryBarriers = barriers.data()
         };
         
         vkCmdPipelineBarrier2(commandBuffer->vkCommandBuffer, &info);

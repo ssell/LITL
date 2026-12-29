@@ -468,6 +468,22 @@ namespace litl::tests
         REQUIRE(barriers[0].toLayout == ImageLayoutType::ShaderReadOnly);
     } LITL_END_TEST_CASE
 
+    LITL_TEST_CASE("Mip Count Is Limited", "[engine::render::resourceStateTracker]")
+    {
+        ResourceStateTracker tracker{};
+        const auto tex = texture(1u);
+        tracker.track(tex, ResourceStateTracker::MaxTrackedMips + 4u, ImageLayoutType::General);
+
+        REQUIRE(tracker.getLayout(tex, ResourceStateTracker::MaxTrackedMips - 1u) == ImageLayoutType::General);
+        REQUIRE(tracker.getLayout(tex, ResourceStateTracker::MaxTrackedMips) == ImageLayoutType::Undefined);
+
+        const auto barriers = require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::Sampled, false, 0u, ResourceStateTracker::AllRemainingMips));
+
+        REQUIRE(barriers.size() == 1u);
+        REQUIRE(barriers[0].mipCount == ResourceStateTracker::MaxTrackedMips);
+        REQUIRE(require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::Sampled, false, ResourceStateTracker::MaxTrackedMips)).empty() == true);
+    } LITL_END_TEST_CASE
+
     LITL_TEST_CASE("Mip Chain Splits On Differing State", "[engine::render::resourceStateTracker]")
     {
         constexpr uint32_t MipCount = 4u;

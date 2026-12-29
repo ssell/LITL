@@ -26,6 +26,7 @@ namespace litl
         /// Starts tracking a texture. 
         /// Call this once, right after the texture is created. Every mip starts in initialLayout with no previous access, 
         /// so its first use waits on nothing. Pass a layout other than Undefined only if the creation path has already transitioned the image.
+        /// Mips past MaxTrackedMips are not tracked, and logged as an error.
         /// </summary>
         void track(TextureResourceHandle handle, uint32_t mipCount, ImageLayoutType initialLayout = ImageLayoutType::Undefined) noexcept;
 

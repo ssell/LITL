@@ -98,11 +98,17 @@ namespace litl
 
     void ResourceStateTracker::track(TextureResourceHandle handle, uint32_t mipCount, ImageLayoutType initialLayout) noexcept
     {
+        if (mipCount > MaxTrackedMips)
+        {
+            logError("ResourceStateTracker::track requested for a texture with ", mipCount, " mips, but only ", MaxTrackedMips, " are supported. The remaining mips will not be tracked.");
+            mipCount = MaxTrackedMips;
+        }
+
         // Tracking a handle again starts it over.
         Entry entry{};
         entry.mipCount = mipCount;
 
-        for (uint32_t i = 0u; (i < mipCount) && (i < MaxTrackedMips); ++i)
+        for (uint32_t i = 0u; i < mipCount; ++i)
         {
             entry.mips[i].layout = initialLayout;
         }

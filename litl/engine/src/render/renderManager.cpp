@@ -77,16 +77,6 @@ namespace litl
         };
 
         /// <summary>
-        /// The rendering features a camera has enabled, which decide which intermediate targets it owns.
-        /// Nothing produces or consumes camera targets yet, so this is empty for now. It will read the deferred path (M1)
-        /// and the camera's PostProcessSettings (M2 onward).
-        /// </summary>
-        [[nodiscard]] CameraFeatureFlag getCameraFeatures([[maybe_unused]] Camera const& camera) noexcept
-        {
-            return camera.getFeatures();
-        }
-
-        /// <summary>
         /// Averages the GPU timestamp scopes over an interval and logs them as one line.
         /// </summary>
         class GpuTimingLog
@@ -802,7 +792,7 @@ namespace litl
                     renderView.camera,
                     renderView.renderTexture->getWidth(),
                     renderView.renderTexture->getHeight(),
-                    getCameraFeatures(*camera),
+                    camera->getFeatures(),
                     frame);
 
                 renderView.shadingPath = deferredLighting.supportsView(renderView) ? ShadingPath::Deferred : ShadingPath::Forward;
