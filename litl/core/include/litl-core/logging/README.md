@@ -46,17 +46,27 @@ While message formatting occurs on the calling thread, the rest of the process i
 
 The main `LogProcessor` runs on it's own thread and is fed messages via a Multiple-Producers Single-Consumer (MPSC) concurrent queue (`litl::Containers::ConcurrentQueue`). When the processor dequeues a message it then hands it off to each instance of `LoggingSink`.
 
-Each sink, like the primary processor, run on their own threads and are fed by dedicated queues. However the sinks use a Single-Producer Single-Consumer (SPSC) concurrent queue (`litl::Containers::ConcurrentSingleQueue`) which is implemented via a lock-less ring buffer. As the sinks operate on independent threads, any slowness they may encounter does not affect any other processes - logging or otherwise.
+Each sink, like the primary processor, runs on its own thread and is fed by its own `ConcurrentQueue`. As the sinks operate on independent threads, any slowness they may encounter does not affect any other processes - logging or otherwise. The queues are not limited in size, so a slow sink falls behind instead of losing messages.
+
+### Shutdown
+
+`litl::Logger::shutdown()` blocks until every message logged so far has been processed by every sink. `Engine` calls it, and it also happens automatically on a normal exit. A fatal assert calls it before aborting, so that its message is not lost. Messages that are still queued when the program crashes in any other way are lost.
+
+Messages logged after the shutdown are ignored, unless the logger is initialized again.
+
+### Custom sinks
+
+Derive from `LoggingSink`, implement `processMessage` (which is called on the thread of the sink), and pass a new instance to `addSink`. The logger takes ownership of it.
 
                                                                                                 ┌ Thread B
                                                                              ┌────────────┐    ┌┴─────────────────┐
-    ┌──────────┐                                                         ┌──>│ SPSC Queue │───>│ Sink 0 (Console) │
+    ┌──────────┐                                                         ┌──>│ MPSC Queue │───>│ Sink 0 (Console) │
     │ Thread 0 │──┐                                                      │   └────────────┘    └──────────────────┘
     └──────────┘  │                                    ┌ Thread A        │                      ┌ Thread C
     ┌──────────┐  │   ┌────────┐    ┌────────────┐    ┌┴──────────────┐  │   ┌────────────┐    ┌┴─────────────────┐
-    │ Thread 1 │──┼──>│ Logger │───>│ MPSC Queue │───>│ Log Processor |──┼──>│ SPSC Queue │───>│ Sink 1 (File)    │
+    │ Thread 1 │──┼──>│ Logger │───>│ MPSC Queue │───>│ Log Processor |──┼──>│ MPSC Queue │───>│ Sink 1 (File)    │
     └──────────┘  │   └────────┘    └────────────┘    └───────────────┘  │   └────────────┘    └──────────────────┘
     ┌──────────┐  │                                                      │                      ┌ Thread D
     │ Thread 2 │──┘                                                      │   ┌────────────┐    ┌┴─────────────────┐
-    └──────────┘                                                         └──>│ SPSC Queue │───>│ Sink N           │
+    └──────────┘                                                         └──>│ MPSC Queue │───>│ Sink N           │
                                                                              └────────────┘    └──────────────────┘

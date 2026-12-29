@@ -2,6 +2,7 @@
 #define LITL_CORE_ASSERT_H__
 
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
 #include <utility>
 
@@ -28,7 +29,7 @@ namespace litl
             {
                 static AssertHandler handler = [](char const* expression, char const* message, char const* file, uint32_t line)
                     {
-                        logError("Assert '", expression, "' with message '", message, "' triggered in '", file, "@", line, "'");
+                        logError("Assert '", expression, "' with message '", messageOrEmpty(message), "' triggered in '", file, "@", line, "'");
                     };
 
                 return handler;
@@ -38,11 +39,22 @@ namespace litl
             {
                 static AssertHandler handler = [](char const* expression, char const* message, char const* file, uint32_t line)
                     {
-                        logError("Fatal assert '", expression, "' with message '", message, "' triggered in '", file, "@", line, "'");
+                        logError("Fatal assert '", expression, "' with message '", messageOrEmpty(message), "' triggered in '", file, "@", line, "'");
+                        Logger::shutdown();         // The logger is asynchronous. Without this the abort happens before the message is written.
                         std::abort();
                     };
 
                 return handler;
+            }
+
+        private:
+
+            /// <summary>
+            /// The message is null for asserts without one, and streaming a null string is undefined behavior.
+            /// </summary>
+            static char const* messageOrEmpty(char const* message)
+            {
+                return (message != nullptr) ? message : "";
             }
         };
     }

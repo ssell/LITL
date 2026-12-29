@@ -7,20 +7,15 @@
 #include <catch2/catch_test_macros.hpp>
 #include <iomanip>
 #include <iostream>
-#include <mutex>
 
 #include "litl-core/assert.hpp"
 
 namespace
 {
-    std::once_flag setupFlag;
-
     void setupTestSuite() noexcept
     {
-        std::call_once(setupFlag, []() 
-        {
-            litl::Logger::initialize("litl-tests", true, false);
-        });
+        // Does nothing if already running. Not limited to once, as the logging tests shut the logger down.
+        litl::Logger::initialize("litl-tests", true, false);
     }
 }
 

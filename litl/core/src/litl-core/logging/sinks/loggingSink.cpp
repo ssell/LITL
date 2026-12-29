@@ -1,74 +1,56 @@
-#include <thread>
-#include <mutex>
-#include <condition_variable>
 #include <optional>
 #include <string>
+#include <thread>
 
 #include "litl-core/logging/sinks/loggingSink.hpp"
-#include "litl-core/containers/concurrentSingleQueue.hpp"
+#include "litl-core/containers/concurrentQueue.hpp"
 
 namespace litl
 {
     struct LoggingSink::Impl
     {
-        ConcurrentSingleQueue<std::string> queue;
-        std::mutex mutex;
-        std::condition_variable condition;
-        bool pendingMessages;
+        ConcurrentQueue<std::string> queue;
         std::jthread jobThread;
     };
 
     LoggingSink::LoggingSink()
-        : m_pImpl(
-            new Impl{
-                ConcurrentSingleQueue<std::string>(50),
-                std::mutex{},
-                std::condition_variable{},
-                false,
-                std::jthread{[this](std::stop_token stoppingToken) { this->run(stoppingToken); }}
-            })
+        : m_pImpl(new Impl{})
     {
-
+        // Start the thread only once m_pImpl is set, as the thread makes use of it.
+        m_pImpl->jobThread = std::jthread{ [this]() { this->run(); } };
     }
 
     LoggingSink::~LoggingSink()
     {
+        // If stop was not called, then what is still in the queue has to be dropped. The derived sink
+        // is already destroyed at this point, and so there is no processMessage left to call.
+        m_pImpl->queue.clear();
+        stop();
+
         delete m_pImpl;
     }
 
     void LoggingSink::enqueue(std::string const& message)
     {
-        if (m_pImpl->queue.enqueue(message))
-        {
-            {
-                std::lock_guard<std::mutex> lock(m_pImpl->mutex);
-                m_pImpl->pendingMessages = true;
-            }
-
-            m_pImpl->condition.notify_one();
-        }
-        // else queue is full!
+        m_pImpl->queue.enqueue(message);
     }
 
-    void LoggingSink::run(std::stop_token stoppingToken)
+    void LoggingSink::stop()
     {
-        while (!stoppingToken.stop_requested())
+        m_pImpl->queue.shutdown();
+
+        if (m_pImpl->jobThread.joinable())
         {
-            std::optional<std::string> messageOpt{ std::nullopt };
+            m_pImpl->jobThread.join();
+        }
+    }
 
-            do
-            {
-                messageOpt = m_pImpl->queue.dequeue();
-
-                if (messageOpt.has_value())
-                {
-                    processMessage(*messageOpt);
-                }
-            } while (messageOpt.has_value());
-
-            std::unique_lock<std::mutex> lock(m_pImpl->mutex);
-            m_pImpl->pendingMessages = false;
-            m_pImpl->condition.wait(lock, [&] { return m_pImpl->pendingMessages || stoppingToken.stop_requested(); });
+    void LoggingSink::run()
+    {
+        // Returns null only once the queue is both shutdown and empty, so everything enqueued before a stop is still processed.
+        while (auto message = m_pImpl->queue.dequeueWait())
+        {
+            processMessage(*message);
         }
     }
 }
