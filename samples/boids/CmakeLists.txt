@@ -17,7 +17,19 @@ target_include_directories(litl-samples-boids
 		"${CMAKE_CURRENT_SOURCE_DIR}/include"
 )
 
-target_link_libraries(litl-samples-boids PRIVATE litl-engine)
+if (LITL_BUILD_SHARED_ENGINE)
+	target_link_libraries(litl-samples-boids PRIVATE litl-engine-shared)
+
+	# Windows looks for DLLs next to the executable
+	add_custom_command(TARGET litl-samples-boids POST_BUILD
+		COMMAND ${CMAKE_COMMAND} -E copy_if_different
+		$<TARGET_FILE:litl-engine-shared>
+		$<TARGET_FILE_DIR:litl-samples-boids>
+	)
+else()
+	target_link_libraries(litl-samples-boids PRIVATE litl-engine)
+endif()
+
 target_compile_definitions(litl-samples-boids PRIVATE $<$<CONFIG:Debug>:DEBUG>)
 
 add_custom_command(TARGET litl-samples-boids POST_BUILD

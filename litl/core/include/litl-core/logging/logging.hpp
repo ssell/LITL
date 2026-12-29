@@ -109,7 +109,8 @@ namespace litl
 
     private:
 
-        static const std::array<std::string_view, 7> LogLevelNames;
+        // Defined here because formatMessage is a template, and so also used outside of the engine DLL. Data can not be used across DLLs without dllimport.
+        static constexpr std::array<std::string_view, 7> LogLevelNames{ "[CRITICAL] ", "[ERROR] ", "[WARNING] ", "[INFO] ", "[DEBUG] ", "[TRACE] ", "[?] " };
 
         template<typename... Args>
         static void formatMessage(LogLevel logLevel, Args&&... args)

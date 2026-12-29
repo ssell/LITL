@@ -101,8 +101,6 @@ namespace litl
         LogExitGuard logExitGuard;
     }
 
-    constinit const std::array<std::string_view, 7> Logger::LogLevelNames = { "[CRITICAL] ", "[ERROR] ", "[WARNING] ", "[INFO] ", "[DEBUG] ", "[TRACE] ", "[?] " };
-
     void Logger::initialize(char const* logName, bool consoleSink, bool fileSink)
     {
         std::unique_lock<std::shared_mutex> lock(processorMutex);
