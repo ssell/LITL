@@ -30,10 +30,20 @@ namespace litl
 
         ~StoredWrappedFunctions()
         {
+            destroyWrapper();
+        }
+
+        void destroyWrapper() noexcept
+        {
             if (destroyFunc != nullptr)
             {
                 (*destroyFunc)(storedSystemWrapper);
             }
+
+            setupFunc = nullptr;
+            prepareFunc = nullptr;
+            runFunc = nullptr;
+            destroyFunc = nullptr;
         }
     };
 
@@ -70,6 +80,15 @@ namespace litl
     SystemTypeId System::id() const noexcept
     {
         return m_pImpl->id;
+    }
+
+    void System::detach() noexcept
+    {
+        m_pImpl->functions.destroyWrapper();
+        m_pImpl->requiredComponentTypes.clear();
+        m_pImpl->excludedComponentTypes.clear();
+        m_pImpl->archetypes.clear();
+        m_attached = false;
     }
 
     void System::reset() noexcept

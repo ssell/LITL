@@ -56,6 +56,21 @@ namespace litl
         }
     }
 
+    void SystemManager::destroySystems() const noexcept
+    {
+        std::lock_guard<std::mutex> lock(m_pImpl->systemsMutex);
+
+        for (auto iter = m_pImpl->systems.rbegin(); iter != m_pImpl->systems.rend(); ++iter)
+        {
+            (*iter)->detach();
+        }
+
+        m_pImpl->systems.clear();
+        m_pImpl->newSystems.clear();
+        m_pImpl->systemMap.clear();
+        m_pImpl->schedules.fill({});
+    }
+
     void SystemManager::setup(ServiceProvider& services, std::shared_ptr<FrameCallbacks> callbacks) noexcept
     {
         m_pImpl->services = &services;

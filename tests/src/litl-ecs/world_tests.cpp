@@ -693,6 +693,90 @@ namespace litl::tests
 
         REQUIRE(setupService->wasSetup == true);
     } LITL_END_TEST_CASE
+
+    namespace DestroySystemsTest
+    {
+        struct HeldService
+        {
+            uint32_t setupCount{ 0u };
+        };
+
+        struct HoldingSystem
+        {
+            std::shared_ptr<HeldService> service{ nullptr };
+            static inline uint32_t aliveCount{ 0u };
+
+            HoldingSystem() { aliveCount++; }
+            ~HoldingSystem() { aliveCount--; }
+
+            void setup(ServiceProvider& services)
+            {
+                service = services.get<HeldService>();
+                service->setupCount++;
+            }
+
+            void prepare() {}
+            void update(SystemData const& data, Entity entity, Foo& foo) { foo.a++; }
+        };
+    }
+
+    LITL_TEST_CASE("Destroy Systems", "[ecs::system]")
+    {
+        using namespace DestroySystemsTest;
+
+        ServiceCollection collection{};
+        collection.addSingleton<HeldService>();
+        collection.addSingleton<JobScheduler>();
+
+        auto services = collection.build();
+        auto held = services->get<HeldService>();
+        const auto initialUseCount = held.use_count();
+
+        // Twice, as the same system has to be usable again by a later world.
+        for (auto i = 1u; i <= 2u; ++i)
+        {
+            World world;
+            world.setup((*services), std::make_shared<FrameCallbacks>());
+            world.getSystemCollection().addSystem<HoldingSystem>(SystemGroup::Update);
+
+            auto entity = world.createImmediate();
+            world.addComponentsImmediate(entity, Foo{ 0u });
+
+            world.finalize();
+            world.run(0.1f, 0.1f);
+
+            REQUIRE(HoldingSystem::aliveCount == 1u);
+            REQUIRE(held->setupCount == i);
+            REQUIRE(held.use_count() == (initialUseCount + 1));
+            REQUIRE(world.getComponent<Foo>(entity)->a == 1u);
+
+            world.destroySystems();
+
+            REQUIRE(HoldingSystem::aliveCount == 0u);
+            REQUIRE(held.use_count() == initialUseCount);
+
+            // Neither destroying again nor running without systems should do anything.
+            world.destroySystems();
+            world.run(0.1f, 0.1f);
+
+            REQUIRE(world.getComponent<Foo>(entity)->a == 1u);
+
+            world.destroyImmediate(entity);
+        }
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Destroy Systems Before Finalize", "[ecs::system]")
+    {
+        using namespace DestroySystemsTest;
+
+        World world;
+        world.getSystemCollection().addSystem<HoldingSystem>(SystemGroup::Update);
+        REQUIRE(HoldingSystem::aliveCount == 1u);
+
+        world.destroySystems();
+        REQUIRE(HoldingSystem::aliveCount == 0u);
+        REQUIRE(world.getSystemCollection().contains<HoldingSystem>() == false);
+    } LITL_END_TEST_CASE
 }
 
 LITL_REGISTER_TYPE_NAME(litl::tests::ComponentCtorDtorCallTest::CtorDtorTestComponent)

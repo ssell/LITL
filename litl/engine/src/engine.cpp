@@ -189,6 +189,13 @@ namespace litl
             m_pImpl->pSharedRenderManager->halt();
         }
 
+        if (m_pImpl->pSharedECSWorld != nullptr)
+        {
+            // First, as the destructors of user systems may still use any of the below.
+            logInfo("Shutdown Systems ...");
+            m_pImpl->pSharedECSWorld->destroySystems();
+        }
+
         if (m_pImpl->pSharedShadowManager != nullptr)
         {
             logInfo("Shutdown Shadow Manager ...");

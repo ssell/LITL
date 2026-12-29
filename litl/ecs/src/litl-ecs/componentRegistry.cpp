@@ -63,7 +63,7 @@ namespace litl
         const ComponentTypeId id = registry.nextId++;
         LITL_FATAL_ASSERT_MSG(id < ecs::constants::max_component_types, "Too many component types.");
 
-        // Never deleted. Archetypes use the descriptors to destroy their components, which may happen as late as during program exit.
+        // Never deleted, as each module (executable or DLL) and the archetypes keep pointers to it.
         auto const* descriptor = new ComponentDescriptor(name, id, stableId, size, alignment, build, move, destroy);
 
         registry.unstableIdLookup[id] = descriptor;

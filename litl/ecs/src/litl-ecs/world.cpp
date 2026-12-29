@@ -214,6 +214,12 @@ namespace litl
         LITL_FATAL_ASSERT_MSG((m_pImpl->jobScheduler != nullptr), "Failed to inject JobScheduler to World");
     }
 
+    void World::destroySystems() const noexcept
+    {
+        m_pImpl->systemManager.destroySystems();
+        m_pImpl->systemCollection.destroySystems();
+    }
+
     void World::finalize() const noexcept
     {
         if (m_pImpl->finalized)

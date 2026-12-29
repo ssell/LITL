@@ -86,6 +86,16 @@ namespace litl
         return true;
     }
 
+    void SystemCollection::destroySystems() const noexcept
+    {
+        for (auto iter = m_pImpl->trackedSystems.rbegin(); iter != m_pImpl->trackedSystems.rend(); ++iter)
+        {
+            iter->system->detach();
+        }
+
+        m_pImpl->trackedSystems.clear();
+    }
+
     bool SystemCollection::contains(System const* system) const noexcept
     {
         return m_pImpl->find(system) != nullptr;

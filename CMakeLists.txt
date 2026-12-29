@@ -10,7 +10,7 @@ include(FetchContent)
 option(LITL_BUILD_TESTS "Build Tests" ON)
 option(LITL_ENABLE_VULKAN "Enable Vulkan Renderer" ON)
 option(LITL_ENABLE_PLATFORM_GLFW "Enable GLFW Platform" ON)
-option(LITL_BUILD_SHARED_ENGINE "Also build the engine as a single DLL, and run the Boids sample against it (experimental)" OFF)
+option(LITL_BUILD_SHARED_ENGINE "Also build the engine as a single DLL, and Boids as a game module (experimental)" OFF)
 
 # ------------------------------------------------------------------------------------------
 # -- Compiler Setup
@@ -68,6 +68,7 @@ endif()
 
 if (LITL_BUILD_SHARED_ENGINE)
 	add_subdirectory(litl/engine-shared)
+	add_subdirectory(litl/module-host)
 endif()
 
 if (LITL_BUILD_TESTS)

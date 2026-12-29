@@ -365,6 +365,14 @@ namespace litl
         void run(float dt, float fixedStep);
 
         /// <summary>
+        /// Destroys all systems, and releases the services that they hold on to. No system runs after this.
+        /// 
+        /// Must be called before the program exits, on the main thread, and while no systems are running. Systems otherwise live until the static data
+        /// of the engine is destroyed. When the engine is a DLL, that is after the game module, which has the code of its systems, has already shut down.
+        /// </summary>
+        void destroySystems() const noexcept;
+
+        /// <summary>
         /// Retrieves the entity command buffer for the current thread.
         /// </summary>
         /// <returns></returns>

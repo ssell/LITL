@@ -62,6 +62,12 @@ namespace litl
         friend class World;
 
         bool build(World const* world);
+
+        /// <summary>
+        /// Destroys the systems that were added, but not yet handed over to the SystemManager by build.
+        /// </summary>
+        void destroySystems() const noexcept;
+
         void trackSystem(System* system, SystemGroup group, SystemExecutionPolicy execution, std::vector<SystemComponentInfo> const& componentInfo) const noexcept;
 
         struct Impl;

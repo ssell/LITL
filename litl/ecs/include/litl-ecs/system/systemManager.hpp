@@ -99,6 +99,11 @@ namespace litl
 
         void updateSystemArchetypes() const noexcept;
 
+        /// <summary>
+        /// Destroys all systems, in the opposite order of how they were added. Afterwards there is nothing left to run.
+        /// </summary>
+        void destroySystems() const noexcept;
+
         struct Impl;
         std::unique_ptr<Impl> m_pImpl;
 

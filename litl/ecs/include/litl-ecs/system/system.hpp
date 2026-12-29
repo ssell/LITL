@@ -126,7 +126,14 @@ namespace litl
 
     private:
 
+        friend class SystemCollection;
         friend class SystemManager;
+
+        /// <summary>
+        /// The opposite of attach: destroys the user system, along with everything it holds on to such as services.
+        /// This System itself stays, and can be attached to again.
+        /// </summary>
+        void detach() noexcept;
 
         /// <summary>
         /// Resets this system instance. Invoked when a SystemManager is shutting down.
