@@ -5,16 +5,16 @@
 
 namespace litl
 {
-    ComponentTypeId ComponentDescriptor::nextId() noexcept
+    ComponentDescriptor const* ComponentDescriptor::findOrCreate(
+        std::string_view name,
+        TypeId typeId,
+        size_t size,
+        size_t alignment,
+        ComponentBuildFunc build,
+        ComponentMoveFunc move,
+        ComponentDestroyFunc destroy) noexcept
     {
-        // Never assign id 0 to let it indicate an uninitialized component type id.
-        static ComponentTypeId NextId = 1;
-        return NextId++;
-    }
-
-    void ComponentDescriptor::track(ComponentDescriptor const* descriptor)
-    {
-        ComponentRegistry::track(descriptor);
+        return ComponentRegistry::findOrCreate(name, typeId, size, alignment, build, move, destroy);
     }
 
     StableComponentTypeId ComponentDescriptor::getStableId(std::string_view componentName) noexcept

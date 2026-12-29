@@ -63,6 +63,17 @@ namespace litl::tests
         REQUIRE(ComponentRegistry::findByStableId(barDescriptor->stableId) == barDescriptor);
     } LITL_END_TEST_CASE
 
+    // Another module (DLL) asks for a component with its own copy of the template, and so its own functions.
+    LITL_TEST_CASE("ComponentRegistry shares descriptors between modules", "[ecs::component]")
+    {
+        auto fooDescriptor = ComponentDescriptor::get<Foo>();
+
+        auto otherModuleDescriptor = ComponentRegistry::findOrCreate(type_name<Foo>(), type_id<Foo>(), sizeof(Foo), alignof(Foo),
+            [](void*) {}, [](void*, void*) {}, [](void*) {});
+
+        REQUIRE(otherModuleDescriptor == fooDescriptor);
+    } LITL_END_TEST_CASE
+
     LITL_TEST_CASE("ComponentData Sort", "[ecs::componentData]")
     {
         const auto fooId = getComponentTypeId<Foo>();

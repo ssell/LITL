@@ -3,6 +3,7 @@
 #include <mutex>
 #include <optional>
 
+#include "litl-core/assert.hpp"
 #include "litl-core/containers/flatHashMap.hpp"
 #include "litl-ecs/constants.hpp"
 #include "litl-ecs/component/componentRegistry.hpp"
@@ -13,8 +14,10 @@ namespace litl
     struct ComponentRegistryState
     {
         std::mutex mutex;
-        std::array<ComponentDescriptor const*, ecs::constants::max_component_types> unstableIdLookup;
+        std::array<ComponentDescriptor const*, ecs::constants::max_component_types> unstableIdLookup{};
+        std::array<TypeId, ecs::constants::max_component_types> typeIds{};
         FlatHashMap<StableComponentTypeId, ComponentTypeId> stableIdLookup;
+        ComponentTypeId nextId{ 1u };                // Never assign id 0 to let it indicate an uninitialized component type id.
     };
 
     namespace
@@ -28,25 +31,46 @@ namespace litl
         }
     }
 
-    void ComponentRegistry::track(ComponentDescriptor const* descriptor) noexcept
+    ComponentDescriptor const* ComponentRegistry::findOrCreate(
+        std::string_view name,
+        TypeId typeId,
+        size_t size,
+        size_t alignment,
+        ComponentBuildFunc build,
+        ComponentMoveFunc move,
+        ComponentDestroyFunc destroy) noexcept
     {
-        assert(descriptor->id < ecs::constants::max_component_types);
-
+        const StableComponentTypeId stableId = ComponentDescriptor::getStableId(name);
         auto& registry = instance();
 
+        std::lock_guard<std::mutex> lock(registry.mutex);
+
+        if (const auto existingId = registry.stableIdLookup.find(stableId); existingId.has_value())
         {
-            std::lock_guard<std::mutex> lock(registry.mutex);
+            auto const* existing = registry.unstableIdLookup[*existingId];
 
-            if (registry.unstableIdLookup[descriptor->id] == nullptr)
+            // The type differs if two components are registered with the same name.
+            // The layout differs if two modules each have their own version of a component, such as one that was not rebuilt.
+            if ((registry.typeIds[*existingId] != typeId) || (existing->size != size) || (existing->alignment != alignment))
             {
-                registry.unstableIdLookup[descriptor->id] = descriptor;
+                logCritical("The component name '", name, "' is used by two different types.");
+                LITL_FATAL_ASSERT_MSG(false, "Conflicting component registration.");
             }
 
-            if (!registry.stableIdLookup.find(descriptor->stableId).has_value())
-            {
-                registry.stableIdLookup.insert(descriptor->stableId, descriptor->id);
-            }
+            return existing;
         }
+
+        const ComponentTypeId id = registry.nextId++;
+        LITL_FATAL_ASSERT_MSG(id < ecs::constants::max_component_types, "Too many component types.");
+
+        // Never deleted. Archetypes use the descriptors to destroy their components, which may happen as late as during program exit.
+        auto const* descriptor = new ComponentDescriptor(name, id, stableId, size, alignment, build, move, destroy);
+
+        registry.unstableIdLookup[id] = descriptor;
+        registry.typeIds[id] = typeId;
+        registry.stableIdLookup.insert(stableId, id);
+
+        return descriptor;
     }
 
     ComponentDescriptor const* ComponentRegistry::find(ComponentTypeId id) noexcept

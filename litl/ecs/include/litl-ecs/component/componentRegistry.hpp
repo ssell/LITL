@@ -13,7 +13,19 @@ namespace litl
     {
     public:
 
-        static void track(ComponentDescriptor const* descriptor) noexcept;
+        /// <summary>
+        /// Returns the descriptor registered with the name, and creates it if there is none yet.
+        /// It is a fatal error if the name is already used by a different component type.
+        /// </summary>
+        static ComponentDescriptor const* findOrCreate(
+            std::string_view name,
+            TypeId typeId,
+            size_t size,
+            size_t alignment,
+            ComponentBuildFunc build,
+            ComponentMoveFunc move,
+            ComponentDestroyFunc destroy) noexcept;
+
         static ComponentDescriptor const* find(ComponentTypeId unstableId) noexcept;
         static ComponentDescriptor const* findByStableId(StableComponentTypeId stableId) noexcept;
 

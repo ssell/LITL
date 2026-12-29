@@ -29,6 +29,16 @@ namespace litl::tests
         REQUIRE(fooId != barId);
     } LITL_END_TEST_CASE
 
+    LITL_TEST_CASE("Type IDs are shared between modules", "[core::types]")
+    {
+        // Another module (DLL) has its own copy of type_id, but asks with the same key.
+        REQUIRE(find_or_create_type_id__(type_key__<Foo>()) == type_id<Foo>());
+        REQUIRE(find_or_create_type_id__(type_key__<Bar>()) == type_id<Bar>());
+
+        STATIC_REQUIRE(type_key__<Foo>() != type_key__<Bar>());
+        STATIC_REQUIRE(type_key__<Foo>() != type_key__<Foo const>());
+    } LITL_END_TEST_CASE
+
     LITL_TEST_CASE("Type Names", "[core::types]")
     {
         const auto expectedFooName = "litl::tests::Foo";

@@ -1,7 +1,6 @@
 #ifndef LITL_CORE_TYPES_H__
 #define LITL_CORE_TYPES_H__
 
-#include <atomic>
 #include <cstdint>
 #include <string_view>
 
@@ -21,17 +20,36 @@ namespace litl
     /// </summary>
     using TypeId = uint32_t;
 
-    TypeId next_type_id__() noexcept;
+    /// <summary>
+    /// Returns the TypeId that belongs to the key, and creates it if this is the first time the key is seen.
+    /// </summary>
+    TypeId find_or_create_type_id__(std::string_view typeKey) noexcept;
+
+    /// <summary>
+    /// A string that is unique to the type, and the same in every module (executable or DLL). Not meant to be read by people.
+    /// It is the decorated name of this function, which includes T. Unlike type_name, the type does not have to be registered.
+    /// </summary>
+    template<typename T>
+    constexpr std::string_view type_key__() noexcept
+    {
+#if defined(_MSC_VER)
+        return __FUNCDNAME__;           // Also differs for types with the same name in the anonymous namespaces of different files. __FUNCSIG__ does not.
+#else
+        return __PRETTY_FUNCTION__;
+#endif
+    }
 
     /// <summary>
     /// Retrieve the TypeId for the type.
+    /// 
+    /// Each module has its own copy of the static below, so it can only be a cache. The ids themselves are handed out by the engine.
     /// </summary>
     /// <typeparam name="T"></typeparam>
     /// <returns></returns>
     template<typename T>
     TypeId type_id() noexcept
     {
-        static const TypeId id = next_type_id__();
+        static const TypeId id = find_or_create_type_id__(type_key__<T>());
         return id;
     }
 

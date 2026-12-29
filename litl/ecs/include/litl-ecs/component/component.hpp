@@ -57,21 +57,18 @@ namespace litl
         template<ValidComponentType T>
         static ComponentDescriptor const* get() noexcept
         {
-            // Use a static descriptor that is different for each specialization of this template.
-            // This ensures a stable pointer to the descriptor that exists for the lifetime of the application.
-            static ComponentDescriptor descriptor(
+            // The descriptor itself is owned by the engine, so that there is only one per component type. The static is a cache,
+            // as each module (executable or DLL) has its own copy of it. The descriptor exists for the lifetime of the application.
+            static ComponentDescriptor const* const descriptor = findOrCreate(
                 type_name<T>(),
-                nextId(),
-                getStableId<T>(),
+                type_id<T>(),
                 sizeof(T),
                 alignof(T),
                 [](void* to) { new (to) T(); },                                                     // allocate into the pre-existing buffer location being pointed to
                 [](void* from, void* to) { new (to) T(std::move(*reinterpret_cast<T*>(from))); },   // move into the other specified location
                 [](void* ptr) { reinterpret_cast<T*>(ptr)->~T(); });                                // invoke the destructor for T 
 
-            track(&descriptor);
-
-            return &descriptor;
+            return descriptor;
         }
 
         static ComponentDescriptor const* get(ComponentTypeId componentTypeId) noexcept;
@@ -86,8 +83,14 @@ namespace litl
 
     private:
 
-        static ComponentTypeId nextId() noexcept;
-        static void track(ComponentDescriptor const* descriptor);
+        static ComponentDescriptor const* findOrCreate(
+            std::string_view name,
+            TypeId typeId,
+            size_t size,
+            size_t alignment,
+            ComponentBuildFunc build,
+            ComponentMoveFunc move,
+            ComponentDestroyFunc destroy) noexcept;
     };
 
     template<ValidComponentType ComponentType>
