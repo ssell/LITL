@@ -150,7 +150,7 @@ namespace litl::tests
         REQUIRE(texture != nullptr);
 
         const auto& textureDescriptor = texture->getDataDescriptor();
-        REQUIRE(textureDescriptor.format == DataFormat::RGBA32_SFloat);
+        REQUIRE(textureDescriptor.format == DataFormat::RGBA8_SRGB);
         REQUIRE(textureDescriptor.width == 3);
         REQUIRE(textureDescriptor.height == 3);
         REQUIRE(textureDescriptor.depth == 1);
@@ -165,18 +165,18 @@ namespace litl::tests
         const auto textureLevels = texture->getTextureLevels();
         REQUIRE(textureLevels.size() == 2);
         REQUIRE(textureLevels[0].byteOffset == 0);
-        REQUIRE(textureLevels[0].byteSize == 144);                      // 9 pixels * 4 channels * 4 bytes per channel
+        REQUIRE(textureLevels[0].byteSize == 36);                       // 9 pixels * 4 channels * 1 byte per channel
         REQUIRE(textureLevels[0].width == 3);
         REQUIRE(textureLevels[0].height == 3);
         REQUIRE(textureLevels[0].depth == 1);
-        REQUIRE(textureLevels[1].byteOffset == 144);                    // Start when previous level ended
-        REQUIRE(textureLevels[1].byteSize == 16);                       // 1 pixel * 4 channels * 4 bytes per channel
+        REQUIRE(textureLevels[1].byteOffset == 36);                     // Start when previous level ended
+        REQUIRE(textureLevels[1].byteSize == 4);                        // 1 pixel * 4 channels * 1 byte per channel
         REQUIRE(textureLevels[1].width == 1);
         REQUIRE(textureLevels[1].height == 1);
         REQUIRE(textureLevels[1].depth == 1);
 
         // The texture runs through our import pipeline (so PngImporter) which has its own byte-level tests that we do not need to duplicate here.
-        REQUIRE(texture->getPixelBytes().size() == 160);
+        REQUIRE(texture->getPixelBytes().size() == 40);
 
         // ---------------------------------------------------------------------------------
         // Material Test
@@ -345,5 +345,71 @@ namespace litl::tests
         auto const* none = getMaterial(data, 5u);
         REQUIRE(none != nullptr);
         REQUIRE(getPropertyValue<color>(none, "emissiveColor", colors::White) == color{ 0.0f, 0.0f, 0.0f, 1.0f });
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Import GLB Images In Parallel", "[import::glb]")
+    {
+        const auto png = File(std::string_view{ "assets/textures/test_png.png" }).readAllBytes();
+        REQUIRE(png.has_value() == true);
+
+        constexpr uint32_t imageCount = 32u;
+        constexpr uint32_t brokenImage = 5u;        // Fails to decode
+        constexpr uint32_t unsupportedImage = 9u;   // Never requested
+
+        std::string images;
+        std::string textures;
+        std::string materials;
+
+        // Every third image is a normal map, so the transfer function shows whether an item is in the right place.
+        for (uint32_t i = 0u; i < imageCount; ++i)
+        {
+            const std::string_view separator = (i == 0u) ? "" : ",";
+            images += std::format(R"({}{{ "name": "image{}", "bufferView": {}, "mimeType": "{}" }})", separator, i, (i == brokenImage) ? 1 : 0, (i == unsupportedImage) ? "image/webp" : "image/png");
+            textures += std::format(R"({}{{ "source": {} }})", separator, i);
+            materials += std::format(R"({}{{ "{}": {{ "index": {} }} }})", separator, ((i % 3u) == 0u) ? "normalTexture" : "emissiveTexture", i);
+        }
+
+        // The broken image is the first bytes of the PNG.
+        const std::string json = std::format(R"({{ "asset": {{ "version": "2.0" }}, "buffers": [{{ "byteLength": {0} }}], "bufferViews": [{{ "buffer": 0, "byteLength": {0} }}, {{ "buffer": 0, "byteLength": 16 }}],
+            "images": [{1}], "textures": [{2}], "materials": [{3}] }})", png->size(), images, textures, materials);
+
+        const auto glb = buildGlb(json, std::vector<std::byte>(png->begin(), png->end()));
+
+        import::ImportService importer{};
+        import::ImportedData data{};
+        const import::Result result = importer.importForMemory(import::ImportSourceType::ModelGlb, "assets/models/many.glb", glb, {}, {}, data, true);
+
+        // The model still imports without the bad images.
+        constexpr uint32_t textureCount = imageCount - 2u;
+        REQUIRE(result.success == true);
+        REQUIRE(data.items.size() == 1u + textureCount + imageCount);       // model, textures, materials
+
+        uint32_t itemIndex = 1u;
+
+        for (uint32_t i = 0u; i < imageCount; ++i)
+        {
+            if ((i == brokenImage) || (i == unsupportedImage))
+            {
+                continue;
+            }
+
+            auto* texture = data.items[itemIndex++].getDataPtr<import::TextureImportResult>();
+            REQUIRE(texture != nullptr);
+            REQUIRE(texture->intermediateTexture != nullptr);
+            REQUIRE(texture->intermediateTexture->validate() == true);
+            REQUIRE(texture->intermediateTexture->getDataDescriptor().transfer == (((i % 3u) == 0u) ? TransferFunction::Linear : TransferFunction::SRGB));
+        }
+
+        // Each material is linked to the texture of its own image.
+        auto* model = data.items[0].getDataPtr<import::ModelImportResult>();
+        REQUIRE(model != nullptr);
+        REQUIRE(model->textureLinks.size() == textureCount);
+
+        for (const auto& link : model->textureLinks)
+        {
+            const uint32_t image = link.materialItemIndex - (1u + textureCount);
+            const uint32_t skippedImages = ((image > brokenImage) ? 1u : 0u) + ((image > unsupportedImage) ? 1u : 0u);
+            REQUIRE(link.textureItemIndex == 1u + image - skippedImages);
+        }
     } LITL_END_TEST_CASE
 }

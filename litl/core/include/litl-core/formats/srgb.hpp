@@ -2,6 +2,7 @@
 #define LITL_CORE_FORMATS_SRGB_H__
 
 #include <array>
+#include <cstdint>
 
 #include "litl-core/math/types/color.hpp"
 #include "litl-core/formats/transferFunction.hpp"
@@ -28,6 +29,12 @@ namespace litl
     /// See: https://en.wikipedia.org/wiki/SRGB
     /// </summary>
     [[nodiscard]] float linearFloatToSRGBFloat(float c) noexcept;
+
+    /// <summary>
+    /// Converts a single linear component to a sRGB encoded byte. Values outside of [0, 1] are clamped.
+    /// Uses a pre-calculated table so it is suited for converting entire images. It is the exact inverse of getSRGBByteToLinearFloatTable.
+    /// </summary>
+    [[nodiscard]] uint8_t linearFloatToSRGBByte(float c) noexcept;
 
     /// <summary>
     /// Converts a single sRGB gamma encoded float to a linear float.

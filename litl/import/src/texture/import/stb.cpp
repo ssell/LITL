@@ -23,9 +23,9 @@ namespace litl::import
             auto* textureResult = dataItem.getDataPtr<TextureImportResult>();
             textureResult->intermediateTexture = std::make_shared<TextureIntermediateData>();
             auto& textureDataDescriptor = textureResult->intermediateTexture->getDataDescriptorWriteRef();
-            auto& texturePixelData = textureResult->intermediateTexture->getPixelBytesWriteRef();
 
-            textureDataDescriptor.format = DataFormat::RGBA32_SFloat;
+            // Keep the 8-bit precision of the source. Sampling a SRGB format decodes to linear, so the shaders receive the same values as if stored as linear floats.
+            textureDataDescriptor.format = (settings.texture.transfer == TransferFunction::SRGB) ? DataFormat::RGBA8_SRGB : DataFormat::RGBA8_UNorm;
             textureDataDescriptor.transfer = settings.texture.transfer;
             textureDataDescriptor.width = width;
             textureDataDescriptor.height = height;
@@ -36,7 +36,7 @@ namespace litl::import
             textureDataDescriptor.alphaPremultiplied = false;
             textureDataDescriptor.mipmaps = settings.texture.mipmaps;
 
-            if (!textureResult->intermediateTexture->store8BitPixelsAsFloat(std::span<std::byte const>{data, (width* height * 4)}))        // 4 components forced to RGBA
+            if (!textureResult->intermediateTexture->store8BitPixels(std::span<std::byte const>{data, (width* height * 4)}))        // 4 components forced to RGBA
             {
                 return false;
             }

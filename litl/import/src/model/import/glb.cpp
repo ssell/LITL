@@ -1,6 +1,7 @@
 #include <array>
 #include <cgltf.h>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -493,10 +494,9 @@ namespace litl::import
         }
 
         /// <summary>
-        /// Creates the texture item for the ImportedData, adds it to the model, and converts the cgltf texture to our intermediate format.
-        /// Returns the ImportedData::items index of the texture if successful. Returns constants::uint32_null_index on failure.
+        /// Creates the request to import the image to our intermediate format. Returns std::nullopt if the image is not supported or has no data.
         /// </summary>
-        [[nodiscard]] uint32_t createTextureDataItem(cgltf_image const& glImage, ModelImportResult* modelImportResult, ImportedData& importedData, ImportContext const& context, TextureImportSettings const& textureImportSettings) noexcept
+        [[nodiscard]] std::optional<EmbeddedImportRequest> createImageImportRequest(cgltf_image const& glImage, ImportContext const& context, TextureImportSettings const& textureImportSettings) noexcept
         {
             const auto imageName = nameOr(glImage.name, "Image");
             const auto mimeType = nameOr(glImage.mime_type, "UNKNOWN");
@@ -505,28 +505,25 @@ namespace litl::import
             if (sourceType == ImportSourceType::Unknown)
             {
                 logWarning("GLB image '", imageName, "' in model '", context.location, "' has an unsupported mime type of '", mimeType, "'. Skipping.");
-                return constants::uint32_null_index;
+                return std::nullopt;
             }
 
             if ((glImage.buffer_view == nullptr) || (glImage.buffer_view->buffer == nullptr) || (glImage.buffer_view->buffer->data == nullptr) || (glImage.buffer_view->buffer->size == 0))
             {
                 logWarning("GLB image '", imageName, "' in model '", context.location, "' has a missing or empty buffer. Skipping.");
-                return constants::uint32_null_index;
+                return std::nullopt;
             }
 
-            ImportSettings importSettings = context.settings;
-            importSettings.texture = textureImportSettings;
+            EmbeddedImportRequest request{
+                .sourceType = sourceType,
+                .name = imageName,
+                .sourceBytes = { reinterpret_cast<std::byte const*>(cgltf_buffer_view_data(glImage.buffer_view)), glImage.buffer_view->size },
+                .settings = context.settings
+            };
 
-            const std::span<std::byte const> imageBytes{ reinterpret_cast<std::byte const*>(cgltf_buffer_view_data(glImage.buffer_view)), glImage.buffer_view->size };
-            const auto textureDataItemIndex = context.embeddedImporter.importEmbedded(sourceType, imageName, imageBytes, importSettings);
+            request.settings.texture = textureImportSettings;
 
-            if (!textureDataItemIndex.has_value())
-            {
-                logError("GLB image '", imageName, "' in model '", context.location, "' failed to be imported.");
-                return constants::uint32_null_index;
-            }
-
-            return textureDataItemIndex.value();
+            return request;
         }
 
         [[nodiscard]] TextureImportSettings determineImportSettingsForImage(cgltf_material const* materials, cgltf_size materialsCount, cgltf_image const* image) noexcept
@@ -646,10 +643,37 @@ namespace litl::import
         // Reminder: gltf images = raw image (png, etc.), textures = image+sampler.
         std::vector<uint32_t> glImageIndexToModelTextureIndex(data->images_count, constants::uint32_null_index);
 
+        // Gather all of the images first so that they can be decoded in parallel, as this is where the majority of the import time is spent.
+        std::vector<EmbeddedImportRequest> imageRequests;
+        std::vector<cgltf_size> imageRequestSources;            // the glTF image index for each request
+        imageRequests.reserve(data->images_count);
+        imageRequestSources.reserve(data->images_count);
+
         for (cgltf_size imgIdx = 0; imgIdx < data->images_count; ++imgIdx)
         {
             const auto textureImportSettings = determineImportSettingsForImage(data->materials, data->materials_count, &data->images[imgIdx]);
-            glImageIndexToModelTextureIndex[imgIdx] = createTextureDataItem(data->images[imgIdx], modelImportResult, importedData, context, textureImportSettings);
+            const auto imageRequest = createImageImportRequest(data->images[imgIdx], context, textureImportSettings);
+
+            if (imageRequest.has_value())
+            {
+                imageRequests.push_back(*imageRequest);
+                imageRequestSources.push_back(imgIdx);
+            }
+        }
+
+        // Space for these was reserved above, so modelImportResult remains valid.
+        const auto textureDataItemIndices = context.embeddedImporter.importEmbedded(imageRequests);
+
+        for (size_t i = 0ull; i < textureDataItemIndices.size(); ++i)
+        {
+            if (textureDataItemIndices[i].has_value())
+            {
+                glImageIndexToModelTextureIndex[imageRequestSources[i]] = *textureDataItemIndices[i];
+            }
+            else
+            {
+                logError("GLB image '", imageRequests[i].name, "' in model '", context.location, "' failed to be imported.");
+            }
         }
 
         // ---------------------------------------------------------------------------------

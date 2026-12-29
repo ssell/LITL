@@ -44,6 +44,10 @@ target_include_directories(litl-core
 		"${CMAKE_SOURCE_DIR}/deps/xxHash"
 )
 
+# Texture and model import dominates load times in Debug
+litl_optimize_in_debug(
+	"src/litl-core/formats/srgb.cpp")
+
 target_compile_features(litl-core PUBLIC cxx_std_23)
 
 if (MSVC)

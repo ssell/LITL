@@ -2,8 +2,6 @@
 #include <cstring>
 
 #include "tests.hpp"
-#include "litl-core/math/types/color.hpp"
-#include "litl-core/formats/srgb.hpp"
 #include "litl-import/importService.hpp"
 #include "litl-import/texture/intermediate/litlbtex.hpp"
 #include "litl-import/texture/intermediate/textureIntermediateData.hpp"
@@ -24,26 +22,6 @@ namespace litl::tests
             0x00, 0xFF, 0x00, 0xFF,     0x7F, 0x7F, 0x7F, 0xFF,     0x00, 0xFF, 0x00, 0xFF,
             0x7F, 0x7F, 0x7F, 0xFF,     0x00, 0x00, 0xFF, 0xFF,     0x00, 0x00, 0xFF, 0xFF
         };
-
-        // Convert the raw TGA byte array to an array of sRGB colors.
-        static const std::array<color, 9> expectedSRGBColorArray = []() {
-            std::array<color, 9> colorArray{};
-
-            const auto& linearTable = getByteToLinearFloatTable();
-            const auto& srgbTable = getSRGBByteToLinearFloatTable();
-
-            for (auto i = 0; i < 9; ++i)
-            {
-                colorArray[i] = color{
-                    srgbTable[expectedTgaByteArray[(i * 4) + 0]],
-                    srgbTable[expectedTgaByteArray[(i * 4) + 1]],
-                    srgbTable[expectedTgaByteArray[(i * 4) + 2]],
-                    linearTable[expectedTgaByteArray[(i * 4) + 3]]
-                };
-            }
-
-            return colorArray;
-        }();
 
         const File source(s_testTgaSourceLocation);
         const auto sourceBytes = source.readAllBytes();
@@ -76,7 +54,7 @@ namespace litl::tests
 
         auto& textureDataDescriptor = textureResult->intermediateTexture->getDataDescriptor();
 
-        REQUIRE(textureDataDescriptor.format == DataFormat::RGBA32_SFloat);
+        REQUIRE(textureDataDescriptor.format == DataFormat::RGBA8_SRGB);
         REQUIRE(textureDataDescriptor.width == 3u);
         REQUIRE(textureDataDescriptor.height == 3u);
         REQUIRE(textureDataDescriptor.depth == 1u);
@@ -89,14 +67,9 @@ namespace litl::tests
 
         auto texturePixelBytes = textureResult->intermediateTexture->getPixelBytes();
 
-        REQUIRE(texturePixelBytes.size_bytes() == (expectedSRGBColorArray.size() * sizeof(color)));
-
-        auto texturePixelColors = std::span<color const>(reinterpret_cast<color const*>(texturePixelBytes.data()), expectedSRGBColorArray.size());
-
-        for (uint32_t i = 0u; i < 9u; ++i)
-        {
-            REQUIRE(texturePixelColors[i] == expectedSRGBColorArray[i]);
-        }
+        // The bytes are stored exactly as they are in the source image. The sRGB decode is left to the GPU.
+        REQUIRE(texturePixelBytes.size_bytes() == expectedTgaByteArray.size());
+        REQUIRE(std::memcmp(texturePixelBytes.data(), expectedTgaByteArray.data(), expectedTgaByteArray.size()) == 0);
 
         auto textureLevels = textureResult->intermediateTexture->getTextureLevels();
 

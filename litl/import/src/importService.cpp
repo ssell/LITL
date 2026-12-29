@@ -1,5 +1,9 @@
+#include <algorithm>
+#include <atomic>
 #include <format>
+#include <iterator>
 #include <memory>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -47,10 +51,74 @@ namespace litl::import
         ImporterRegistry& importerRegistry;
         ImportedData& importedData;
 
-        std::optional<uint32_t> importEmbedded(ImportSourceType sourceType, std::string_view name, std::span<std::byte const> sourceBytes, ImportSettings const& settings) const noexcept override
+        std::vector<std::optional<uint32_t>> importEmbedded(std::span<EmbeddedImportRequest const> requests) const noexcept override
         {
-            // Only certan types are allowed for embedded importing. This is to avoid multi-nested importes.
-            switch (sourceType)
+            // Each request is imported into its own ImportedData, so that the threads share nothing but the (read-only) registry.
+            struct EmbeddedImport
+            {
+                ImportedData data;
+                bool success{ false };
+            };
+
+            std::vector<EmbeddedImport> imports(requests.size());
+            std::atomic<size_t> nextRequest{ 0ull };
+
+            const auto processRequests = [&]() noexcept
+            {
+                for (size_t i = nextRequest.fetch_add(1ull); i < requests.size(); i = nextRequest.fetch_add(1ull))
+                {
+                    imports[i].success = importRequest(requests[i], imports[i].data);
+                }
+            };
+
+            {
+                // These are short-lived threads instead of TaskThreadPool tasks as we are most likely already running on one of the pool workers.
+                // Waiting on the pool from within one of its own workers would deadlock once every worker is doing so.
+                const size_t threadCount = std::min(requests.size(), getMaxImportThreads());
+                std::vector<std::jthread> helperThreads;
+
+                for (size_t i = 1ull; i < threadCount; ++i)
+                {
+                    helperThreads.emplace_back(processRequests);
+                }
+
+                processRequests();
+            }
+
+            std::vector<std::optional<uint32_t>> itemIndices(requests.size(), std::nullopt);
+
+            for (size_t i = 0ull; i < imports.size(); ++i)
+            {
+                auto& items = imports[i].data.items;
+
+                if (imports[i].success && !items.empty())
+                {
+                    itemIndices[i] = static_cast<uint32_t>(importedData.items.size());
+                    importedData.items.insert(importedData.items.end(), std::make_move_iterator(items.begin()), std::make_move_iterator(items.end()));
+                }
+            }
+
+            return itemIndices;
+        }
+
+    private:
+
+        /// <summary>
+        /// The most threads, including the calling one, that are used for a set of embedded imports.
+        /// Half of the logical cores leaves room for the main thread and the other workers. Each thread also holds a full decoded image, so this is capped.
+        /// </summary>
+        [[nodiscard]] static size_t getMaxImportThreads() noexcept
+        {
+            return std::clamp(static_cast<size_t>(std::thread::hardware_concurrency()) / 2ull, size_t{ 1 }, size_t{ 8 });
+        }
+
+        /// <summary>
+        /// Imports a single request. This is called from multiple threads at once.
+        /// </summary>
+        [[nodiscard]] bool importRequest(EmbeddedImportRequest const& request, ImportedData& requestData) const noexcept
+        {
+            // Only certain types are allowed for embedded importing. This is to avoid multi-nested imports.
+            switch (request.sourceType)
             {
                 // Explicitly allowed
             case ImportSourceType::TextureBmp:
@@ -62,35 +130,34 @@ namespace litl::import
 
                 // Everything else rejected
             default:
-                logError("Requested to perform embedded import of restricted type '", static_cast<uint32_t>(sourceType), "' which does not allow embedded import.");
-                return std::nullopt;
+                logError("Requested to perform embedded import of restricted type '", static_cast<uint32_t>(request.sourceType), "' which does not allow embedded import.");
+                return false;
             }
 
-            auto importer = importerRegistry.create(sourceType);
+            auto importer = importerRegistry.create(request.sourceType);
 
             if (importer == nullptr)
             {
-                logError("Failed to retrieve importer of type '", static_cast<uint32_t>(sourceType), "' for embedded import service.");
-                return std::nullopt;
+                logError("Failed to retrieve importer of type '", static_cast<uint32_t>(request.sourceType), "' for embedded import service.");
+                return false;
             }
 
             const ImportContext context{
-                .location = name,
-                .settings = settings,
+                .location = request.name,
+                .settings = request.settings,
                 .companions = {},
                 .embeddedImporter = *this
             };
 
-            const uint32_t importedItemIndex = static_cast<uint32_t>(importedData.items.size());
-            const Result embeddedImportResult = importer->import(context, sourceBytes, importedData);
+            const Result embeddedImportResult = importer->import(context, request.sourceBytes, requestData);
 
             if (!embeddedImportResult.success)
             {
-                logError("Embedded import of type '", static_cast<uint32_t>(sourceType), "' failed with code ", static_cast<uint32_t>(embeddedImportResult.error), " and message '", embeddedImportResult.message, "'");
-                return std::nullopt;
+                logError("Embedded import of type '", static_cast<uint32_t>(request.sourceType), "' failed with code ", static_cast<uint32_t>(embeddedImportResult.error), " and message '", embeddedImportResult.message, "'");
+                return false;
             }
 
-            return importedItemIndex;
+            return true;
         }
     };
 

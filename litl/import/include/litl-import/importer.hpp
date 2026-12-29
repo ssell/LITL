@@ -4,6 +4,7 @@
 #include <array>
 #include <concepts>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -16,10 +17,28 @@
 
 namespace litl::import
 {
+    /// <summary>
+    /// A file, such as an image, that is embedded within the file being imported. The name and bytes must outlive the import.
+    /// </summary>
+    struct EmbeddedImportRequest final
+    {
+        ImportSourceType sourceType{ ImportSourceType::Unknown };
+        std::string_view name;
+        std::span<std::byte const> sourceBytes;
+        ImportSettings settings;
+    };
+
     class EmbeddedImporter
     {
     public:
-        virtual std::optional<uint32_t> importEmbedded(ImportSourceType sourceType, std::string_view name, std::span<std::byte const> sourceBytes, ImportSettings const& settings) const noexcept = 0;
+
+        /// <summary>
+        /// Imports all of the requests, in parallel, and appends the results to the ImportedData in the same order as the requests.
+        /// Returns the ImportedData::items index for each request, or std::nullopt for each one that failed.
+        /// 
+        /// Blocks until all are complete. As this appends to ImportedData::items, any pointers into it are invalidated unless there is reserved space.
+        /// </summary>
+        [[nodiscard]] virtual std::vector<std::optional<uint32_t>> importEmbedded(std::span<EmbeddedImportRequest const> requests) const noexcept = 0;
     };
 
     struct ImportContext final

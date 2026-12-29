@@ -79,14 +79,12 @@ namespace litl::import
         [[nodiscard]] std::span<std::byte const> getPixelBytes() const noexcept;
 
         /// <summary>
-        /// Given a span of four-component pixels stored as 8-bit components, converts and stores them as four-component float pixels.
-        /// Note that if the descriptor has a transfer value of SRGB, then the incoming bytes will be converted to linear from sRGB gamma space.
+        /// Stores a span of four-component pixels with 8-bit components as the first level, without converting them.
+        /// The descriptor must have a format of either RGBA8_UNorm or RGBA8_SRGB.
         /// 
-        /// This will also populate the texture levels and size the pixel buffer accordingly if mipmaps are enabled in the data descriptor.
-        /// However, it will not generate mipmaps and pixel bytes beyond the end of the first level (index 0) will be left at 0. The user
-        /// is responsible for calling generateMipMaps to populate the rest of the pixel buffer.
+        /// This also populates the texture levels and, if mipmaps are enabled in the data descriptor, generates them.
         /// </summary>
-        [[nodiscard]] bool store8BitPixelsAsFloat(std::span<std::byte const> pixelBytes) noexcept;
+        [[nodiscard]] bool store8BitPixels(std::span<std::byte const> pixelBytes) noexcept;
 
         /// <summary>
         /// Returns true if the descriptor and pixels are valid.
@@ -104,6 +102,8 @@ namespace litl::import
         /// Generates mipmaps from the first level of pixel data.
         /// Expects the internal levels and pixels arrays to already be sized/ready to receive the mipmap data.
         /// If mipmaps are disabled in the texture descriptor then no action is performed and true is returned.
+        /// 
+        /// Supports RGBA8_UNorm, RGBA8_SRGB, and RGBA32_SFloat. All formats are filtered as linear floats, and the 8-bit ones are only rounded when stored.
         /// </summary>
         [[nodiscard]] bool generateMipMaps() noexcept;
 

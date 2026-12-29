@@ -1,5 +1,7 @@
 #include <array>
+#include <cstring>
 #include <memory>
+#include <vector>
 
 #include "litl-core/formats/srgb.hpp"
 #include "litl-core/math/textureUtils.hpp"
@@ -11,6 +13,91 @@ namespace litl::import
     namespace
     {
         static constexpr size_t ComponentCount = 4;         // RGBA
+        static constexpr size_t AlphaComponent = 3;
+
+        [[nodiscard]] constexpr bool is8BitFormat(DataFormat format) noexcept
+        {
+            return (format == DataFormat::RGBA8_UNorm) || (format == DataFormat::RGBA8_SRGB);
+        }
+
+        /// <summary>
+        /// Fills the destination level by averaging each 2x2 block of the source level.
+        /// The loader returns the linear value of the source component at the provided index (from the start of the source level).
+        /// </summary>
+        template<typename LoadComponent>
+        void downsampleLevel(TextureLevel const& src, TextureLevel const& dst, LoadComponent const& loadComponent, float* dstPixels) noexcept
+        {
+            for (uint32_t y = 0u; y < dst.height; ++y)
+            {
+                // Clamp handles odd source extents (e.g. 5 -> 2) and the 1-pixel-wide tail of non-square chains.
+                const size_t sy0 = litl::min(y * 2u, src.height - 1u);
+                const size_t sy1 = litl::min(y * 2u + 1u, src.height - 1u);
+
+                for (uint32_t x = 0u; x < dst.width; ++x)
+                {
+                    const size_t sx0 = litl::min(x * 2u, src.width - 1u);
+                    const size_t sx1 = litl::min(x * 2u + 1u, src.width - 1u);
+
+                    const size_t p00 = (sy0 * src.width + sx0) * ComponentCount;
+                    const size_t p10 = (sy0 * src.width + sx1) * ComponentCount;
+                    const size_t p01 = (sy1 * src.width + sx0) * ComponentCount;
+                    const size_t p11 = (sy1 * src.width + sx1) * ComponentCount;
+
+                    float* const out = dstPixels + ((static_cast<size_t>(y) * dst.width + x) * ComponentCount);
+
+                    for (size_t c = 0ull; c < ComponentCount; ++c)
+                    {
+                        out[c] = (loadComponent(p00 + c) + loadComponent(p10 + c) + loadComponent(p01 + c) + loadComponent(p11 + c)) * 0.25f;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Generates the mip chain of an 8-bit texture. Each level is filtered from the unrounded floats of the previous one, so that rounding does not accumulate.
+        /// </summary>
+        void generate8BitMipMaps(std::span<TextureLevel const> levels, std::span<std::byte> pixels, bool isSRGB) noexcept
+        {
+            const auto& colorTable = getByteToFloatTable(isSRGB ? TransferFunction::SRGB : TransferFunction::Linear);
+            const auto& alphaTable = getByteToLinearFloatTable();       // alpha is always linear
+
+            std::vector<float> previous;
+            std::vector<float> current;
+
+            for (size_t level = 1ull; level < levels.size(); ++level)
+            {
+                TextureLevel const& src = levels[level - 1ull];
+                TextureLevel const& dst = levels[level];
+
+                current.resize(dst.byteSize);                           // one byte per component
+
+                if (level == 1ull)
+                {
+                    std::byte const* const srcPixels = pixels.data() + src.byteOffset;
+
+                    downsampleLevel(src, dst, [&](size_t i) noexcept
+                        {
+                            auto const& table = ((i % ComponentCount) == AlphaComponent) ? alphaTable : colorTable;
+                            return table[static_cast<uint8_t>(srcPixels[i])];
+                        }, current.data());
+                }
+                else
+                {
+                    float const* const srcPixels = previous.data();
+                    downsampleLevel(src, dst, [srcPixels](size_t i) noexcept { return srcPixels[i]; }, current.data());
+                }
+
+                std::byte* const dstPixels = pixels.data() + dst.byteOffset;
+
+                for (size_t i = 0ull; i < current.size(); ++i)
+                {
+                    const bool encodeAsSRGB = isSRGB && ((i % ComponentCount) != AlphaComponent);
+                    dstPixels[i] = static_cast<std::byte>(encodeAsSRGB ? linearFloatToSRGBByte(current[i]) : static_cast<uint8_t>((current[i] * 255.0f) + 0.5f));
+                }
+
+                previous.swap(current);
+            }
+        }
     }
 
     TextureDataDescriptor& TextureIntermediateData::getDataDescriptorWriteRef() noexcept
@@ -43,8 +130,14 @@ namespace litl::import
         return m_pixels;
     }
 
-    bool TextureIntermediateData::store8BitPixelsAsFloat(std::span<std::byte const> pixels) noexcept
+    bool TextureIntermediateData::store8BitPixels(std::span<std::byte const> pixels) noexcept
     {
+        if (!is8BitFormat(m_dataDescriptor.format))
+        {
+            logError("TextureIntermediateData::store8BitPixels only supports RGBA8_UNorm and RGBA8_SRGB. Format = ", static_cast<uint32_t>(m_dataDescriptor.format));
+            return false;
+        }
+
         if (pixels.size() != imageLevelBytes(DataFormat::RGBA8_UNorm, m_dataDescriptor.width, m_dataDescriptor.height, m_dataDescriptor.depth))     // This function expects the incoming pixel data to be 8-bits per channel with 4 channels (RGBA)
         {
             // Data descriptor is out-of-sync with the data being provided.
@@ -57,7 +150,7 @@ namespace litl::import
         m_levels.reserve(textureLevelCount);
         m_levels.push_back(TextureLevel{
             .byteOffset = 0ull,
-            .byteSize = pixels.size() * sizeof(float),
+            .byteSize = pixels.size(),
             .width = m_dataDescriptor.width,
             .height = m_dataDescriptor.height,
             .depth = m_dataDescriptor.depth
@@ -73,7 +166,7 @@ namespace litl::import
 
                 m_levels.push_back(TextureLevel{
                     .byteOffset = (m_levels[i - 1].byteOffset + m_levels[i - 1].byteSize),
-                    .byteSize = (levelWidth * levelHeight * levelDepth * sizeof(float) * ComponentCount),
+                    .byteSize = imageLevelBytes(m_dataDescriptor.format, levelWidth, levelHeight, levelDepth),
                     .width = levelWidth,
                     .height = levelHeight,
                     .depth = levelDepth
@@ -84,19 +177,7 @@ namespace litl::import
         m_pixels.clear();
         m_pixels.resize(m_levels.back().byteOffset + m_levels.back().byteSize, std::byte{ 0 });
 
-
-        std::span<float> pixelsReinterp{ reinterpret_cast<float*>(m_pixels.data()), pixels.size() };
-
-        const auto& byteToFloatTransferTable = getByteToFloatTable(m_dataDescriptor.transfer);
-        const auto& byteToLinearFloatTable = getByteToLinearFloatTable();
-
-        for (uint32_t i = 0u; i < static_cast<uint32_t>(pixels.size()); i += 4u)
-        {
-            pixelsReinterp[i + 0] = byteToFloatTransferTable[static_cast<uint8_t>(pixels[i + 0])];
-            pixelsReinterp[i + 1] = byteToFloatTransferTable[static_cast<uint8_t>(pixels[i + 1])];
-            pixelsReinterp[i + 2] = byteToFloatTransferTable[static_cast<uint8_t>(pixels[i + 2])];
-            pixelsReinterp[i + 3] = byteToLinearFloatTable[static_cast<uint8_t>(pixels[i + 3])];            // alpha is linear
-        }
+        std::memcpy(m_pixels.data(), pixels.data(), pixels.size());
 
         return generateMipMaps();
     }
@@ -243,11 +324,10 @@ namespace litl::import
             return true;
         }
 
-        // Only the float path is handled. RGBA16_SFloat would need half <-> float conversion,
-        // and the 8-bit formats would need rounding (and sRGB decode/encode for RGBA8_SRGB).
-        if (m_dataDescriptor.format != DataFormat::RGBA32_SFloat)
+        // RGBA16_SFloat is not handled as it would need half <-> float conversion.
+        if ((m_dataDescriptor.format != DataFormat::RGBA32_SFloat) && !is8BitFormat(m_dataDescriptor.format))
         {
-            logError("TextureIntermediateData::generateMipMaps only supports RGBA32_SFloat. Format = ", static_cast<uint32_t>(m_dataDescriptor.format));
+            logError("TextureIntermediateData::generateMipMaps only supports RGBA8_UNorm, RGBA8_SRGB, and RGBA32_SFloat. Format = ", static_cast<uint32_t>(m_dataDescriptor.format));
             return false;
         }
 
@@ -268,6 +348,12 @@ namespace litl::import
             return false;
         }
 
+        if (is8BitFormat(m_dataDescriptor.format))
+        {
+            generate8BitMipMaps(m_levels, m_pixels, (m_dataDescriptor.format == DataFormat::RGBA8_SRGB));
+            return true;
+        }
+
         float* const pixels = reinterpret_cast<float*>(m_pixels.data());
 
         for (size_t level = 1u; level < m_levels.size(); ++level)
@@ -276,32 +362,7 @@ namespace litl::import
             TextureLevel const& dst = m_levels[level];
 
             float const* const srcPixels = pixels + (src.byteOffset / sizeof(float));
-            float* const dstPixels = pixels + (dst.byteOffset / sizeof(float));
-
-            for (uint32_t y = 0u; y < dst.height; ++y)
-            {
-                // Clamp handles odd source extents (e.g. 5 -> 2) and the 1-pixel-wide tail of non-square chains.
-                const size_t sy0 = litl::min(y * 2u, src.height - 1u);
-                const size_t sy1 = litl::min(y * 2u + 1u, src.height - 1u);
-
-                for (uint32_t x = 0u; x < dst.width; ++x)
-                {
-                    const size_t sx0 = litl::min(x * 2u, src.width - 1u);
-                    const size_t sx1 = litl::min(x * 2u + 1u, src.width - 1u);
-
-                    float const* const p00 = srcPixels + ((sy0 * src.width + sx0) * ComponentCount);
-                    float const* const p10 = srcPixels + ((sy0 * src.width + sx1) * ComponentCount);
-                    float const* const p01 = srcPixels + ((sy1 * src.width + sx0) * ComponentCount);
-                    float const* const p11 = srcPixels + ((sy1 * src.width + sx1) * ComponentCount);
-
-                    float* const out = dstPixels + ((static_cast<size_t>(y) * dst.width + x) * ComponentCount);
-
-                    for (uint32_t c = 0u; c < ComponentCount; ++c)
-                    {
-                        out[c] = (p00[c] + p10[c] + p01[c] + p11[c]) * 0.25f;
-                    }
-                }
-            }
+            downsampleLevel(src, dst, [srcPixels](size_t i) noexcept { return srcPixels[i]; }, pixels + (dst.byteOffset / sizeof(float)));
         }
 
         return true;

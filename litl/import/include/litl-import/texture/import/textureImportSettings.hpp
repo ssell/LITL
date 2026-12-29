@@ -15,10 +15,10 @@ namespace litl::import
     enum class TextureSemantic : uint8_t
     {
         Unknown = 0u,
-        BaseColor = 1u,         // SRGB color data (RGBA32_SFloat)
-        LinearColor = 2u,       // Linear color data (RGBA32_SFloat)
-        NormalTangent = 3u,     // Tangent-space normal map (RGBA32_SFloat)
-        Mask = 4u,              // Masking texture (RGBA32_SFloat)
+        BaseColor = 1u,         // SRGB color data (RGBA8_SRGB)
+        LinearColor = 2u,       // Linear color data (RGBA8_UNorm)
+        NormalTangent = 3u,     // Tangent-space normal map (RGBA8_UNorm)
+        Mask = 4u,              // Masking texture (RGBA8_UNorm)
         Hdr = 5u                // High-dynamic range texture (RGBA16_SFLOAT)
     };
 

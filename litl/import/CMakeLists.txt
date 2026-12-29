@@ -36,6 +36,13 @@ add_library(litl-import STATIC
 	"src/model/import/cgltf.cpp" 
 	"src/texture/import/jpeg.cpp")
 
+# Texture and model import dominates load times in Debug
+litl_optimize_in_debug(
+	"src/model/import/cgltf.cpp"
+	"src/model/import/glb.cpp"
+	"src/texture/import/stb.cpp"
+	"src/texture/intermediate/textureIntermediateData.cpp")
+
 target_include_directories(litl-import PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
 target_link_libraries(litl-import PRIVATE litl-core litl-renderer)

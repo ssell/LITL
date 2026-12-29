@@ -1,3 +1,5 @@
+#include <limits>
+
 #include "tests.hpp"
 #include "litl-core/formats/srgb.hpp"
 
@@ -45,6 +47,21 @@ namespace litl::tests
 
             REQUIRE(fequals(srgbInverted, linear));
         }
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("linearFloatToSRGBByte", "[formats::srgb]")
+    {
+        const auto& srgbTable = getSRGBByteToLinearFloatTable();
+
+        for (auto i = 0; i < 256; ++i)
+        {
+            REQUIRE(linearFloatToSRGBByte(srgbTable[i]) == static_cast<uint8_t>(i));
+        }
+
+        REQUIRE(linearFloatToSRGBByte(0.5f) == 188u);
+        REQUIRE(linearFloatToSRGBByte(-1.0f) == 0u);
+        REQUIRE(linearFloatToSRGBByte(2.0f) == 255u);
+        REQUIRE(linearFloatToSRGBByte(std::numeric_limits<float>::quiet_NaN()) == 0u);
     } LITL_END_TEST_CASE
 
     LITL_TEST_CASE("linearColorToSRGBColor", "[formats::srgb]")

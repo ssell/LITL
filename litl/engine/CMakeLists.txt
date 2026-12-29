@@ -81,6 +81,11 @@ if (LITL_ENABLE_PLATFORM_GLFW)
 	target_link_libraries(litl-engine PUBLIC litl-platform-glfw)
 endif()
 
+# Texture and model import dominates load times in Debug
+litl_optimize_in_debug(
+	"src/assets/textureAsset.cpp"
+	"src/objects/texture.cpp")
+
 target_compile_features(litl-engine PUBLIC cxx_std_23)
 
 if (MSVC)

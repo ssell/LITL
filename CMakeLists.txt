@@ -22,6 +22,22 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # set(CMAKE_COMPILE_WARNING_AS_ERROR ON)
 # ^ this would be nice, but multiple dependencies (VMA, rapidobj, etc.) currently have warnings that break compilation ...
 
+# Builds the given source files with optimizations even in Debug. Intended for the few hot loops (image decoding, etc.) that make Debug builds
+# painfully slow to load assets. Stepping through these files in a debugger is less reliable, so remove a file from its list while debugging it.
+# Must be called from the same CMakeLists.txt that adds the files to a target.
+function(litl_optimize_in_debug)
+	if (MSVC AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+		# clang-cl lets these override the default /Ob0 /Od /RTC1. Note that cl.exe instead rejects combining /RTC1 with /O2.
+		set(litl_optimize_flags "$<$<CONFIG:Debug>:/O2;/Ob2>")
+	elseif (NOT MSVC)
+		set(litl_optimize_flags "$<$<CONFIG:Debug>:-O2>")
+	else()
+		return()
+	endif()
+
+	set_property(SOURCE ${ARGN} APPEND PROPERTY COMPILE_OPTIONS "${litl_optimize_flags}")
+endfunction()
+
 # ------------------------------------------------------------------------------------------
 # -- Shared Common and Deps
 # ------------------------------------------------------------------------------------------

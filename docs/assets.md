@@ -280,7 +280,11 @@ Items reference each other **by index** within the same `ImportedData` — a `Mo
 
 ### Embedded imports
 
-Some containers carry other formats inside them (a `.glb` carries PNG/JPEG images). An importer can recurse through `ImportContext::embeddedImporter.importEmbedded(sourceType, name, bytes, settings)`, which runs the nested importer into the **same** `ImportedData` and returns the new item's index. Only texture types are allowed to be embedded, which keeps nesting one level deep. The GLB importer forces `ColorTextureImportSettings` (sRGB, mipmaps) for embedded images, since only base-color textures are linked today.
+Some containers carry other formats inside them (a `.glb` carries PNG/JPEG images). An importer collects these as `EmbeddedImportRequest`s and passes them all to `ImportContext::embeddedImporter.importEmbedded(requests)`. The requests are imported **in parallel**, each into its own `ImportedData`, and the results are then appended to the parent's `ImportedData` in request order. It returns the new item index for each request, or `std::nullopt` for each one that failed.
+
+The parallel work uses short-lived threads (up to 8, and at most half of the logical cores) rather than the `TaskThreadPool`. Imports already run on a pool worker, and waiting on the pool from inside its own workers can deadlock.
+
+Only texture types are allowed to be embedded, which keeps nesting one level deep. The GLB importer picks the settings of each image from how the materials use it: sRGB with mipmaps for color, and linear for normal, metallic-roughness, and occlusion maps.
 
 ### Item naming
 
@@ -293,7 +297,11 @@ After import, `sanitizeAndDeduplicateImportedItemNames` makes every item name sa
 
 ### Textures
 
-All texture importers go through stb_image, forced to 4 channels. `TextureIntermediateData` stores pixels as **RGBA32 float**, top-left origin, with a `TextureLevel` table for the mip chain. If the settings' transfer function is sRGB, pixels are decoded to linear on import. If mipmaps are enabled, the full chain is generated **on the CPU** with a 2×2 box filter (`generateMipMaps`; float, single-layer 2D only). `TextureImportSettings` presets exist for color (`ColorTextureImportSettings`: sRGB + mips), normal maps, and masks (both linear, no mips).
+All texture importers go through stb_image, forced to 4 channels. `TextureIntermediateData` stores the **8-bit** pixels exactly as they are in the source, top-left origin, with a `TextureLevel` table for the mip chain. The format is `RGBA8_SRGB` if the settings' transfer function is sRGB, which the GPU decodes to linear when sampling, and `RGBA8_UNorm` otherwise. If mipmaps are enabled, the full chain is generated **on the CPU** with a 2×2 box filter (`generateMipMaps`; single-layer 2D only). Filtering is done on linear floats, and each level is only rounded to 8 bits when it is stored. `TextureImportSettings` presets exist for color (`ColorTextureImportSettings`: sRGB + mips), normal maps (linear + mips), and masks (linear, no mips).
+
+### Debug builds
+
+The files with the hot import loops (image decoding, mip generation, channel isolation, etc.) are compiled with optimizations even in Debug, via `litl_optimize_in_debug` in the root `CMakeLists.txt`. Without it, loading Sponza takes several times longer. If a breakpoint or variable in one of them behaves oddly, temporarily remove the file from its list.
 
 ### Shaders
 
@@ -346,7 +354,7 @@ Gaps worth knowing about, for context on the current shape:
 - **`.litlmdl` models can't load.** `ModelAsset::gatherAssetDependenciesFromLitlModel` is a `todo` that returns `false`, so a `.litlmdl` asset ends in `DependencyResolveFailed`. Only external-format models (`.glb`, `.obj`) load today.
 - **No offline conversion step.** `importForWriting` exists, but nothing writes internal-format files for `assets/`; every external asset is re-imported on each run (with a warning).
 - **No per-asset import settings.** `FileAssetSource` leaves `AssetRegistration::importSettings` at defaults, so a standalone `.png` loads as linear with no mips. Only GLB-embedded textures get the color preset. A sidecar or naming convention for settings doesn't exist yet.
-- **Textures are uncompressed RGBA32F.** 16 bytes per texel; BC encoding is a `todo` in `TextureExporter::prepare`.
+- **Textures are uncompressed.** 4 bytes per texel, or 1 for an isolated channel; BC encoding is a `todo` in `TextureExporter::prepare`.
 - **Mesh processing is minimal.** Welding, degenerate removal, tangent generation (MikkTSpace), vertex-cache/overdraw optimization, and LODs are all `todo` in `MeshExporter::prepare`.
 - **GLB materials are partial.** Texture transforms, secondary UV sets, occlusion strength, and all material extensions other than `KHR_materials_emissive_strength` are ignored. A missing base color or normal map falls back to the reserved pink texture rather than to white/normal. Default shaders (`shaders/lit`) are hardcoded in the importer.
 - **OBJ emission is not imported.** Only the diffuse color and map are; `Ke` and `map_Ke` are ignored.
