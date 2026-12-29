@@ -7,12 +7,11 @@
 #include <string>
 #include <string_view>
 
-#include <glm/gtc/packing.hpp>
-
 #include "tests.hpp"
 #include "litl-core/constants.hpp"
 #include "litl-core/file.hpp"
 #include "litl-core/math/types.hpp"
+#include <glm/gtc/packing.hpp>
 #include "litl-engine/objects/material/material.hpp"
 #include "litl-engine/lights/lightData.hpp"
 #include "litl-engine/render/cameraTargets.hpp"

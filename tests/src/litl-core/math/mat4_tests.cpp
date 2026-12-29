@@ -199,8 +199,7 @@ namespace litl::tests
 
         // If nearNDZ.z == 0, then the near/far flip was messed up.
         // If near/far are not on the range [0, 1] (and instead [-1, 1]) then the
-        // the code references <glm/glm.hpp> directly instead of "litl-core/math/glm.hpp"
-        // (or our glm.hpp file is missing GLM_FORCE_DEPTH_ZERO_TO_ONE)
+        // litl-core target is missing the GLM_FORCE_DEPTH_ZERO_TO_ONE compile definition.
 
     } LITL_END_TEST_CASE
 

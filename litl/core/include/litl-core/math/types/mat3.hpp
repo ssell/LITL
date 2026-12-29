@@ -1,9 +1,6 @@
 #ifndef LITL_MATH_MAT3_H__
 #define LITL_MATH_MAT3_H__
 
-// for euler angle support
-#define GLM_ENABLE_EXPERIMENTAL
-
 #include <cassert>
 #include <format>
 #include <span>

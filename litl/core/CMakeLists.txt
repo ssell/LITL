@@ -66,6 +66,16 @@ FetchContent_MakeAvailable(glm)
 
 target_link_libraries(litl-core PUBLIC glm::glm)
 
+# glm reads these the first time any of its headers is included. They are set here, and not in a header, so that they apply
+# whatever the include order. Files that disagree on them end up with different versions of the same inline functions.
+target_compile_definitions(litl-core
+	PUBLIC
+		GLM_FORCE_RADIANS
+		GLM_FORCE_DEPTH_ZERO_TO_ONE		# clip-space Z in [0, 1] (Vulkan/D3D) instead of [-1, 1] (OpenGL)
+		GLM_FORCE_LEFT_HANDED			# once again match Vulkan/D3D
+		GLM_ENABLE_EXPERIMENTAL			# for euler angle support
+)
+
 # ------------------------------------------------------------------------------------------
 # abseil-cpp
 # ------------------------------------------------------------------------------------------
