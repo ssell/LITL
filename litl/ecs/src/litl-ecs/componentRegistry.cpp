@@ -82,6 +82,10 @@ namespace litl
     ComponentDescriptor const* ComponentRegistry::findByStableId(StableComponentTypeId stableId) noexcept
     {
         auto& registry = instance();
+
+        // Components are registered on first use, which can be on any thread and move the entries of the map.
+        std::lock_guard<std::mutex> lock(registry.mutex);
+
         auto find = registry.stableIdLookup.find(stableId);
         return (!find.has_value() ? nullptr : registry.unstableIdLookup[*find]);
     }

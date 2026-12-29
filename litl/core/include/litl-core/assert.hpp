@@ -25,37 +25,9 @@ namespace litl
         /// </summary>
         struct Assert
         {
-            static AssertHandler& getAssertHandler()
-            {
-                static AssertHandler handler = [](char const* expression, char const* message, char const* file, uint32_t line)
-                    {
-                        logError("Assert '", expression, "' with message '", messageOrEmpty(message), "' triggered in '", file, "@", line, "'");
-                    };
-
-                return handler;
-            }
-
-            static AssertHandler& getFatalAssertHandler()
-            {
-                static AssertHandler handler = [](char const* expression, char const* message, char const* file, uint32_t line)
-                    {
-                        logError("Fatal assert '", expression, "' with message '", messageOrEmpty(message), "' triggered in '", file, "@", line, "'");
-                        Logger::shutdown();         // The logger is asynchronous. Without this the abort happens before the message is written.
-                        std::abort();
-                    };
-
-                return handler;
-            }
-
-        private:
-
-            /// <summary>
-            /// The message is null for asserts without one, and streaming a null string is undefined behavior.
-            /// </summary>
-            static char const* messageOrEmpty(char const* message)
-            {
-                return (message != nullptr) ? message : "";
-            }
+            // Defined in the .cpp so that there is only one of each handler. In the header, each module (executable or DLL) would have its own.
+            static AssertHandler& getAssertHandler();
+            static AssertHandler& getFatalAssertHandler();
         };
     }
 }

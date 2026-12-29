@@ -74,6 +74,40 @@ namespace litl::tests
         REQUIRE(otherModuleDescriptor == fooDescriptor);
     } LITL_END_TEST_CASE
 
+    LITL_TEST_CASE("ComponentRegistry reports conflicting components", "[ecs::component]")
+    {
+        auto fooDescriptor = ComponentDescriptor::get<Foo>();
+
+        const auto registerAsFoo = [](TypeId typeId, size_t size, size_t alignment)
+            {
+                return ComponentRegistry::findOrCreate(type_name<Foo>(), typeId, size, alignment, [](void*) {}, [](void*, void*) {}, [](void*) {});
+            };
+
+        // A different type with the same name
+        LITL_START_ASSERT_CAPTURE
+            registerAsFoo(type_id<Bar>(), sizeof(Foo), alignof(Foo));
+        LITL_END_ASSERT_CAPTURE
+
+        // The same type with another layout, such as from a module that was not rebuilt
+        LITL_START_ASSERT_CAPTURE
+            registerAsFoo(type_id<Foo>(), sizeof(Foo) * 2, alignof(Foo));
+        LITL_END_ASSERT_CAPTURE
+
+        LITL_START_ASSERT_CAPTURE
+            registerAsFoo(type_id<Foo>(), sizeof(Foo), alignof(Foo) * 2);
+        LITL_END_ASSERT_CAPTURE
+
+        // The original is left as it was
+        REQUIRE(ComponentRegistry::findByStableId(fooDescriptor->stableId) == fooDescriptor);
+        REQUIRE(fooDescriptor->size == sizeof(Foo));
+        REQUIRE(fooDescriptor->alignment == alignof(Foo));
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("ComponentRegistry find unknown", "[ecs::component]")
+    {
+        REQUIRE(ComponentRegistry::findByStableId(ComponentDescriptor::getStableId("litl::tests::NotAComponent")) == nullptr);
+    } LITL_END_TEST_CASE
+
     LITL_TEST_CASE("ComponentData Sort", "[ecs::componentData]")
     {
         const auto fooId = getComponentTypeId<Foo>();
