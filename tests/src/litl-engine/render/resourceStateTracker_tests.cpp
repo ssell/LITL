@@ -210,6 +210,35 @@ namespace litl::tests
         REQUIRE(second.empty() == true);
     } LITL_END_TEST_CASE
 
+    LITL_TEST_CASE("Read After Read From Another Stage", "[engine::render::resourceStateTracker]")
+    {
+        ResourceStateTracker tracker{};
+        const auto tex = texture(1u);
+        tracker.track(tex, 1u);
+
+        // The final color: written, sampled by bloom in compute, and then sampled by the composite in a fragment shader.
+        // The barrier for bloom does not make the write visible to the fragment shader.
+        (void)require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::StorageWrite, true));
+        (void)require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::Sampled));
+        const auto composite = require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::Sampled));
+
+        REQUIRE(composite.size() == 1u);
+        REQUIRE(composite[0].fromLayout == ImageLayoutType::ShaderReadOnly);
+        REQUIRE(composite[0].toLayout == ImageLayoutType::ShaderReadOnly);
+        REQUIRE(composite[0].sourceStage == PipelineStageFlagBits::ComputeShader);     // Chains onto the barrier for bloom
+        REQUIRE(composite[0].destStage == PipelineStageFlagBits::FragmentShader);
+        REQUIRE(composite[0].destAccess == ImageAccessFlagBits::ShaderSampledRead);
+
+        // Both stages have now seen the write.
+        REQUIRE(require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::Sampled)).empty() == true);
+        REQUIRE(require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::Sampled)).empty() == true);
+
+        // A new write starts over.
+        (void)require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::StorageWrite, true));
+        REQUIRE(require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::Sampled)).size() == 1u);
+        REQUIRE(require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::Sampled)).size() == 1u);
+    } LITL_END_TEST_CASE
+
     LITL_TEST_CASE("Write After Read Waits On All Readers", "[engine::render::resourceStateTracker]")
     {
         ResourceStateTracker tracker{};
@@ -430,7 +459,7 @@ namespace litl::tests
         (void)require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::StorageWrite, true, 2u, 2u));
         (void)require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::Sampled, false, 2u, 2u));
 
-        const auto barriers = require(tracker, PipelineBindType::Graphics, use(tex, PassResourceAccess::Sampled, false, 0u, ResourceStateTracker::AllRemainingMips));
+        const auto barriers = require(tracker, PipelineBindType::Compute, use(tex, PassResourceAccess::Sampled, false, 0u, ResourceStateTracker::AllRemainingMips));
         
         REQUIRE(barriers.size() == 1u);
         REQUIRE(barriers[0].mipLevel == 0u);

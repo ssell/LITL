@@ -77,7 +77,7 @@ A *view* is one thing being rendered from one point of view. There are three kin
 | `DepthOnly` | a camera whose color is disabled | DepthOnly, Composite (as a depth visualization) | the camera's `RenderTexture` depth |
 | `Shadow` | a `ShadowView` | Shadow | one layer of a shadow pool texture |
 
-A camera is culled only if it is active and has a render texture. Camera views with nothing visible are skipped. **Shadow views are never skipped**, even with no casters, because the pass is what clears the layer; a skipped layer would keep stale depth from an earlier frame.
+A camera is culled only if it is active and has a render texture. **Views are never skipped**, even with nothing visible, because the passes are what clears their targets. A skipped camera would not show its clear color, and a skipped shadow layer would keep stale depth from an earlier frame.
 
 ### ResolvedView
 
@@ -219,6 +219,8 @@ The pipeline is created lazily on the first frame the shader asset is loaded, so
 ### Resource states
 
 The `ResourceStateTracker` knows the layout and last access of every tracked texture. A pass says how it will use a texture (`PassResourceUse`), and the tracker emits only the barriers needed to get there from wherever the previous pass left it. No pass needs to know what ran before it.
+
+This includes reads: the barrier after a write only covers the stage that reads first, so the first read from any other stage gets a barrier too. For example, bloom samples the final color in compute, and then the composite samples it in a fragment shader.
 
 | Resource | Barriers |
 |----------|----------|

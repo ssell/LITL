@@ -332,6 +332,9 @@ namespace litl::vulkan
         uint32_t platformExtensionsCount = 0u;
         const char* const* platformExtensions = getRequiredPlatformExtensions(platformExtensionsCount);
 
+        // The layer reads a 4-byte VkBool32 through the pointer, so it can not point to the (1-byte) bool of the configuration.
+        const VkBool32 enableSyncValidation = context.config.enableSyncValidation ? VK_TRUE : VK_FALSE;
+
         const VkLayerSettingEXT layerSettingsExt[] = {
             // Enable synchronization validation to catch missing or wrong barriers, hazards, and memory access conflicts
             {
@@ -339,7 +342,7 @@ namespace litl::vulkan
                 .pSettingName = "validate_sync", 
                 .type = VK_LAYER_SETTING_TYPE_BOOL32_EXT, 
                 .valueCount = 1, 
-                .pValues = &context.config.enableSyncValidation 
+                .pValues = &enableSyncValidation 
             }
         };
 

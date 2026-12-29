@@ -287,10 +287,14 @@ namespace litl
 
                 const bool layoutChange = (old.layout != use.layout);
                 const bool oldWrote = any(old.access & WriteAccessBits);
+                const bool isReadAfterRead = !layoutChange && !oldWrote && !use.writes;
 
-                if (!layoutChange && !oldWrote && !use.writes)
+                // The barrier after a write only makes it visible to the stages and accesses of the first reader. If this reader adds
+                // any, it needs a barrier of its own. The stages are None if there was no earlier use, and so nothing to wait on.
+                const bool isAlreadyVisible = !any(old.stage) || (!any(use.stage & ~old.stage) && !any(use.access & ~old.access));
+
+                if (isReadAfterRead && isAlreadyVisible)
                 {
-                    // Read-after-read in the same layout: no barrier, but widen the state so the next write waits on every readers and not just the most recent.
                     old.stage = old.stage | use.stage;
                     old.access = old.access | use.access;
                 }
@@ -302,7 +306,7 @@ namespace litl
                         .toLayout = use.layout,
                         .sourceAccess = oldWrote ? (old.access & WriteAccessBits) : ImageAccessFlag{ ImageAccessFlagBits::None },
                         .destAccess = use.access,
-                        .sourceStage = old.stage,           // None on first use, which is valid
+                        .sourceStage = old.stage,           // None on first use, which is valid. For a read-after-read this chains onto the barrier of the earlier reader, which waited on the write.
                         .destStage = use.stage,
                         .layer = 0u,
                         .layerCount = 1u,                   // tracked textures are not layered
@@ -319,11 +323,20 @@ namespace litl
                         outBarriers.push_back(barrier);
                     }
 
-                    old = MipState{
-                        .layout = use.layout,
-                        .stage = use.stage,
-                        .access = use.access
-                    };
+                    if (isReadAfterRead)
+                    {
+                        // Widen the state, so that the next write waits on every reader and not just the most recent.
+                        old.stage = old.stage | use.stage;
+                        old.access = old.access | use.access;
+                    }
+                    else
+                    {
+                        old = MipState{
+                            .layout = use.layout,
+                            .stage = use.stage,
+                            .access = use.access
+                        };
+                    }
                 }
             }
         }

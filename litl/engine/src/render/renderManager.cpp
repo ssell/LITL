@@ -743,11 +743,7 @@ namespace litl
                 const auto& cullView = CullingSystem::getCullViews()[vidx];
                 const auto& cullBucketView = cullingBucket.views[vidx];
 
-                if ((cullView.type != CullViewType::Shadow) && (cullBucketView.opaque.empty() && cullBucketView.transparent.empty()))
-                {
-                    // Skip cameras with no renderables. Do not skip shadows with no renderables or else their layers will never be cleared.
-                    continue;
-                }
+                // Do not skip views with no renderables. Cameras still have to show their clear color, and shadow layers still have to be cleared.
 
                 PreparedView preparedView{
                     .type = (cullView.type == CullViewType::Shadow ? RenderViewType::Shadow : RenderViewType::Camera),

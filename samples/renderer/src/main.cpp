@@ -327,7 +327,7 @@ bool beginRender(SampleRenderState& sample) noexcept
 {
     const BeginRenderCommand beginRenderCommand{
         .colorAttachmentType = RenderAttachmentType::Swapchain,
-        .colorAttachments = { ColorAttachmentDescriptor { .clearColor = color(0.035f, 0.035f, 0.05f, 1.0f) } },
+        .colorAttachments = { ColorAttachmentDescriptor { .loadOp = LoadOperationType::Clear, .clearColor = color(0.035f, 0.035f, 0.05f, 1.0f) } },
         .depthAttachmentType = RenderAttachmentType::None
     };
 

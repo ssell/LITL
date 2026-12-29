@@ -58,7 +58,8 @@ namespace litl
         ///
         /// Duplicate uses of the same texture and mip range in one pass are merged first, and conflicting layouts assert. 
         /// A barrier is emitted when the layout changes, the previous access wrote, or this use writes. 
-        /// Read-after-read in the same layout emits nothing and adds this pass's stages to the tracked ones. 
+        /// Read-after-read in the same layout only emits a barrier if this use reads from a stage that has not read the texture since it was written.
+        /// Either way it adds this pass's stages to the tracked ones. 
         /// Neighbouring mips with identical barriers are merged into one ranged barrier.
         ///
         /// pipelineType selects the default stage for uses that do not set one. The caller records the result with cmdPipelineBarriers. 
@@ -74,8 +75,8 @@ namespace litl
         struct MipState
         {
             ImageLayoutType layout{ ImageLayoutType::Undefined };
-            PipelineStageFlag stage{ PipelineStageFlag::None };         // Stages of the last resource access.
-            ImageAccessFlag access{ ImageAccessFlag::None };            // Last access of the resource. Was it a write?
+            PipelineStageFlag stage{ PipelineStageFlag::None };         // Stages of the last write, or of all reads since then.
+            ImageAccessFlag access{ ImageAccessFlag::None };            // Accesses of the last write, or of all reads since then.
         };
 
         struct Entry
