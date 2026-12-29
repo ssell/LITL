@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 
+#include "litl-core/api.hpp"
 #include "litl-core/authority.hpp"
 #include "litl-engine/objects/objectDescriptor.hpp"
 
@@ -43,7 +44,7 @@ namespace litl
 
         void destroy(Authority<ObjectPool> auth) noexcept;
 
-        [[nodiscard]] std::string_view string() const noexcept;
+        [[nodiscard]] LITL_API std::string_view string() const noexcept;
 
     private:
 

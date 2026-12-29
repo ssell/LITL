@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 
+#include "litl-core/api.hpp"
 #include "litl-core/authority.hpp"
 #include "litl-core/stringId.hpp"
 #include "litl-core/math/geometry/vertex.hpp"
@@ -136,10 +137,10 @@ namespace litl
         /// </summary>
         static constexpr std::string_view GBufferEntryPointName = "fragmentGBuffer";
 
-        Material();
-        Material(Material&& other) noexcept;
-        Material& operator=(Material&& other) noexcept;
-        ~Material();
+        LITL_API Material();
+        LITL_API Material(Material&& other) noexcept;
+        LITL_API Material& operator=(Material&& other) noexcept;
+        LITL_API ~Material();
 
         /// <summary>
         /// Path when being created all at once.
@@ -159,7 +160,7 @@ namespace litl
         /// <summary>
         /// Returns the handle that points to this material instance.
         /// </summary>
-        [[nodiscard]] MaterialHandle getHandle() const noexcept;
+        [[nodiscard]] LITL_API MaterialHandle getHandle() const noexcept;
 
         /// <summary>
         /// 
@@ -180,53 +181,53 @@ namespace litl
         /// 
         /// This is enabled by default.
         /// </summary>
-        void toggleFrequentDataUpdateSeparation(bool enabled) noexcept;
+        LITL_API void toggleFrequentDataUpdateSeparation(bool enabled) noexcept;
 
         /// <summary>
         /// Returns true if the material can be rendered with the variant.
         ///
         /// GBuffer requires an opaque or masked material whose shader has a GBufferEntryPointName entry point, and Shadow requires a material that casts shadows.
         /// </summary>
-        [[nodiscard]] bool supportsVariant(MaterialVariantType type) const noexcept;
+        [[nodiscard]] LITL_API bool supportsVariant(MaterialVariantType type) const noexcept;
 
         /// <summary>
         /// Retrieves the Graphics Pipeline associated with this material.
         /// Returns an invalid handle if the material does not support the variant (see supportsVariant).
         /// </summary>
-        [[nodiscard]] GraphicsPipelineHandle getGraphicsPipelineHandle(MaterialVariantType type, RenderAttachmentFormats const& attachmentFormats, bool createIfMissing) const noexcept;
+        [[nodiscard]] LITL_API GraphicsPipelineHandle getGraphicsPipelineHandle(MaterialVariantType type, RenderAttachmentFormats const& attachmentFormats, bool createIfMissing) const noexcept;
 
         /// <summary>
         /// Retrieves the Compute Pipeline associated with this material.
         /// </summary>
-        [[nodiscard]] ComputePipelineHandle getComputePipelineHandle() const noexcept;
+        [[nodiscard]] LITL_API ComputePipelineHandle getComputePipelineHandle() const noexcept;
 
         /// <summary>
         /// Retrieves the handle of the underlying GPU Buffer which stores graphics property data.
         /// </summary>
-        [[nodiscard]] GpuBufferHandle getGraphicsGpuBufferHandle() const noexcept;
+        [[nodiscard]] LITL_API GpuBufferHandle getGraphicsGpuBufferHandle() const noexcept;
 
         /// <summary>
         /// Retrieves the BDA of the underlying GPU Buffer for the current frame.
         /// </summary>
-        [[nodiscard]] std::optional<uint64_t> getGraphicsBufferDeviceAddress() const noexcept;
+        [[nodiscard]] LITL_API std::optional<uint64_t> getGraphicsBufferDeviceAddress() const noexcept;
 
         /// <summary>
         /// Allocates a slot in the material buffer. This slot may be a reclaimed or new slot.
         /// </summary>
-        [[nodiscard]] MaterialPropertySlotId allocateSlot() noexcept;
+        [[nodiscard]] LITL_API MaterialPropertySlotId allocateSlot() noexcept;
 
         /// <summary>
         /// Utility which creates a MaterialBinding for use with a MaterialBindings object which in turn is used 
         /// by a VariableMaterialsRef component for rendering multiple materials on a single mesh via its submeshes.
         /// </summary>
         /// <returns></returns>
-        [[nodiscard]] MaterialBinding allocateBinding() noexcept;
+        [[nodiscard]] LITL_API MaterialBinding allocateBinding() noexcept;
 
         /// <summary>
         /// Returns the index into the GPU buffer that the provided slot resides in.
         /// This value can not be considered stable as it may reside in the frequent write block which gets recreated each frame.
         /// </summary>
-        [[nodiscard]] uint32_t getSlotIndex(MaterialPropertySlotId slotId) const noexcept;
+        [[nodiscard]] LITL_API uint32_t getSlotIndex(MaterialPropertySlotId slotId) const noexcept;
 
         /// <summary>
         /// Invoked once-per-frame to provide the material with the current frame count and index.
@@ -244,7 +245,7 @@ namespace litl
         /// This is used to determine which material slots are no longer in use. Any slot that is deemed
         /// inactive over a given number of frames will be automatically freed.
         /// </summary>
-        void markActive(MaterialPropertySlotId slot) noexcept;
+        LITL_API void markActive(MaterialPropertySlotId slot) noexcept;
 
         /// <summary>
         /// 
@@ -254,166 +255,166 @@ namespace litl
         /// <summary>
         /// Returns true if the material is ready to be bound for rendering.
         /// </summary>
-        [[nodiscard]] bool ready() const noexcept;
+        [[nodiscard]] LITL_API bool ready() const noexcept;
 
         /// <summary>
         /// Sets the boolean value at with the specified property name at the provided slot index.
         /// May return false if there was an error setting the value (type mismatch, invalid slot, etc.).
         /// </summary>
-        bool setBool(StringId property, bool value, MaterialPropertySlotId slot) noexcept;
+        LITL_API bool setBool(StringId property, bool value, MaterialPropertySlotId slot) noexcept;
 
         /// <summary>
         /// Sets the 32-bit signed integer value at with the specified property name at the provided slot index.
         /// May return false if there was an error setting the value (type mismatch, invalid slot, etc.).
         /// </summary>
-        bool setInt32(StringId property, int32_t value, MaterialPropertySlotId slot) noexcept;
+        LITL_API bool setInt32(StringId property, int32_t value, MaterialPropertySlotId slot) noexcept;
 
         /// <summary>
         /// Sets the 32-bit unsigned integer value at with the specified property name at the provided slot index.
         /// May return false if there was an error setting the value (type mismatch, invalid slot, etc.).
         /// </summary>
-        bool setUint32(StringId property, uint32_t value, MaterialPropertySlotId slot) noexcept;
+        LITL_API bool setUint32(StringId property, uint32_t value, MaterialPropertySlotId slot) noexcept;
 
         /// <summary>
         /// Sets the 32-bit float value at with the specified property name at the provided slot index.
         /// May return false if there was an error setting the value (type mismatch, invalid slot, etc.).
         /// </summary>
-        bool setFloat(StringId property, float value, MaterialPropertySlotId slot) noexcept;
+        LITL_API bool setFloat(StringId property, float value, MaterialPropertySlotId slot) noexcept;
 
         /// <summary>
         /// Sets the 64-bit float value at with the specified property name at the provided slot index.
         /// May return false if there was an error setting the value (type mismatch, invalid slot, etc.).
         /// </summary>
-        bool setDouble(StringId property, double value, MaterialPropertySlotId slot) noexcept;
+        LITL_API bool setDouble(StringId property, double value, MaterialPropertySlotId slot) noexcept;
 
         /// <summary>
         /// Sets the two-component 32-bit float vector value at with the specified property name at the provided slot index.
         /// May return false if there was an error setting the value (type mismatch, invalid slot, etc.).
         /// </summary>
-        bool setVec2(StringId property, vec2 value, MaterialPropertySlotId slot) noexcept;
+        LITL_API bool setVec2(StringId property, vec2 value, MaterialPropertySlotId slot) noexcept;
 
         /// <summary>
         /// Sets the three-component 32-bit float vector value at with the specified property name at the provided slot index.
         /// May return false if there was an error setting the value (type mismatch, invalid slot, etc.).
         /// </summary>
-        bool setVec3(StringId property, vec3 value, MaterialPropertySlotId slot) noexcept;
+        LITL_API bool setVec3(StringId property, vec3 value, MaterialPropertySlotId slot) noexcept;
 
         /// <summary>
         /// Sets the four-component 32-bit float vector value at with the specified property name at the provided slot index.
         /// May return false if there was an error setting the value (type mismatch, invalid slot, etc.).
         /// </summary>
-        bool setVec4(StringId property, vec4 const& value, MaterialPropertySlotId slot) noexcept;
+        LITL_API bool setVec4(StringId property, vec4 const& value, MaterialPropertySlotId slot) noexcept;
 
         /// <summary>
         /// Sets the three- or four-component 32-bit float vector value with the specified property name at the provided slot index.
         /// May return false if there was an error setting the value (type mismatch, invalid slot, etc.).
         /// </summary>
-        bool setColor(StringId property, color const& value, MaterialPropertySlotId slot) noexcept;
+        LITL_API bool setColor(StringId property, color const& value, MaterialPropertySlotId slot) noexcept;
 
         /// <summary>
         /// Sets the 3x3 32-bit float matrix value at with the specified property name at the provided slot index.
         /// May return false if there was an error setting the value (type mismatch, invalid slot, etc.).
         /// </summary>
-        bool setMat3(StringId property, mat3 const& value, MaterialPropertySlotId slot) noexcept;
+        LITL_API bool setMat3(StringId property, mat3 const& value, MaterialPropertySlotId slot) noexcept;
 
         /// <summary>
         /// Sets the 4x4 32-bit float matrix value at with the specified property name at the provided slot index.
         /// May return false if there was an error setting the value (type mismatch, invalid slot, etc.).
         /// </summary>
-        bool setMat4(StringId property, mat4 const& value, MaterialPropertySlotId slot) noexcept;
+        LITL_API bool setMat4(StringId property, mat4 const& value, MaterialPropertySlotId slot) noexcept;
 
         /// <summary>
         /// Sets the texture with the specified property name at the provided slot index.
         /// </summary>
-        bool setTexture(StringId property, TextureHandle handle, MaterialPropertySlotId slot) noexcept;
+        LITL_API bool setTexture(StringId property, TextureHandle handle, MaterialPropertySlotId slot) noexcept;
 
         /// <summary>
         /// Sets the default bool value for the specified property.
         /// This value will be applied to all slots that have do have a custom value set.
         /// </summary>
-        bool setDefaultBool(StringId property, bool value) noexcept;
+        LITL_API bool setDefaultBool(StringId property, bool value) noexcept;
 
         /// <summary>
         /// Sets the default 32-bit signed integer value for the specified property.
         /// This value will be applied to all slots that have do have a custom value set.
         /// </summary>
-        bool setDefaultInt32(StringId property, int32_t value) noexcept;
+        LITL_API bool setDefaultInt32(StringId property, int32_t value) noexcept;
 
         /// <summary>
         /// Sets the default 32-bit unsigned integer value for the specified property.
         /// This value will be applied to all slots that have do have a custom value set.
         /// </summary>
-        bool setDefaultUint32(StringId property, uint32_t value) noexcept;
+        LITL_API bool setDefaultUint32(StringId property, uint32_t value) noexcept;
 
         /// <summary>
         /// Sets the default 32-bit float value for the specified property.
         /// This value will be applied to all slots that have do have a custom value set.
         /// </summary>
-        bool setDefaultFloat(StringId property, float value) noexcept;
+        LITL_API bool setDefaultFloat(StringId property, float value) noexcept;
 
         /// <summary>
         /// Sets the default 64-bit float value for the specified property.
         /// This value will be applied to all slots that have do have a custom value set.
         /// </summary>
-        bool setDefaultDouble(StringId property, double value) noexcept;
+        LITL_API bool setDefaultDouble(StringId property, double value) noexcept;
 
         /// <summary>
         /// Sets the default vec2 value for the specified property.
         /// This value will be applied to all slots that have do have a custom value set.
         /// </summary>
-        bool setDefaultVec2(StringId property, vec2 value) noexcept;
+        LITL_API bool setDefaultVec2(StringId property, vec2 value) noexcept;
 
         /// <summary>
         /// Sets the default vec3 value for the specified property.
         /// This value will be applied to all slots that have do have a custom value set.
         /// </summary>
-        bool setDefaultVec3(StringId property, vec3 value) noexcept;
+        LITL_API bool setDefaultVec3(StringId property, vec3 value) noexcept;
 
         /// <summary>
         /// Sets the default vec4 value for the specified property.
         /// This value will be applied to all slots that have do have a custom value set.
         /// </summary>
-        bool setDefaultVec4(StringId property, vec4 const& value) noexcept;
+        LITL_API bool setDefaultVec4(StringId property, vec4 const& value) noexcept;
 
         /// <summary>
         /// Sets the default color value for the specified property.
         /// This value will be applied to all slots that have do have a custom value set.
         /// </summary>
-        bool setDefaultColor(StringId property, color const& value) noexcept;
+        LITL_API bool setDefaultColor(StringId property, color const& value) noexcept;
 
         /// <summary>
         /// Sets the default mat3 value for the specified property.
         /// This value will be applied to all slots that have do have a custom value set.
         /// </summary>
-        bool setDefaultMat3(StringId property, mat3 const& value) noexcept;
+        LITL_API bool setDefaultMat3(StringId property, mat3 const& value) noexcept;
 
         /// <summary>
         /// Sets the default mat4 value for the specified property.
         /// This value will be applied to all slots that have do have a custom value set.
         /// </summary>
-        bool setDefaultMat4(StringId property, mat4 const& value) noexcept;
+        LITL_API bool setDefaultMat4(StringId property, mat4 const& value) noexcept;
 
         /// <summary>
         /// Sets the default texture value for the specified property.
         /// This value will be applied to all slots that have do have a custom value set.
         /// </summary>
-        bool setDefaultTexture(StringId property, TextureHandle handle) noexcept;
+        LITL_API bool setDefaultTexture(StringId property, TextureHandle handle) noexcept;
 
         /// <summary>
         /// Returns the material blend mode: opaque, mask, or transparent.
         /// </summary>
         /// <returns></returns>
-        [[nodiscard]] MaterialBlendMode getBlendMode() const noexcept;
+        [[nodiscard]] LITL_API MaterialBlendMode getBlendMode() const noexcept;
 
         /// <summary>
         /// Is the material rendered by the shadow pass?
         /// </summary>
-        [[nodiscard]] bool getCastsShadows() const noexcept;
+        [[nodiscard]] LITL_API bool getCastsShadows() const noexcept;
 
         /// <summary>
         /// Is the material rendered by the shadow pass?
         /// </summary>
-        void setCastsShadows(bool casts) noexcept;
+        LITL_API void setCastsShadows(bool casts) noexcept;
 
     private:
 

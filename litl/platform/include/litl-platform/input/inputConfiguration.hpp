@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "litl-core/api.hpp"
 #include "litl-platform/input/inputEnums.hpp"
 #include "litl-platform/input/actionMapDescriptor.hpp"
 
@@ -15,7 +16,7 @@ namespace litl
         std::vector<ActionMapDescriptor> actionMaps;
         std::string defaultActionMap;
 
-        void sanitize() noexcept;
+        LITL_API void sanitize() noexcept;
     };
 }
 

@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <string_view>
 
+#include "litl-core/api.hpp"
+
 namespace litl
 {
     /**
@@ -23,7 +25,7 @@ namespace litl
     /// <summary>
     /// Returns the TypeId that belongs to the key, and creates it if this is the first time the key is seen.
     /// </summary>
-    TypeId find_or_create_type_id__(std::string_view typeKey) noexcept;
+    LITL_API TypeId find_or_create_type_id__(std::string_view typeKey) noexcept;
 
     /// <summary>
     /// A string that is unique to the type, and the same in every module (executable or DLL). Not meant to be read by people.

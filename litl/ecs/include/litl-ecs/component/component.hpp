@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "litl-core/api.hpp"
 #include "litl-core/debug.hpp"
 #include "litl-core/types.hpp"
 #include "litl-ecs/constants.hpp"
@@ -71,7 +72,7 @@ namespace litl
             return descriptor;
         }
 
-        static ComponentDescriptor const* get(ComponentTypeId componentTypeId) noexcept;
+        LITL_API static ComponentDescriptor const* get(ComponentTypeId componentTypeId) noexcept;
 
         template<ValidComponentType T>
         static StableComponentTypeId getStableId() noexcept
@@ -79,11 +80,11 @@ namespace litl
             return getStableId(type_name<T>());
         }
 
-        static StableComponentTypeId getStableId(std::string_view componentName) noexcept;
+        LITL_API static StableComponentTypeId getStableId(std::string_view componentName) noexcept;
 
     private:
 
-        static ComponentDescriptor const* findOrCreate(
+        LITL_API static ComponentDescriptor const* findOrCreate(
             std::string_view name,
             TypeId typeId,
             size_t size,

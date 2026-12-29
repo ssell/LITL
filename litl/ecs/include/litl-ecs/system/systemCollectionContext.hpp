@@ -1,6 +1,7 @@
 #ifndef LITL_ECS_SYSTEM_COLLECTION_CONTEXT_H__
 #define LITL_ECS_SYSTEM_COLLECTION_CONTEXT_H__
 
+#include "litl-core/api.hpp"
 #include "litl-ecs/system/systemRegistry.hpp"
 #include "litl-ecs/system/systemPlacementHint.hpp"
 
@@ -16,7 +17,7 @@ namespace litl
     {
     public:
 
-        SystemCollectionContext(SystemCollection const* collection, System const* system);
+        LITL_API SystemCollectionContext(SystemCollection const* collection, System const* system);
 
         template<ValidSystem S>
         SystemCollectionContext const& dependsOn() const noexcept
@@ -24,7 +25,7 @@ namespace litl
             return dependsOn(SystemRegistry::getSystem<S>());
         }
 
-        SystemCollectionContext const& placement(SystemPlacementHint hint) const noexcept;
+        LITL_API SystemCollectionContext const& placement(SystemPlacementHint hint) const noexcept;
 
     protected:
 

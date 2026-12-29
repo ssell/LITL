@@ -8,6 +8,7 @@
 #include <string_view>
 #include <sstream>
 
+#include "litl-core/api.hpp"
 #include "litl-core/logging/logLevel.hpp"
 
 #ifndef LITL_LOG_LEVEL
@@ -26,19 +27,19 @@ namespace litl
         /// Starts the logger. Does nothing if it is already running.
         /// </summary>
         /// <param name="logName">Name of the log file, without the extension. Only used by the file sink.</param>
-        static void initialize(char const* logName, bool consoleSink, bool fileSink);
+        LITL_API static void initialize(char const* logName, bool consoleSink, bool fileSink);
 
         /// <summary>
         /// Blocks until all messages logged so far have been processed by every sink, and then destroys the sinks.
         /// Messages logged after this are ignored, unless the logger is initialized again. Called automatically on a normal exit.
         /// </summary>
-        static void shutdown();
+        LITL_API static void shutdown();
 
         /// <summary>
         /// Adds a custom sink. It receives all messages which are processed from now on.
         /// The logger takes ownership of the sink, and deletes it on shutdown (or immediately if the logger is not running).
         /// </summary>
-        static void addSink(LoggingSink* sink);
+        LITL_API static void addSink(LoggingSink* sink);
 
         template<typename... Args>
         static void log(LogLevel logLevel, Args&&... args)
@@ -124,7 +125,7 @@ namespace litl
             logMessage(logLevel, oss.str());
         }
 
-        static void logMessage(LogLevel logLevel, std::string const& message);
+        LITL_API static void logMessage(LogLevel logLevel, std::string const& message);
     };
 }
 

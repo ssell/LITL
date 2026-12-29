@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "litl-core/api.hpp"
 #include "litl-core/math.hpp"
 #include "litl-ecs/constants.hpp"
 #include "litl-ecs/component/component.hpp"
@@ -23,16 +24,16 @@ namespace litl
     /// </summary>
     struct ChunkLayout
     {
-        ChunkLayout();
+        LITL_API ChunkLayout();
 
-        void calculate() noexcept;
+        LITL_API void calculate() noexcept;
 
         /// <summary>
         /// Retrieves the index (into componentOrder and componentOffsets) for the specified component type.
         /// If component is not found, returns ecs::constants::max_components to indicate an invalid index.
         /// </summary>
         /// <param name="componentTypeId"></param>
-        uint32_t getComponentIndex(ComponentTypeId componentTypeId) const;
+        LITL_API uint32_t getComponentIndex(ComponentTypeId componentTypeId) const;
 
         /// <summary>
         /// Pointer back to the owning Archetype.

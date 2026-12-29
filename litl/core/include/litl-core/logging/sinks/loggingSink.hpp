@@ -3,6 +3,8 @@
 
 #include <string>
 
+#include "litl-core/api.hpp"
+
 namespace litl
 {
     /// <summary>
@@ -12,19 +14,19 @@ namespace litl
     {
     public:
 
-        LoggingSink();
-        virtual ~LoggingSink();
+        LITL_API LoggingSink();
+        LITL_API virtual ~LoggingSink();
 
         LoggingSink(LoggingSink const&) = delete;
         LoggingSink& operator=(LoggingSink const&) = delete;
 
-        void enqueue(std::string const& message);
+        LITL_API void enqueue(std::string const& message);
 
         /// <summary>
         /// Processes all messages that are still in the queue and then stops the thread. The sink can not be restarted.
         /// Has to be called before the sink is destroyed, otherwise remaining messages are lost. The Logger does this for the sinks it owns.
         /// </summary>
-        void stop();
+        LITL_API void stop();
 
     protected:
 

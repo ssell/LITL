@@ -2,6 +2,7 @@
 #define LITL_ECS_ENTITY_COMMANDS_H__
 
 #include <memory>
+#include "litl-core/api.hpp"
 #include "litl-ecs/entity/entityCommandQueue.hpp"
 
 namespace litl
@@ -14,8 +15,8 @@ namespace litl
     {
     public:
 
-        EntityCommands();
-        ~EntityCommands();
+        LITL_API EntityCommands();
+        LITL_API ~EntityCommands();
 
         EntityCommands(EntityCommands const&) = delete;
         EntityCommands& operator=(EntityCommands const&) = delete;
@@ -23,14 +24,14 @@ namespace litl
         /// <summary>
         /// Resets the command buffer.
         /// </summary>
-        void reset() noexcept;
+        LITL_API void reset() noexcept;
 
         /// <summary>
         /// Returns the total of number of awaiting commands (both EntityCommand and DeferredEntityCommand).
         /// This does not include the number of "create entity" commands as they effectively vanish upon materialization.
         /// </summary>
         /// <returns></returns>
-        [[nodiscard]] size_t actionableCommandCount() const noexcept;
+        [[nodiscard]] LITL_API size_t actionableCommandCount() const noexcept;
 
         /// <summary>
         /// Materializes the DeferredEntityCommands into EntityCommands, inserts them into the provided
@@ -39,40 +40,40 @@ namespace litl
         /// <param name="world"></param>
         /// <param name="commands"></param>
         /// <param name="offset"></param>
-        void extractCommands(World const& world, std::vector<EntityCommand>& commands, size_t offset) noexcept;
+        LITL_API void extractCommands(World const& world, std::vector<EntityCommand>& commands, size_t offset) noexcept;
 
         /// <summary>
         /// Creates a temporary DeferredEntity. The DeferredEntity will be materialized into a true Entity
         /// when commands are next processed - typically at a sync point inbetween system groups.
         /// </summary>
         /// <returns></returns>
-        [[nodiscard]] DeferredEntity createEntity() noexcept;
+        [[nodiscard]] LITL_API DeferredEntity createEntity() noexcept;
 
         /// <summary>
         /// Inserts a command to destroy the specified Entity.
         /// </summary>
         /// <param name="entity"></param>
-        void destroyEntity(Entity entity) noexcept;
+        LITL_API void destroyEntity(Entity entity) noexcept;
 
         /// <summary>
         /// Inserts a command to destroy the specified DeferredEntity.
         /// </summary>
         /// <param name="entity"></param>
-        void destroyEntity(DeferredEntity entity) noexcept;
+        LITL_API void destroyEntity(DeferredEntity entity) noexcept;
 
         /// <summary>
         /// Inserts a command to add the specified component type onto the Entity.
         /// </summary>
         /// <param name="entity"></param>
         /// <param name="component"></param>
-        void addComponent(Entity entity, ComponentTypeId component) noexcept;
+        LITL_API void addComponent(Entity entity, ComponentTypeId component) noexcept;
 
         /// <summary>
         /// Inserts a command to add the specified component type onto the DeferredEntity.
         /// </summary>
         /// <param name="entity"></param>
         /// <param name="component"></param>
-        void addComponent(DeferredEntity entity, ComponentTypeId component) noexcept;
+        LITL_API void addComponent(DeferredEntity entity, ComponentTypeId component) noexcept;
 
         /// <summary>
         /// Inserts a command to add the specified component type onto the Entity.
@@ -81,7 +82,7 @@ namespace litl
         /// <param name="entity"></param>
         /// <param name="component"></param>
         /// <param name="sharedData"></param>
-        void addComponent(Entity entity, ComponentTypeId component, void* sharedData) noexcept;
+        LITL_API void addComponent(Entity entity, ComponentTypeId component, void* sharedData) noexcept;
 
         /// <summary>
         /// Inserts a command to add the specified component type onto the DeferredEntity.
@@ -90,7 +91,7 @@ namespace litl
         /// <param name="entity"></param>
         /// <param name="component"></param>
         /// <param name="sharedData"></param>
-        void addComponent(DeferredEntity entity, ComponentTypeId component, void* sharedData) noexcept;
+        LITL_API void addComponent(DeferredEntity entity, ComponentTypeId component, void* sharedData) noexcept;
 
         /// <summary>
         /// Inserts a command to add the specified component type onto the Entity.
@@ -101,7 +102,7 @@ namespace litl
         /// <param name="localData"></param>
         /// <param name="size"></param>
         /// <param name="alignment"></param>
-        void addComponent(Entity entity, ComponentTypeId component, void* localData, size_t size, size_t alignment) noexcept;
+        LITL_API void addComponent(Entity entity, ComponentTypeId component, void* localData, size_t size, size_t alignment) noexcept;
 
         /// <summary>
         /// Inserts a command to add the specified component type onto the DeferredEntity.
@@ -112,7 +113,7 @@ namespace litl
         /// <param name="localData"></param>
         /// <param name="size"></param>
         /// <param name="alignment"></param>
-        void addComponent(DeferredEntity entity, ComponentTypeId component, void* localData, size_t size, size_t alignment) noexcept;
+        LITL_API void addComponent(DeferredEntity entity, ComponentTypeId component, void* localData, size_t size, size_t alignment) noexcept;
 
         /// <summary>
         /// Inserts a command to add the specified component type onto the Entity.
@@ -169,14 +170,14 @@ namespace litl
         /// </summary>
         /// <param name="entity"></param>
         /// <param name="component"></param>
-        void removeComponent(Entity entity, ComponentTypeId component) noexcept;
+        LITL_API void removeComponent(Entity entity, ComponentTypeId component) noexcept;
 
         /// <summary>
         /// Inserts a command to remove the specified component type from the DeferredEntity.
         /// </summary>
         /// <param name="entity"></param>
         /// <param name="component"></param>
-        void removeComponent(DeferredEntity entity, ComponentTypeId component) noexcept;
+        LITL_API void removeComponent(DeferredEntity entity, ComponentTypeId component) noexcept;
 
         /// <summary>
         /// Inserts a command to remove the specified component type from the Entity.
@@ -200,13 +201,13 @@ namespace litl
             removeComponent(entity, ComponentDescriptor::get<T>()->id);
         }
 
-        void setParent(Entity entity, Entity parent) noexcept;
-        void setParent(Entity entity, DeferredEntity parent) noexcept;
-        void setParent(DeferredEntity entity, Entity parent) noexcept;
-        void setParent(DeferredEntity entity, DeferredEntity parent) noexcept;
+        LITL_API void setParent(Entity entity, Entity parent) noexcept;
+        LITL_API void setParent(Entity entity, DeferredEntity parent) noexcept;
+        LITL_API void setParent(DeferredEntity entity, Entity parent) noexcept;
+        LITL_API void setParent(DeferredEntity entity, DeferredEntity parent) noexcept;
 
-        void removeParent(Entity entity) noexcept;
-        void removeParent(DeferredEntity entity) noexcept;
+        LITL_API void removeParent(Entity entity) noexcept;
+        LITL_API void removeParent(DeferredEntity entity) noexcept;
 
     protected:
 

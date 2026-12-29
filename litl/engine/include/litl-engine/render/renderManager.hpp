@@ -4,6 +4,7 @@
 #include <memory>
 #include <queue>
 
+#include "litl-core/api.hpp"
 #include "litl-core/authority.hpp"
 #include "litl-core/services/serviceProvider.hpp"
 #include "litl-renderer/renderer.hpp"
@@ -30,42 +31,42 @@ namespace litl
     {
     public:
 
-        RenderManager();
-        ~RenderManager();
+        LITL_API RenderManager();
+        LITL_API ~RenderManager();
 
         void setup(Authority<Engine> authority, ServiceProvider& services) noexcept;
         void destroy(Authority<Engine> authority) noexcept;
         void onRender(Authority<EngineCallbacks> authority, float dt) noexcept;
-        [[nodiscard]] Renderer const* getRenderer() const noexcept;
+        [[nodiscard]] LITL_API Renderer const* getRenderer() const noexcept;
         void trackDirtyBuffer(Authority<GpuBuffer> auth, GpuBufferHandle handle) noexcept;
         void trackDirtyTexture(Authority<Texture> auth, TextureHandle handle) noexcept;
 
         /// <summary>
         /// Blocks until the GPU is idle.
         /// </summary>
-        void halt() noexcept;
+        LITL_API void halt() noexcept;
         
         /// <summary>
         /// The data format used by the scene, which may differ from the format of the swapchain.
         /// For example, for HDR lighting the scene format may be RGBA16_SFloat while the swapchain is still RGBA8_UNorm.
         /// </summary>
-        [[nodiscard]] RenderAttachmentFormats getSceneRenderFormats() const noexcept;
+        [[nodiscard]] LITL_API RenderAttachmentFormats getSceneRenderFormats() const noexcept;
 
         /// <summary>
         /// The data formats used by the renderer swapchain.
         /// </summary>
-        [[nodiscard]] RenderAttachmentFormats getSwapchainRenderFormats() const noexcept;
+        [[nodiscard]] LITL_API RenderAttachmentFormats getSwapchainRenderFormats() const noexcept;
 
         /// <summary>
         /// 
         /// </summary>
-        [[nodiscard]] TextureHandle getDefaultTextureHandle(TextureTableReservedIndices textureIndex) const noexcept;
+        [[nodiscard]] LITL_API TextureHandle getDefaultTextureHandle(TextureTableReservedIndices textureIndex) const noexcept;
 
         /// <summary>
         /// Returns the settings that the camera is rendered with: its own, or EngineConfiguration::postProcess if it has none.
         /// To change them, pass the modified settings to Camera::setPostProcessSettings.
         /// </summary>
-        [[nodiscard]] PostProcessSettings getPostProcessSettings(Camera const& camera) const noexcept;
+        [[nodiscard]] LITL_API PostProcessSettings getPostProcessSettings(Camera const& camera) const noexcept;
 
         /// <summary>
         /// Releases the camera's intermediate render targets. Called by the ObjectPool when the camera is destroyed.
@@ -86,7 +87,7 @@ namespace litl
         /// <summary>
         /// Discards the camera's TAA history for its next frame. Call on a camera cut or teleport.
         /// </summary>
-        void invalidateCameraHistory(CameraHandle camera) noexcept;
+        LITL_API void invalidateCameraHistory(CameraHandle camera) noexcept;
 
         /// <summary>
         /// Called by the TaaPass once it has recorded the write to the camera's current history buffer. See CameraTargetRegistry::markHistoryWritten.
@@ -96,7 +97,7 @@ namespace litl
         /// <summary>
         /// Approximate GPU memory held by every camera's intermediate render targets.
         /// </summary>
-        [[nodiscard]] uint64_t getCameraTargetResidentBytes() const noexcept;
+        [[nodiscard]] LITL_API uint64_t getCameraTargetResidentBytes() const noexcept;
 
     private:
 

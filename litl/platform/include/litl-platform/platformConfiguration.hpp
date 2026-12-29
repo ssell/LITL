@@ -3,6 +3,7 @@
 
 #include <cstdint>
 
+#include "litl-core/api.hpp"
 #include "litl-platform/platformTypes.hpp"
 #include "litl-platform/window/windowConfiguration.hpp"
 #include "litl-platform/input/inputConfiguration.hpp"
@@ -26,7 +27,7 @@ namespace litl
         /// </summary>
         InputConfiguration input{};
 
-        void sanitize() noexcept;
+        LITL_API void sanitize() noexcept;
     };
 }
 

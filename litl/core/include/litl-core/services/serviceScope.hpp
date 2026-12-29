@@ -4,6 +4,7 @@
 #include <any>
 #include <memory>
 
+#include "litl-core/api.hpp"
 #include "litl-core/impl.hpp"
 #include "litl-core/types.hpp"
 
@@ -26,8 +27,8 @@ namespace litl
     {
     public:
 
-        explicit ServiceScope(ServiceProvider* provider);
-        ~ServiceScope();
+        LITL_API explicit ServiceScope(ServiceProvider* provider);
+        LITL_API ~ServiceScope();
 
         template<typename ServiceType>
         std::shared_ptr<ServiceType> get()
@@ -46,7 +47,7 @@ namespace litl
 
     private:
 
-        std::any resolve(TypeId type) noexcept;
+        LITL_API std::any resolve(TypeId type) noexcept;
 
         struct Impl;
         ImplPtr<Impl, 128> m_impl;

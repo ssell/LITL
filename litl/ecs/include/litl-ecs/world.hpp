@@ -5,6 +5,7 @@
 #include <memory>
 #include <type_traits>
 
+#include "litl-core/api.hpp"
 #include "litl-core/services/serviceProvider.hpp"
 #include "litl-ecs/entity/entity.hpp"
 #include "litl-ecs/entity/entityRecord.hpp"
@@ -29,23 +30,23 @@ namespace litl
     {
     public:
 
-        World();
+        LITL_API World();
         World(World const&) = delete;
         World& operator=(World const&) = delete;
-        ~World();
+        LITL_API ~World();
 
-        [[nodiscard]] SystemCollection& getSystemCollection() const noexcept;
+        [[nodiscard]] LITL_API SystemCollection& getSystemCollection() const noexcept;
 
         /// <summary>
         /// Invoked once by the Engine during setup.
         /// </summary>
         /// <param name="services"></param>
-        void setup(ServiceProvider& services, std::shared_ptr<FrameCallbacks> callbacks) const noexcept;
+        LITL_API void setup(ServiceProvider& services, std::shared_ptr<FrameCallbacks> callbacks) const noexcept;
 
         /// <summary>
         /// Invoked once by the Engine prior to the first frame.
         /// </summary>
-        void finalize() const noexcept;
+        LITL_API void finalize() const noexcept;
 
         /// <summary>
         /// Immediately creates a new Entity.
@@ -61,14 +62,14 @@ namespace litl
         /// need to remember to manually invoke the scene to do so.
         /// </summary>
         /// <returns></returns>
-        [[nodiscard]] Entity createImmediate() const noexcept;
+        [[nodiscard]] LITL_API Entity createImmediate() const noexcept;
 
         /// <summary>
         /// Returns the record associated with the specified entity.
         /// </summary>
         /// <param name="entity"></param>
         /// <returns></returns>
-        [[nodiscard]] EntityRecord getEntityRecord(Entity entity) const noexcept;
+        [[nodiscard]] LITL_API EntityRecord getEntityRecord(Entity entity) const noexcept;
 
         /// <summary>
         /// Immediately destroys the Entity.
@@ -78,28 +79,28 @@ namespace litl
         /// setting up simple demos, tests, etc.
         /// </summary>
         /// <param name="entity"></param>
-        void destroyImmediate(Entity entity) const noexcept;
+        LITL_API void destroyImmediate(Entity entity) const noexcept;
 
         /// <summary>
         /// Checks if the entity is alive and can be operated on.
         /// </summary>
         /// <param name="entity"></param>
         /// <returns></returns>
-        bool isAlive(Entity entity) const noexcept;
+        LITL_API bool isAlive(Entity entity) const noexcept;
 
         /// <summary>
         /// Returns the id of the archetype the entity is in.
         /// </summary>
         /// <param name="entity"></param>
         /// <returns></returns>
-        [[nodiscard]] ArchetypeId getArchetypeId(Entity entity) const noexcept;
+        [[nodiscard]] LITL_API ArchetypeId getArchetypeId(Entity entity) const noexcept;
 
         /// <summary>
         /// Returns the number of components attached to this entity.
         /// </summary>
         /// <param name="entity"></param>
         /// <returns></returns>
-        [[nodiscard]] uint32_t componentCount(Entity entity) const noexcept;
+        [[nodiscard]] LITL_API uint32_t componentCount(Entity entity) const noexcept;
 
         /// <summary>
         /// Immediately adds the specified component to the Entity.
@@ -110,7 +111,7 @@ namespace litl
         /// </summary>
         /// <param name="entity"></param>
         /// <param name="component"></param>
-        void addComponentImmediate(Entity entity, ComponentTypeId component) const noexcept;
+        LITL_API void addComponentImmediate(Entity entity, ComponentTypeId component) const noexcept;
 
         /// <summary>
         /// Immediately adds the specified component to the Entity.
@@ -150,7 +151,7 @@ namespace litl
         /// </summary>
         /// <param name="entity"></param>
         /// <param name="componentData"></param>
-        void addComponentDataImmediate(Entity entity, ComponentData componentData) const noexcept;
+        LITL_API void addComponentDataImmediate(Entity entity, ComponentData componentData) const noexcept;
 
 
         /// <summary>
@@ -162,7 +163,7 @@ namespace litl
         /// </summary>
         /// <param name="entity"></param>
         /// <param name="components"></param>
-        void addComponentsImmediate(Entity entity, std::vector<ComponentTypeId>& components) const noexcept;
+        LITL_API void addComponentsImmediate(Entity entity, std::vector<ComponentTypeId>& components) const noexcept;
 
         /// <summary>
         /// Immediately adds the specified components to the Entity.
@@ -209,7 +210,7 @@ namespace litl
         /// </summary>
         /// <param name="entity"></param>
         /// <param name="component"></param>
-        void removeComponentImmediate(Entity entity, ComponentTypeId component) const noexcept;
+        LITL_API void removeComponentImmediate(Entity entity, ComponentTypeId component) const noexcept;
 
         /// <summary>
         /// Immediately removes the specified component from the Entity.
@@ -235,7 +236,7 @@ namespace litl
         /// </summary>
         /// <param name="entity"></param>
         /// <param name="components"></param>
-        void removeComponentsImmediate(Entity entity, std::vector<ComponentTypeId>& components) const noexcept;
+        LITL_API void removeComponentsImmediate(Entity entity, std::vector<ComponentTypeId>& components) const noexcept;
 
         /// <summary>
         /// Immediately removed the specified components from the Entity.
@@ -314,7 +315,7 @@ namespace litl
         /// <param name="entity"></param>
         /// <param name="component"></param>
         /// <returns></returns>
-        bool hasComponent(Entity entity, ComponentTypeId component) const noexcept;
+        LITL_API bool hasComponent(Entity entity, ComponentTypeId component) const noexcept;
 
         /// <summary>
         /// Sets the value of the specified component for the Entity if it exists.
@@ -355,14 +356,14 @@ namespace litl
         /// <param name="entity"></param>
         /// <param name="add"></param>
         /// <param name="remove"></param>
-        ArchetypeId mutateImmediate(Entity entity, std::span<ComponentData> add, std::span<ComponentTypeId> remove) const noexcept;
+        LITL_API ArchetypeId mutateImmediate(Entity entity, std::span<ComponentData> add, std::span<ComponentTypeId> remove) const noexcept;
 
         /// <summary>
         /// Runs all systems.
         /// </summary>
         /// <param name="dt">Time between start of last frame and start of this frame.</param>
         /// <param name="fixedStep">The fixed frame time for the FixedUpdate group.</para>
-        void run(float dt, float fixedStep);
+        LITL_API void run(float dt, float fixedStep);
 
         /// <summary>
         /// Destroys all systems, and releases the services that they hold on to. No system runs after this.
@@ -370,31 +371,31 @@ namespace litl
         /// Must be called before the program exits, on the main thread, and while no systems are running. Systems otherwise live until the static data
         /// of the engine is destroyed. When the engine is a DLL, that is after the game module, which has the code of its systems, has already shut down.
         /// </summary>
-        void destroySystems() const noexcept;
+        LITL_API void destroySystems() const noexcept;
 
         /// <summary>
         /// Retrieves the entity command buffer for the current thread.
         /// </summary>
         /// <returns></returns>
-        [[nodiscard]] EntityCommands& getCommandBuffer() const noexcept;
+        [[nodiscard]] LITL_API EntityCommands& getCommandBuffer() const noexcept;
 
         /// <summary>
         /// Builds and returns a SystemInfoGraph which details all systems in the world and where they are "located" (group and layer).
         /// </summary>
         /// <returns></returns>
-        [[nodiscard]] SystemInfoGraph buildInfoGraph() const noexcept;
+        [[nodiscard]] LITL_API SystemInfoGraph buildInfoGraph() const noexcept;
 
         /// <summary>
         /// Returns the current version of the World which is incremented each frame.
         /// </summary>
         /// <returns></returns>
-        [[nodiscard]] static uint32_t getVersion() noexcept;
+        [[nodiscard]] LITL_API static uint32_t getVersion() noexcept;
 
         /// <summary>
         /// Returns the current ECS world frame. 
         /// Note that this may not always line up exactly with a renderer frame count as they may be using multiple frames-in-flight.
         /// </summary>
-        [[nodiscard]] uint32_t getFrame() noexcept;
+        [[nodiscard]] LITL_API uint32_t getFrame() noexcept;
 
     protected:
 

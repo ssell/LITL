@@ -5,6 +5,7 @@
 #include <typeindex>
 #include <vector>
 
+#include "litl-core/api.hpp"
 #include "litl-core/types.hpp"
 #include "litl-core/traits.hpp"
 #include "litl-core/services/serviceDescriptor.hpp"
@@ -202,13 +203,13 @@ namespace litl
         /// Constructs a ServiceProvider.
         /// </summary>
         /// <returns></returns>
-        std::shared_ptr<ServiceProvider> build() const;
+        LITL_API std::shared_ptr<ServiceProvider> build() const;
 
         /// <summary>
         /// Returns the number of descriptors stored in the service collection.
         /// </summary>
         /// <returns></returns>
-        size_t size() const noexcept;
+        LITL_API size_t size() const noexcept;
 
     protected:
 

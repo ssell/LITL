@@ -4,6 +4,7 @@
 #include <memory>
 #include <span>
 
+#include "litl-core/api.hpp"
 #include "litl-core/authority.hpp"
 #include "litl-engine/objects/objectDescriptor.hpp"
 #include "litl-engine/objects/objectHandles.hpp"
@@ -30,10 +31,10 @@ namespace litl
     {
     public:
 
-        Shader();
-        Shader(Shader&& other) noexcept;
-        Shader& operator=(Shader&& other) noexcept;
-        ~Shader();
+        LITL_API Shader();
+        LITL_API Shader(Shader&& other) noexcept;
+        LITL_API Shader& operator=(Shader&& other) noexcept;
+        LITL_API ~Shader();
 
         /// <summary>
         /// Path when being created all at once.
@@ -52,8 +53,8 @@ namespace litl
         /// </summary>
         void destroy(Authority<ObjectPool> auth) noexcept;
 
-        [[nodiscard]] ShaderDescriptor const& getDescriptor() const noexcept;
-        [[nodiscard]] ShaderModuleHandle getShaderModuleHandle() const noexcept;
+        [[nodiscard]] LITL_API ShaderDescriptor const& getDescriptor() const noexcept;
+        [[nodiscard]] LITL_API ShaderModuleHandle getShaderModuleHandle() const noexcept;
 
     private:
 

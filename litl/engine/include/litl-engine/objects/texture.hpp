@@ -6,6 +6,7 @@
 #include <span>
 #include <vector>
 
+#include "litl-core/api.hpp"
 #include "litl-core/authority.hpp"
 #include "litl-engine/objects/objectDescriptor.hpp"
 #include "litl-engine/objects/objectHandles.hpp"
@@ -51,7 +52,7 @@ namespace litl
         /// </summary>
         void setSelfHandle(Authority<ObjectPool> auth, TextureHandle handle) noexcept;
 
-        [[nodiscard]] TextureHandle getHandle() const noexcept;
+        [[nodiscard]] LITL_API TextureHandle getHandle() const noexcept;
 
         /// <summary>
         /// 
@@ -61,29 +62,29 @@ namespace litl
         /// <summary>
         /// Returns the current width of the texture.
         /// </summary>
-        [[nodiscard]] uint32_t getWidth() const noexcept;
+        [[nodiscard]] LITL_API uint32_t getWidth() const noexcept;
 
         /// <summary>
         /// Returns the current height of the texture.
         /// </summary>
-        [[nodiscard]] uint32_t getHeight() const noexcept;
+        [[nodiscard]] LITL_API uint32_t getHeight() const noexcept;
 
         /// <summary>
         /// 
         /// </summary>
-        [[nodiscard]] TextureDescriptor const& getDescriptor() const noexcept;
+        [[nodiscard]] LITL_API TextureDescriptor const& getDescriptor() const noexcept;
 
         /// <summary>
         /// 
         /// </summary>
-        [[nodiscard]] TextureResourceHandle getTextureResourceHandle() const noexcept;
+        [[nodiscard]] LITL_API TextureResourceHandle getTextureResourceHandle() const noexcept;
 
         /// <summary>
         /// Returns the slot index this texture occupies in the global texture table if it was created with  TextureResourceDescriptor::residesInTextureTable true.
         /// Otherwise returns constants::uint32_null_index if it does not reside in the table.
         /// </summary>
         /// <returns></returns>
-        [[nodiscard]] uint32_t getTextureTableIndex() const noexcept;
+        [[nodiscard]] LITL_API uint32_t getTextureTableIndex() const noexcept;
 
         /// <summary>
         /// 
@@ -93,13 +94,13 @@ namespace litl
         /// <summary>
         /// Sets the CPU-side pixel bytes. These changes will not reflect on the GPU until apply is called.
         /// </summary>
-        [[nodiscard]] bool setPixelBytes(std::span<std::byte const> pixelBytes) noexcept;
+        [[nodiscard]] LITL_API bool setPixelBytes(std::span<std::byte const> pixelBytes) noexcept;
 
         /// <summary>
         /// If the pixel buffer is dirty, attempt to upload the changes to the GPU. 
         /// By default this action will be deferred up to one frame. If a command buffer is provided then the flush will occur immediately.
         /// </summary>
-        [[nodiscard]] bool apply(std::optional<CommandBufferHandle> commandBuffer) noexcept;
+        [[nodiscard]] LITL_API bool apply(std::optional<CommandBufferHandle> commandBuffer) noexcept;
 
         /// <summary>
         /// Invoked by the renderer when it is time to transfer any CPU data to the GPU.
@@ -111,7 +112,7 @@ namespace litl
         /// This is done by creating a new underlying texture resource of the appropriate size and marking the old texture resource to be destroyed.
         /// It is up to the caller to ensure it is safe to do so (at a sync point, texture not in use, etc.).
         /// </summary>
-        [[nodiscard]] bool resize(uint32_t width, uint32_t height) noexcept;
+        [[nodiscard]] LITL_API bool resize(uint32_t width, uint32_t height) noexcept;
 
     private:
 

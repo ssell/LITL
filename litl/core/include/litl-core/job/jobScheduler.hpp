@@ -7,6 +7,7 @@
 #include <optional>
 #include <vector>
 
+#include "litl-core/api.hpp"
 #include "litl-core/job/job.hpp"
 #include "litl-core/job/jobPool.hpp"
 
@@ -22,10 +23,10 @@ namespace litl
     {
     public:
 
-        JobScheduler();
+        LITL_API JobScheduler();
         JobScheduler(JobScheduler const&) = delete;
         JobScheduler& operator=(JobScheduler const&) = delete;
-        ~JobScheduler();
+        LITL_API ~JobScheduler();
 
         // ---------------------------------------------------------------------------------
         // Function Pointers (optional local data, optional shared data)
@@ -42,7 +43,7 @@ namespace litl
         /// <param name="func"></param>
         /// <param name="externalData">Pointer to externally provided data. Caller is responsible for ensuring the pointer is valid for the lifetime of the Job.</param>
         /// <returns></returns>
-        JobHandle create(Job::JobFunc func, void* externalData) noexcept;
+        LITL_API JobHandle create(Job::JobFunc func, void* externalData) noexcept;
 
         /// <summary>
         /// Allocates a Job with the provided Job-local data (which will be copied) and optional external data.
@@ -76,7 +77,7 @@ namespace litl
         /// </summary>
         /// <param name="func"></param>
         /// <param name="externalData">Pointer to externally provided data. Caller is responsible for ensuring the pointer is valid for the lifetime of the Job.</param>
-        void createAndSubmit(Job::JobFunc func, JobPriority priority, void* externalData) noexcept;
+        LITL_API void createAndSubmit(Job::JobFunc func, JobPriority priority, void* externalData) noexcept;
 
         /// <summary>
         /// Allocates a Job with the provided optional external data.
@@ -85,7 +86,7 @@ namespace litl
         /// </summary>
         /// <param name="func"></param>
         /// <param name="externalData">Pointer to externally provided data. Caller is responsible for ensuring the pointer is valid for the lifetime of the Job.</param>
-        void createAndSubmit(Job::JobFunc func, JobFence& fence, void* externalData) noexcept;
+        LITL_API void createAndSubmit(Job::JobFunc func, JobFence& fence, void* externalData) noexcept;
 
         /// <summary>
         /// Allocates a Job with the provided Job-local data (which will be copied) and optional external data.
@@ -184,14 +185,14 @@ namespace litl
         /// There is no guarantee of when the job is run.
         /// </summary>
         /// <param name="job"></param>
-        void submit(JobHandle handle, JobPriority priority) const noexcept;
+        LITL_API void submit(JobHandle handle, JobPriority priority) const noexcept;
 
         /// <summary>
         /// Submits the job and adds it to the specified fence.
         /// </summary>
         /// <param name="handle"></param>
         /// <param name="fence"></param>
-        void submit(JobHandle handle, JobFence& fence) const noexcept;
+        LITL_API void submit(JobHandle handle, JobFence& fence) const noexcept;
 
         /// <summary>
         /// Marks that the specified Job is dependent on another.
@@ -205,40 +206,40 @@ namespace litl
         /// <param name="dependent">The job that is dependent on another.</param>
         /// <param name="dependency"></param>
         /// <returns>Can return false if: either Job is null, their versions do not match, or the dependency already has the max number of dependents.</returns>
-        bool addDependency(JobHandle dependent, JobHandle dependency) const noexcept;
+        LITL_API bool addDependency(JobHandle dependent, JobHandle dependency) const noexcept;
 
         /// <summary>
         /// Returns the number of idle or active jobs.
         /// </summary>
         /// <returns></returns>
-        uint32_t jobCount() const noexcept;
+        LITL_API uint32_t jobCount() const noexcept;
 
         /// <summary>
         /// Returns the number of workers.
         /// </summary>
         /// <returns></returns>
-        uint32_t workerCount() const noexcept;
+        LITL_API uint32_t workerCount() const noexcept;
 
         /// <summary>
         /// Resolves the job referred to by the handle.
         /// </summary>
         /// <param name="handle"></param>
         /// <returns></returns>
-        Job* resolve(JobHandle handle) const noexcept;
+        LITL_API Job* resolve(JobHandle handle) const noexcept;
 
         /// <summary>
         /// Returns if the handle is still valid.
         /// </summary>
         /// <param name="handle"></param>
         /// <returns></returns>
-        bool valid(JobHandle handle) const noexcept;
+        LITL_API bool valid(JobHandle handle) const noexcept;
 
         /// <summary>
         /// A blocking sync point on the scheduler.
         /// Waits for all jobs to be completed and then resets the underlying job pool.
         /// </summary>
         /// <returns>True if done waiting without timing out. False if timed out.</returns>
-        bool wait(uint32_t timeoutMs = 1000) const noexcept;
+        LITL_API bool wait(uint32_t timeoutMs = 1000) const noexcept;
 
     protected:
 

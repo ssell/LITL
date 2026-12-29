@@ -7,6 +7,7 @@
 #include <optional>
 #include <string_view>
 
+#include "litl-core/api.hpp"
 #include "litl-core/authority.hpp"
 #include "litl-core/stringId.hpp"
 #include "litl-core/math/types/vec2.hpp"
@@ -65,19 +66,19 @@ namespace litl
         /// <summary>
         /// Returns the descriptor used to create this action map.
         /// </summary>
-        [[nodiscard]] ActionMapDescriptor const& getDescriptor() const noexcept;
+        [[nodiscard]] LITL_API ActionMapDescriptor const& getDescriptor() const noexcept;
 
         /// <summary>
         /// Returns the id assigned to the action map.
         /// </summary>
-        [[nodiscard]] StringId getId() const noexcept;
+        [[nodiscard]] LITL_API StringId getId() const noexcept;
 
         /// <summary>
         /// Returns the name of the action map.
         /// </summary>
-        [[nodiscard]] std::string_view getName() const noexcept;
+        [[nodiscard]] LITL_API std::string_view getName() const noexcept;
 
-        [[nodiscard]] std::optional<ActionMapState> getBindingState(StringId bindingId) const noexcept;
+        [[nodiscard]] LITL_API std::optional<ActionMapState> getBindingState(StringId bindingId) const noexcept;
 
     private:
 

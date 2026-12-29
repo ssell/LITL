@@ -5,6 +5,7 @@
 #include <mutex>
 #include <vector>
 
+#include "litl-core/api.hpp"
 #include "litl-core/authority.hpp"
 #include "litl-core/impl.hpp"
 #include "litl-core/task/task.hpp"
@@ -24,8 +25,8 @@ namespace litl
     {
     public:
 
-        TaskManager();
-        ~TaskManager();
+        LITL_API TaskManager();
+        LITL_API ~TaskManager();
 
         TaskManager(TaskManager const&) = delete;
         TaskManager& operator=(TaskManager const&) = delete;
@@ -36,12 +37,12 @@ namespace litl
         /// <summary>
         /// Drains the main-thread task queue and destroys and finished tasks that were created with destroyOnComplete set to true.
         /// </summary>
-        void update() noexcept;
+        LITL_API void update() noexcept;
 
         /// <summary>
         /// Releases the specified finished task if it was created with destroyOnComplete set to false.
         /// </summary>
-        void releaseTask(TaskId id) noexcept;
+        LITL_API void releaseTask(TaskId id) noexcept;
 
         /// <summary>
         /// Schedules a task to begin running on the next available worker thread.
@@ -74,11 +75,11 @@ namespace litl
             return id;
         }
 
-        TaskThreadPool* getThreadPool() noexcept;
+        LITL_API TaskThreadPool* getThreadPool() noexcept;
 
     private:
 
-        [[nodiscard]] static uint32_t nextId() noexcept;
+        [[nodiscard]] LITL_API static uint32_t nextId() noexcept;
 
         std::vector<OwnedTask> m_ownedTasks;
         std::unique_ptr<TaskThreadPool> m_pTaskThreadPool;

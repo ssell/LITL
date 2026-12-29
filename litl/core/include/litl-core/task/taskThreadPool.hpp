@@ -9,6 +9,7 @@
 #include <thread>
 #include <vector>
 
+#include "litl-core/api.hpp"
 #include "litl-core/moveOnlyFunc.hpp"
 
 namespace litl
@@ -21,7 +22,7 @@ namespace litl
     {
     public:
 
-        explicit TaskThreadPool(uint32_t threadCount);
+        LITL_API explicit TaskThreadPool(uint32_t threadCount);
 
         /// <summary>
         /// Blocks until the workers have finished all work that is still in the queue.
@@ -32,13 +33,13 @@ namespace litl
         /// Adds the coroutine to the queue of work to be run.
         /// </summary>
         /// <param name="handle"></param>
-        void schedule(std::coroutine_handle<> handle) noexcept;
+        LITL_API void schedule(std::coroutine_handle<> handle) noexcept;
 
         /// <summary>
         /// Adds a custom function to the queue of work to be run.
         /// </summary>
         /// <param name="func"></param>
-        void post(MoveOnlyFunc<void()> func) noexcept;
+        LITL_API void post(MoveOnlyFunc<void()> func) noexcept;
 
     private:
 

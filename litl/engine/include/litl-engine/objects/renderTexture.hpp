@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 
+#include "litl-core/api.hpp"
 #include "litl-core/authority.hpp"
 #include "litl-core/math/types/vec2.hpp"
 #include "litl-engine/objects/objectDescriptor.hpp"
@@ -98,14 +99,14 @@ namespace litl
         void setSelfHandle(Authority<ObjectPool> auth, RenderTextureHandle handle) noexcept;
         void destroy(Authority<ObjectPool> auth) noexcept;
 
-        [[nodiscard]] RenderTextureDescriptor const& getDescriptor() const noexcept;
-        [[nodiscard]] TextureHandle getColorTextureHandle() const noexcept;
-        [[nodiscard]] TextureHandle getDepthTextureHandle() const noexcept;
-        [[nodiscard]] RenderTextureSizePolicy getSizePolicy() const noexcept;
-        [[nodiscard]] uint32_t getWidth() const noexcept;
-        [[nodiscard]] uint32_t getHeight() const noexcept;
+        [[nodiscard]] LITL_API RenderTextureDescriptor const& getDescriptor() const noexcept;
+        [[nodiscard]] LITL_API TextureHandle getColorTextureHandle() const noexcept;
+        [[nodiscard]] LITL_API TextureHandle getDepthTextureHandle() const noexcept;
+        [[nodiscard]] LITL_API RenderTextureSizePolicy getSizePolicy() const noexcept;
+        [[nodiscard]] LITL_API uint32_t getWidth() const noexcept;
+        [[nodiscard]] LITL_API uint32_t getHeight() const noexcept;
 
-        [[nodiscard]] bool resize(uint32_t width, uint32_t height) noexcept;
+        [[nodiscard]] LITL_API bool resize(uint32_t width, uint32_t height) noexcept;
         [[nodiscard]] bool resize(Authority<RenderManager> auth, uint32_t width, uint32_t height) noexcept;
 
     private:

@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include "litl-core/api.hpp"
 #include "litl-core/debug.hpp"
 #include "litl-core/containers/pagedVector.hpp"
 #include "litl-ecs/constants.hpp"
@@ -28,25 +29,25 @@ namespace litl
     {
     public:
 
-        ArchetypeId id() const noexcept;
-        uint64_t componentHash() const noexcept;
-        ArchetypeComponents const& componentTypes() const noexcept;
-        uint32_t componentCount() const noexcept;
-        uint32_t entityCount() const noexcept;
+        LITL_API ArchetypeId id() const noexcept;
+        LITL_API uint64_t componentHash() const noexcept;
+        LITL_API ArchetypeComponents const& componentTypes() const noexcept;
+        LITL_API uint32_t componentCount() const noexcept;
+        LITL_API uint32_t entityCount() const noexcept;
 
-        ChunkLayout const& chunkLayout() const noexcept;
-        Chunk& getChunk(EntityRecord record) noexcept;
-        Chunk& getChunk(uint32_t const index) noexcept;
+        LITL_API ChunkLayout const& chunkLayout() const noexcept;
+        LITL_API Chunk& getChunk(EntityRecord record) noexcept;
+        LITL_API Chunk& getChunk(uint32_t const index) noexcept;
 
         /// <summary>
         /// Number of chunks that currently hold entities.
         /// </summary>
-        uint32_t chunkCount() const noexcept;
+        LITL_API uint32_t chunkCount() const noexcept;
 
         /// <summary>
         /// Number of chunks that exist, including empty ones that are kept for reuse.
         /// </summary>
-        uint32_t allocatedChunkCount() const noexcept;
+        LITL_API uint32_t allocatedChunkCount() const noexcept;
 
         template<ValidComponentType ComponentType>
         ComponentType& getComponent(EntityRecord record) noexcept
@@ -61,8 +62,8 @@ namespace litl
             return hasComponent(ComponentDescriptor::get<ComponentType>()->id);
         }
 
-        bool hasComponent(ComponentTypeId componentTypeId) const noexcept;
-        bool hasComponent(ComponentTypeId componentTypeId, size_t& index) const noexcept;
+        LITL_API bool hasComponent(ComponentTypeId componentTypeId) const noexcept;
+        LITL_API bool hasComponent(ComponentTypeId componentTypeId, size_t& index) const noexcept;
 
         template<ValidComponentType ComponentType>
         void setComponent(EntityRecord record, ComponentType const& component) noexcept
@@ -71,7 +72,7 @@ namespace litl
             chunk.getComponentArray<ComponentType>(m_chunkLayout)[record.archetypeIndex % m_chunkLayout.entityCapacity] = component;
         }
 
-        void setComponent(EntityRecord record, ComponentDescriptor const* component, void* from);
+        LITL_API void setComponent(EntityRecord record, ComponentDescriptor const* component, void* from);
 
     protected:
 

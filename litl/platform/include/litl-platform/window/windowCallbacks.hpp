@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 
+#include "litl-core/api.hpp"
 #include "litl-core/authority.hpp"
 #include "litl-core/constants.hpp"
 #include "litl-core/inlineFunc.hpp"
@@ -53,21 +54,21 @@ namespace litl
     {
     public:
 
-        WindowCallbacks();
-        ~WindowCallbacks();
+        LITL_API WindowCallbacks();
+        LITL_API ~WindowCallbacks();
 
         WindowCallbacks(WindowCallbacks const&) = delete;
         WindowCallbacks& operator=(WindowCallbacks const&) = delete;
 
-        void processDeferredCommands();
+        LITL_API void processDeferredCommands();
 
-        WindowCallbackHandle registerWindowOpenedCallback(OnWindowEventFunc&& func, WindowCallbackPriority priority = WindowCallbackPriority::Medium) noexcept;
-        WindowCallbackHandle registerWindowClosedCallback(OnWindowEventFunc&& func, WindowCallbackPriority priority = WindowCallbackPriority::Medium) noexcept;
-        WindowCallbackHandle registerWindowMinimizedCallback(OnWindowEventFunc&& func, WindowCallbackPriority priority = WindowCallbackPriority::Medium) noexcept;
-        WindowCallbackHandle registerWindowRestoredCallback(OnWindowEventFunc&& func, WindowCallbackPriority priority = WindowCallbackPriority::Medium) noexcept;
-        WindowCallbackHandle registerWindowResizedCallback(OnWindowEventFunc&& func, WindowCallbackPriority priority = WindowCallbackPriority::Medium) noexcept;
+        LITL_API WindowCallbackHandle registerWindowOpenedCallback(OnWindowEventFunc&& func, WindowCallbackPriority priority = WindowCallbackPriority::Medium) noexcept;
+        LITL_API WindowCallbackHandle registerWindowClosedCallback(OnWindowEventFunc&& func, WindowCallbackPriority priority = WindowCallbackPriority::Medium) noexcept;
+        LITL_API WindowCallbackHandle registerWindowMinimizedCallback(OnWindowEventFunc&& func, WindowCallbackPriority priority = WindowCallbackPriority::Medium) noexcept;
+        LITL_API WindowCallbackHandle registerWindowRestoredCallback(OnWindowEventFunc&& func, WindowCallbackPriority priority = WindowCallbackPriority::Medium) noexcept;
+        LITL_API WindowCallbackHandle registerWindowResizedCallback(OnWindowEventFunc&& func, WindowCallbackPriority priority = WindowCallbackPriority::Medium) noexcept;
 
-        void unregisterCallback(WindowCallbackHandle handle) noexcept;
+        LITL_API void unregisterCallback(WindowCallbackHandle handle) noexcept;
 
         void invokeWindowOpenedEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept;
         void invokeWindowClosedEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept;

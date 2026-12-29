@@ -7,16 +7,18 @@
 #include <string_view>
 #include <type_traits>
 
+#include "litl-core/api.hpp"
+
 namespace litl
 {
-    uint32_t hash32(void const* data, size_t length);
-    uint32_t hash32(void const* data, size_t length, uint32_t seed);
+    LITL_API uint32_t hash32(void const* data, size_t length);
+    LITL_API uint32_t hash32(void const* data, size_t length, uint32_t seed);
 
-    uint64_t hash64(void const* data, size_t length);
-    uint64_t hash64(void const* data, size_t length, uint64_t seed);
+    LITL_API uint64_t hash64(void const* data, size_t length);
+    LITL_API uint64_t hash64(void const* data, size_t length, uint64_t seed);
 
-    void hashCombine32(uint32_t& lhs, uint32_t rhs);
-    void hashCombine64(uint64_t& lhs, uint64_t rhs);
+    LITL_API void hashCombine32(uint32_t& lhs, uint32_t rhs);
+    LITL_API void hashCombine64(uint64_t& lhs, uint64_t rhs);
     
     template<typename T>
     uint64_t hashPOD(T const& pod)
@@ -62,8 +64,8 @@ namespace litl
         return hash64(data.data() + start, sizeof(T) * length, seed);
     }
 
-    uint64_t hashString(std::string_view str);
-    uint64_t hashString(std::string_view str, uint64_t seed);
+    LITL_API uint64_t hashString(std::string_view str);
+    LITL_API uint64_t hashString(std::string_view str, uint64_t seed);
 
     constexpr uint64_t fastHashString(std::string_view str)
     {

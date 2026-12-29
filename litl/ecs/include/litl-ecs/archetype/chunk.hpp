@@ -6,6 +6,7 @@
 #include <optional>
 #include <span>
 
+#include "litl-core/api.hpp"
 #include "litl-ecs/constants.hpp"
 #include "litl-ecs/archetype/chunkLayout.hpp"
 #include "litl-ecs/archetype/chunkHeader.hpp"
@@ -37,22 +38,22 @@ namespace litl
     {
     public:
 
-        Chunk(uint32_t index, ChunkLayout const* layout);
+        LITL_API Chunk(uint32_t index, ChunkLayout const* layout);
         Chunk(Chunk const&) = delete;
         Chunk& operator=(Chunk const&) = delete;
-        ~Chunk();
+        LITL_API ~Chunk();
 
-        ChunkHeader* getHeader() noexcept;
-        ChunkHeader const* getHeader() const noexcept;
-        uint32_t size() const noexcept;
+        LITL_API ChunkHeader* getHeader() noexcept;
+        LITL_API ChunkHeader const* getHeader() const noexcept;
+        LITL_API uint32_t size() const noexcept;
 
-        std::byte* data() noexcept;
+        LITL_API std::byte* data() noexcept;
 
-        void incrementEntityCount() noexcept;
-        void decrementEntityCount() noexcept;
-        std::span<Entity const> getEntities(ChunkLayout const& layout) const noexcept;
-        void add(ChunkLayout const& layout, uint32_t addAtIndex, Entity entity) noexcept;
-        std::optional<Entity> removeAndSwap(ChunkLayout const& layout, uint32_t removeAtIndex, Chunk* swapFromChunk, uint32_t swapFromChunkIndex) noexcept;
+        LITL_API void incrementEntityCount() noexcept;
+        LITL_API void decrementEntityCount() noexcept;
+        LITL_API std::span<Entity const> getEntities(ChunkLayout const& layout) const noexcept;
+        LITL_API void add(ChunkLayout const& layout, uint32_t addAtIndex, Entity entity) noexcept;
+        LITL_API std::optional<Entity> removeAndSwap(ChunkLayout const& layout, uint32_t removeAtIndex, Chunk* swapFromChunk, uint32_t swapFromChunkIndex) noexcept;
 
         template<ValidComponentType ComponentType>
         ComponentType* getRawComponentArray(ChunkLayout const& layout) noexcept
@@ -82,9 +83,9 @@ namespace litl
             return { getRawComponentArray<ComponentType>(layout), entityCount };
         }
 
-        std::byte const* getComponentArray(ChunkLayout const& layout, ComponentTypeId componentTypeId) const;
-        std::byte const* tryGetComponentArray(ChunkLayout const& layout, ComponentTypeId componentTypeId) const;
-        void setComponentValue(ChunkLayout const& layout, ComponentDescriptor const* component, uint32_t entityChunkIndex, void* from) noexcept;
+        LITL_API std::byte const* getComponentArray(ChunkLayout const& layout, ComponentTypeId componentTypeId) const;
+        LITL_API std::byte const* tryGetComponentArray(ChunkLayout const& layout, ComponentTypeId componentTypeId) const;
+        LITL_API void setComponentValue(ChunkLayout const& layout, ComponentDescriptor const* component, uint32_t entityChunkIndex, void* from) noexcept;
 
     protected:
 

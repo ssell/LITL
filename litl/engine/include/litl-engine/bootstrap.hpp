@@ -3,6 +3,7 @@
 
 #include <memory>
 
+#include "litl-core/api.hpp"
 #include "litl-core/services/serviceCollection.hpp"
 #include "litl-core/services/serviceProvider.hpp"
 #include "litl-ecs/system/systemCollection.hpp"
@@ -45,39 +46,39 @@ namespace litl
         /// Adds all of the default services.
         /// </summary>
         /// <param name="services"></param>
-        void defaultConfigureServices(ServiceCollection& services);
+        LITL_API void defaultConfigureServices(ServiceCollection& services);
 
         /// <summary>
         /// Adds all of the default systems.
         /// </summary>
         /// <param name="systems"></param>
-        void defaultConfigureSystems(SystemCollection& systems);
+        LITL_API void defaultConfigureSystems(SystemCollection& systems);
 
         /// <summary>
         /// Adds all of the default objects.
         /// </summary>
         /// <param name="services"></param>
         /// <param name="ecs"></param>
-        void defaultBootstrap(ServiceProvider& services, EntityCommands& commands);
+        LITL_API void defaultBootstrap(ServiceProvider& services, EntityCommands& commands);
 
         /// <summary>
         /// Adds no default services.
         /// </summary>
         /// <param name="services"></param>
-        void nullConfigureServices(ServiceCollection& services);
+        LITL_API void nullConfigureServices(ServiceCollection& services);
 
         /// <summary>
         /// Adds no default systems.
         /// </summary>
         /// <param name="systems"></param>
-        void nullConfigureSystems(SystemCollection& systems);
+        LITL_API void nullConfigureSystems(SystemCollection& systems);
 
         /// <summary>
         /// Adds no default objects.
         /// </summary>
         /// <param name="services"></param>
         /// <param name="ecs"></param>
-        void nullBootstrap(ServiceProvider& services, EntityCommands& commands);
+        LITL_API void nullBootstrap(ServiceProvider& services, EntityCommands& commands);
     }
 
     /// <summary>

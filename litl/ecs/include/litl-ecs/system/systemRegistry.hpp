@@ -1,6 +1,7 @@
 #ifndef LITL_ECS_SYSTEM_REGISTRY_H__
 #define LITL_ECS_SYSTEM_REGISTRY_H__
 
+#include "litl-core/api.hpp"
 #include "litl-core/types.hpp"
 #include "litl-ecs/system/system.hpp"
 #include "litl-ecs/system/systemTraits.hpp"
@@ -31,7 +32,7 @@ namespace litl
         /// <summary>
         /// Returns the system that belongs to the type, and creates it if there is none yet.
         /// </summary>
-        static System* findOrCreate(TypeId typeId) noexcept;
+        LITL_API static System* findOrCreate(TypeId typeId) noexcept;
     };
 }
 

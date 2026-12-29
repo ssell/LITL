@@ -6,6 +6,7 @@
 #include <tuple>
 #include <vector>
 
+#include "litl-core/api.hpp"
 #include "litl-core/debug.hpp"
 #include "litl-core/job/jobScheduler.hpp"
 #include "litl-core/job/jobFence.hpp"
@@ -36,12 +37,12 @@ namespace litl
     {
     public:
 
-        System();
-        ~System();
+        LITL_API System();
+        LITL_API ~System();
 
-        SystemTypeId id() const noexcept;
+        LITL_API SystemTypeId id() const noexcept;
 
-        SystemGroup group() const noexcept;
+        LITL_API SystemGroup group() const noexcept;
 
         /// <summary>
         /// Post-instantiation user system type attachment to this System instance.
@@ -97,30 +98,30 @@ namespace litl
         /// Alerts the system of new archetypes so that it can bind to any relevant.
         /// </summary>
         /// <param name="newArchetypes"></param>
-        void updateArchetypes(std::vector<ArchetypeId> const& newArchetypes) const noexcept;
+        LITL_API void updateArchetypes(std::vector<ArchetypeId> const& newArchetypes) const noexcept;
 
         /// <summary>
         /// Called once per system lifetime to initialize its internal state.
         /// </summary>
         /// <param name="services"></param>
-        void setup(ServiceProvider& services);
+        LITL_API void setup(ServiceProvider& services);
 
         /// <summary>
         /// Called once per frame, immediately prior to the parallel execution of the run method.
         /// </summary>
-        void prepare();
+        LITL_API void prepare();
 
         /// <summary>
         /// Runs the underyling user system over the provided chunk. The actual execution is performed by a SystemRunner.
         /// This variation of run does not internally use any form of async and runs all chunks of the calling thread.
         /// </summary>
-        void run(World& world, uint32_t frameIndex, float elapsedTime, float deltaTime);
+        LITL_API void run(World& world, uint32_t frameIndex, float elapsedTime, float deltaTime);
 
         /// <summary>
         /// Runs the underyling user system over the provided chunk. The actual execution is performed by a SystemRunner.
         /// Execution of the "run" method is done in a parallel manner using jobs and there may be any number of invocations of it operating at the same time on other chunks.
         /// </summary>
-        void runAsync(World& world, uint32_t frameIndex, float elapsedTime, float deltaTime, JobScheduler& scheduler, JobFence& fence);
+        LITL_API void runAsync(World& world, uint32_t frameIndex, float elapsedTime, float deltaTime, JobScheduler& scheduler, JobFence& fence);
 
     protected:
 
@@ -155,7 +156,7 @@ namespace litl
         /// Returns the internal local buffer used to store the typed SystemWrapper.
         /// </summary>
         /// <returns></returns>
-        void* getLocalWrapperStorageAddress();
+        LITL_API void* getLocalWrapperStorageAddress();
 
         /// <summary>
         /// Store the wrapped typed SystemWrapper setup, run, and destroy functions.
@@ -164,17 +165,17 @@ namespace litl
         /// <param name="prepare"></param>
         /// <param name="run"></param>
         /// <param name="destroy"></param>
-        void storeLocalWrapperFunctions(ErasedSystemSetupFunc setup, ErasedSystemPrepareFunc prepare, ErasedSystemRunFunc run, ErasedSystemWrapperDestroyFunc destroy);
+        LITL_API void storeLocalWrapperFunctions(ErasedSystemSetupFunc setup, ErasedSystemPrepareFunc prepare, ErasedSystemRunFunc run, ErasedSystemWrapperDestroyFunc destroy);
 
         /// <summary>
         /// Registers that the system runs on any archetype with the specified component type.
         /// </summary>
-        void registerComponentType(ComponentTypeId componentType) const noexcept;
+        LITL_API void registerComponentType(ComponentTypeId componentType) const noexcept;
 
         /// <summary>
         /// Registers that the system can not run on any archetype with the specified component type present.
         /// </summary>
-        void registerExcludedComponentType(ComponentTypeId componentType) const noexcept;
+        LITL_API void registerExcludedComponentType(ComponentTypeId componentType) const noexcept;
 
         /// <summary>
         /// Given a tuple of System::update argument types (ie <Foo&, Bar const&>), extracts out the individual component types (Foo, Bar) 

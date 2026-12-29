@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <thread>
 
+#include "litl-core/api.hpp"
 #include "litl-core/constants.hpp"
 
 namespace litl
@@ -37,18 +38,18 @@ namespace litl
         /// Retrieves the ThreadInfo for the current thread.
         /// </summary>
         /// <returns></returns>
-        static ThreadInfo& get() noexcept;
+        LITL_API static ThreadInfo& get() noexcept;
 
         /// <summary>
         /// Invoked by the Engine to claim the thread it is instantiated on as the main thread.
         /// </summary>
-        static void setMainThread() noexcept;
+        LITL_API static void setMainThread() noexcept;
 
         /// <summary>
         /// Returns if the current thread is the main thread.
         /// </summary>
         /// <returns></returns>
-        static bool isMainThread() noexcept;
+        LITL_API static bool isMainThread() noexcept;
     };
 
     /// <summary>
@@ -67,7 +68,7 @@ namespace litl
         /// Resets the internal spin count.
         /// Low count level spins are faster than high count spins.
         /// </summary>
-        void reset();
+        LITL_API void reset();
 
         /// <summary>
         /// Increments the spin count and stalls the thread. 
@@ -75,7 +76,7 @@ namespace litl
         /// If count is low it perfroms a CPU-level PAUSE.
         /// If count is high it performs an OS-level YIELD hint.
         /// </summary>
-        void spin();
+        LITL_API void spin();
 
     private:
 

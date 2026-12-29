@@ -7,6 +7,7 @@
 #include <string>
 #include <type_traits>
 
+#include "litl-core/api.hpp"
 #include "litl-core/math/glm.hpp"
 #include <glm/gtc/type_ptr.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -31,8 +32,8 @@ namespace litl
 
         constexpr mat3() noexcept {}
         constexpr explicit mat3(glm::mat3 const& other) noexcept : value(other) {}
-        explicit mat3(mat4 const& other) noexcept;
-        explicit mat3(quat const& quaternion) noexcept;
+        LITL_API explicit mat3(mat4 const& other) noexcept;
+        LITL_API explicit mat3(quat const& quaternion) noexcept;
         explicit mat3(std::array<float, 9> array) noexcept : value(glm::make_mat3(array.data())) {}
 
         constexpr explicit mat3(std::span<float const> values)

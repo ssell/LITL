@@ -6,6 +6,8 @@
 #include <thread>
 #include <vector>
 
+#include "litl-core/api.hpp"
+
 namespace litl
 {
     /// <summary>
@@ -25,31 +27,31 @@ namespace litl
         /// <summary>
         /// Invoked once by whatever is the main thread.
         /// </summary>
-        static void RegisterMainThreadQueue() noexcept;
+        LITL_API static void RegisterMainThreadQueue() noexcept;
 
         /// <summary>
         /// Retrieves the queue registered to the main thread.
         /// </summary>
         /// <returns></returns>
-        static TaskThreadQueue& GetMainThreadQueue() noexcept;
+        LITL_API static TaskThreadQueue& GetMainThreadQueue() noexcept;
 
         /// <summary>
         /// Is the current thread the one in which this was created?
         /// </summary>
         /// <returns></returns>
-        bool isCurrentThread() const noexcept;
+        LITL_API bool isCurrentThread() const noexcept;
 
         /// <summary>
         /// Places the coroutine handle into the pending handle vector.
         /// It will be resumed on the next call to drain.
         /// </summary>
         /// <param name="handle"></param>
-        void schedule(std::coroutine_handle<> handle) noexcept;
+        LITL_API void schedule(std::coroutine_handle<> handle) noexcept;
 
         /// <summary>
         /// Swaps the pending and draining handles and resumes all draining handles (previously pending).
         /// </summary>
-        void drain() noexcept;
+        LITL_API void drain() noexcept;
 
     private:
 

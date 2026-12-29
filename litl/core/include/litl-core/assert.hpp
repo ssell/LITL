@@ -6,6 +6,7 @@
 #include <functional>
 #include <utility>
 
+#include "litl-core/api.hpp"
 #include "litl-core/logging/logging.hpp"
 
 namespace litl
@@ -26,8 +27,8 @@ namespace litl
         struct Assert
         {
             // Defined in the .cpp so that there is only one of each handler. In the header, each module (executable or DLL) would have its own.
-            static AssertHandler& getAssertHandler();
-            static AssertHandler& getFatalAssertHandler();
+            LITL_API static AssertHandler& getAssertHandler();
+            LITL_API static AssertHandler& getFatalAssertHandler();
         };
     }
 }

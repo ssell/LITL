@@ -3,6 +3,7 @@
 
 #include <memory>
 
+#include "litl-core/api.hpp"
 #include "litl-engine/config.hpp"
 #include "litl-engine/bootstrap.hpp"
 
@@ -13,17 +14,17 @@ namespace litl
     {
     public:
 
-        explicit Engine(EngineSetupFunctions setup = DefaultEngineSetup);
-        ~Engine();
+        LITL_API explicit Engine(EngineSetupFunctions setup = DefaultEngineSetup);
+        LITL_API ~Engine();
 
         Engine(Engine&&) = delete;
         Engine(Engine const&) = delete;
         Engine& operator=(Engine&&) = delete;
         Engine& operator=(Engine const&) = delete;
 
-        void setup(Configuration config, ConfigureServicesFunc servicesFunc, ConfigureSystemsFunc systemsFunc, ConfigureCallbacksFunc callbacksFunc, BootstrapFunc bootstrapFunc) noexcept;
-        bool start() noexcept;
-        void shutdown() noexcept;
+        LITL_API void setup(Configuration config, ConfigureServicesFunc servicesFunc, ConfigureSystemsFunc systemsFunc, ConfigureCallbacksFunc callbacksFunc, BootstrapFunc bootstrapFunc) noexcept;
+        LITL_API bool start() noexcept;
+        LITL_API void shutdown() noexcept;
 
     protected:
 

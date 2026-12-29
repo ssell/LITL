@@ -3,6 +3,7 @@
 
 #include <optional>
 
+#include "litl-core/api.hpp"
 #include "litl-core/authority.hpp"
 #include "litl-core/math/types.hpp"
 #include "litl-core/math/bounds.hpp"
@@ -205,7 +206,7 @@ namespace litl
         /// <summary>
         /// Returns the handle that points to this camera instance.
         /// </summary>
-        [[nodiscard]] CameraHandle getHandle() const noexcept;
+        [[nodiscard]] LITL_API CameraHandle getHandle() const noexcept;
 
         /// <summary>
         /// Updates the cameras view matrix, world position, etc. with the provided world matrix.
@@ -223,31 +224,31 @@ namespace litl
         /// <summary>
         /// Is this camera the current main camera?
         /// </summary>
-        [[nodiscard]] bool isMainCamera() const noexcept;
+        [[nodiscard]] LITL_API bool isMainCamera() const noexcept;
 
         /// <summary>
         /// Sets the y-axis field-of-view (in radians) for the camera.
         /// Only relevant for perspective projections. 
         /// </summary>
         /// <param name="radians"></param>
-        void setFieldOfView(float radians) noexcept;
+        LITL_API void setFieldOfView(float radians) noexcept;
 
         /// <summary>
         /// Retrieves the y-axis field-of-view (in radians) for the camera.
         /// Only relevant for perspective projections.
         /// </summary>
-        [[nodiscard]] float getFieldOfView() const noexcept;
+        [[nodiscard]] LITL_API float getFieldOfView() const noexcept;
 
         /// <summary>
         /// Updates the viewport size and aspect ratio.
         /// </summary>
-        void setViewportSize(vec2 size) noexcept;
+        LITL_API void setViewportSize(vec2 size) noexcept;
 
         /// <summary>
         /// Gets the aspect ratio (width/height) of the camera.
         /// Only relevant for perspective projections.
         /// </summary>
-        [[nodiscard]] float getAspectRatio() const noexcept;
+        [[nodiscard]] LITL_API float getAspectRatio() const noexcept;
 
         /// <summary>
         /// Sets the orthographic projection bounds of the camera.
@@ -257,25 +258,25 @@ namespace litl
         /// <param name="right"></param>
         /// <param name="bottom"></param>
         /// <param name="top"></param>
-        void setOrthographicBounds(float left, float right, float bottom, float top) noexcept;
+        LITL_API void setOrthographicBounds(float left, float right, float bottom, float top) noexcept;
 
         /// <summary>
         /// Retrieves the orthographic bounds (left, right, bottom, top) of the camera.
         /// Only relevant for orthographic projections.
         /// </summary>
-        [[nodiscard]] vec4 getOrthographicBounds() const noexcept;
+        [[nodiscard]] LITL_API vec4 getOrthographicBounds() const noexcept;
 
         /// <summary>
         /// Retrieves the world matrix of the camera.
         /// This may be up to one frame old as it is updated only once during PreRender.
         /// </summary>
-        mat4 const& getWorldMatrix() const noexcept;
+        LITL_API mat4 const& getWorldMatrix() const noexcept;
         
         /// <summary>
         /// Retrieves the view matrix of the camera.
         /// This may be up to one frame old as it is updated only once during PreRender.
         /// </summary>
-        mat4 const& getViewMatrix() const noexcept;
+        LITL_API mat4 const& getViewMatrix() const noexcept;
 
         /// <summary>
         /// Sets the projection matrix of the camera.
@@ -283,189 +284,189 @@ namespace litl
         /// as the camera is updated only once per frame during PreRender.
         /// </summary>
         /// <param name="projMatrix"></param>
-        void setProjectionMatrix(mat4 const& projMatrix) noexcept;
+        LITL_API void setProjectionMatrix(mat4 const& projMatrix) noexcept;
 
         /// <summary>
         /// Retrieves the projection matrix of the camera.
         /// </summary>
-        [[nodiscard]] mat4 const& getProjectionMatrix() const noexcept;
+        [[nodiscard]] LITL_API mat4 const& getProjectionMatrix() const noexcept;
 
         /// <summary>
         /// Retrieves the view-projection matrix of the camera.
         /// This may be up to one frame old as it is updated only once during PreRender.
         /// </summary>
-        [[nodiscard]] mat4 const& getViewProjectionMatrix() const noexcept;
+        [[nodiscard]] LITL_API mat4 const& getViewProjectionMatrix() const noexcept;
 
         /// <summary>
         /// Retrieves the world position of the camera.
         /// This may be up to one frame old as it is updated only once during PreRender.
         /// </summary>
-        [[nodiscard]] vec3 getWorldPosition() const noexcept;
+        [[nodiscard]] LITL_API vec3 getWorldPosition() const noexcept;
 
         /// <summary>
         /// Forcibly overrides the cameras world position.
         /// </summary>
-        void setWorldPosition(vec3 position) noexcept;
+        LITL_API void setWorldPosition(vec3 position) noexcept;
 
         /// <summary>
         /// Rotates the camera so it is looking at the specified position.
         /// </summary>
         /// <param name="target">The world-space point to look at.</param>
         /// <param name="up">The normalized up vector.</param>
-        void lookAt(vec3 target, vec3 up) noexcept;
+        LITL_API void lookAt(vec3 target, vec3 up) noexcept;
 
         /// <summary>
         /// Rotates the camera so it is looking along the specified forward vector.
         /// </summary>
         /// <param name="forward"></param>
         /// <param name="up"></param>
-        void lookToward(vec3 forward, vec3 up) noexcept;
+        LITL_API void lookToward(vec3 forward, vec3 up) noexcept;
 
         /// <summary>
         /// Retrieves the viewing frustum of the camera.
         /// This may be up to one frame old as it is updated only once during PreRender.
         /// </summary>
-        [[nodiscard]] bounds::Frustum const& getFrustum() const noexcept;
+        [[nodiscard]] LITL_API bounds::Frustum const& getFrustum() const noexcept;
 
         /// <summary>
         /// Retrieves the entity that represents this camera in the world.
         /// </summary>
-        [[nodiscard]] Entity getEntity() const noexcept;
+        [[nodiscard]] LITL_API Entity getEntity() const noexcept;
 
         /// <summary>
         /// Returns the clear color of the camera.
         /// </summary>
-        [[nodiscard]] color const& getClearColor() const noexcept;
+        [[nodiscard]] LITL_API color const& getClearColor() const noexcept;
 
         /// <summary>
         /// Sets the clear color of the camera.
         /// </summary>
-        void setClearColor(color const& clearColor) noexcept;
+        LITL_API void setClearColor(color const& clearColor) noexcept;
 
         /// <summary>
         /// Returns whether or not the camera renders out color values.
         /// </summary>
-        [[nodiscard]] bool getColorEnabled() const noexcept;
+        [[nodiscard]] LITL_API bool getColorEnabled() const noexcept;
 
         /// <summary>
         /// Returns whether or not the camera renders out depth values.
         /// </summary>
-        [[nodiscard]] bool getDepthEnabled() const noexcept;
+        [[nodiscard]] LITL_API bool getDepthEnabled() const noexcept;
 
         /// <summary>
         /// Retrieves the render texture that the camera is rendering to.
         /// If this is not set, then the camera is rendering to the swapchain.
         /// </summary>
-        [[nodiscard]] RenderTextureHandle getRenderTextureHandle() const noexcept;
+        [[nodiscard]] LITL_API RenderTextureHandle getRenderTextureHandle() const noexcept;
 
         /// <summary>
         /// Sets the render texture that the camera is rendering to.
         /// </summary>
-        void setRenderTextureHandle(RenderTextureHandle handle) noexcept;
+        LITL_API void setRenderTextureHandle(RenderTextureHandle handle) noexcept;
 
         /// <summary>
         /// Converts the provided 2D screen-space position into a world-space ray whose origin is on the near plane and points towards the far plane.
         /// </summary>
-        [[nodiscard]] Ray screenPosToWorldRay(vec2 screenPos) const noexcept;
+        [[nodiscard]] LITL_API Ray screenPosToWorldRay(vec2 screenPos) const noexcept;
 
         /// <summary>
         /// Retrieves the descriptor that was used to create this camera.
         /// </summary>
-        [[nodiscard]] CameraDescriptor const& getDescriptor() const noexcept;
+        [[nodiscard]] LITL_API CameraDescriptor const& getDescriptor() const noexcept;
 
         /// <summary>
         /// Sets whether this camera is active or not. Cameras that are not active will not draw to their target.
         /// </summary>
-        void setActive(bool active) noexcept;
+        LITL_API void setActive(bool active) noexcept;
 
         /// <summary>
         /// Returns if this camera is marked active.
         /// </summary>
-        [[nodiscard]] bool getIsActive() const noexcept;
+        [[nodiscard]] LITL_API bool getIsActive() const noexcept;
 
         /// <summary>
         /// Sets the camera priority level. Higher values are drawn last so that they are drawn over earlier/lower priority cameras.
         /// </summary>
-        void setCameraPriority(uint32_t priority) noexcept;
+        LITL_API void setCameraPriority(uint32_t priority) noexcept;
 
         /// <summary>
         /// Retrieves the camera priority level. Higher values are drawn last so that they are drawn over earlier/lower priority cameras.
         /// </summary>
-        [[nodiscard]] uint32_t getCameraPriority() const noexcept;
+        [[nodiscard]] LITL_API uint32_t getCameraPriority() const noexcept;
 
         /// <summary>
         /// Retrieves the type of camera this was created as.
         /// </summary>
-        [[nodiscard]] CameraType getCameraType() const noexcept;
+        [[nodiscard]] LITL_API CameraType getCameraType() const noexcept;
 
         /// <summary>
         /// Returns the near clip distance for the camera.
         /// </summary>
         /// <returns></returns>
-        [[nodiscard]] float getNear() const noexcept;
+        [[nodiscard]] LITL_API float getNear() const noexcept;
 
         /// <summary>
         /// Returns the far clip distance for the camera.
         /// </summary>
         /// <returns></returns>
-        [[nodiscard]] float getFar() const noexcept;
+        [[nodiscard]] LITL_API float getFar() const noexcept;
 
         /// <summary>
         /// Returns if shadow maps should be generated for this camera.
         /// </summary>
-        [[nodiscard]] bool getShadowsEnabled() const noexcept;
+        [[nodiscard]] LITL_API bool getShadowsEnabled() const noexcept;
 
         /// <summary>
         /// Sets if shadow maps should be generated for this camera.
         /// </summary>
-        void setShadowsEnabled(bool enabled) noexcept;
+        LITL_API void setShadowsEnabled(bool enabled) noexcept;
 
         /// <summary>
         /// Returns the type of projection used by the camera.
         /// </summary>
-        [[nodiscard]] CameraProjection getProjection() const noexcept;
+        [[nodiscard]] LITL_API CameraProjection getProjection() const noexcept;
 
         /// <summary>
         /// Returns the normalized forward vector of the camera.
         /// </summary>
         /// <returns></returns>
-        [[nodiscard]] vec3 getForward() const noexcept;
+        [[nodiscard]] LITL_API vec3 getForward() const noexcept;
 
         /// <summary>
         /// 
         /// </summary>
-        [[nodiscard]] float getTanFovXHalf() const noexcept;
+        [[nodiscard]] LITL_API float getTanFovXHalf() const noexcept;
 
         /// <summary>
         /// 
         /// </summary>
-        [[nodiscard]] float getTanFovYHalf() const noexcept;
+        [[nodiscard]] LITL_API float getTanFovYHalf() const noexcept;
 
         /// <summary>
         /// Enables the specified feature on the camera.
         /// </summary>
-        void enableFeature(CameraFeatureFlagBits feature) noexcept;
+        LITL_API void enableFeature(CameraFeatureFlagBits feature) noexcept;
 
         /// <summary>
         /// Disables the specified feature on the camera if it is enabled.
         /// </summary>
-        void disableFeature(CameraFeatureFlag feature) noexcept;
+        LITL_API void disableFeature(CameraFeatureFlag feature) noexcept;
 
         /// <summary>
         /// Returns all enabled features on this camera.
         /// </summary>
-        [[nodiscard]] CameraFeatureFlag getFeatures() const noexcept;
+        [[nodiscard]] LITL_API CameraFeatureFlag getFeatures() const noexcept;
 
         /// <summary>
         /// Sets the post process settings of this camera. Out of range values are clamped.
         /// Pass std::nullopt to go back to EngineConfiguration::postProcess.
         /// </summary>
-        void setPostProcessSettings(std::optional<PostProcessSettings> const& settings) noexcept;
+        LITL_API void setPostProcessSettings(std::optional<PostProcessSettings> const& settings) noexcept;
 
         /// <summary>
         /// Returns the settings of this camera, or std::nullopt if it uses EngineConfiguration::postProcess.
         /// </summary>
-        [[nodiscard]] std::optional<PostProcessSettings> const& getPostProcessSettings() const noexcept;
+        [[nodiscard]] LITL_API std::optional<PostProcessSettings> const& getPostProcessSettings() const noexcept;
 
     private:
 

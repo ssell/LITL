@@ -8,6 +8,7 @@
 #include <string>
 #include <type_traits>
 
+#include "litl-core/api.hpp"
 #include "litl-core/math/glm.hpp"
 #include <glm/gtc/type_ptr.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -41,8 +42,8 @@ namespace litl
     {
         constexpr mat4() noexcept {}
         constexpr explicit mat4(glm::mat4 const& other) noexcept : value(other) {}
-        explicit mat4(mat3 const& other) noexcept;
-        explicit mat4(quat const& quaternion) noexcept;
+        LITL_API explicit mat4(mat3 const& other) noexcept;
+        LITL_API explicit mat4(quat const& quaternion) noexcept;
         explicit mat4(std::array<float, 16> array) noexcept : value(glm::make_mat4(array.data())) {}
 
         constexpr explicit mat4(std::span<float const> values)
@@ -481,7 +482,7 @@ namespace litl
         // Utility
         // ---------------------------------------------------------------------------------
 
-        bool decompose(vec3& outPosition, quat& outRotation, vec3& outScale) const noexcept;
+        LITL_API bool decompose(vec3& outPosition, quat& outRotation, vec3& outScale) const noexcept;
 
         constexpr mat4& zero() noexcept
         {

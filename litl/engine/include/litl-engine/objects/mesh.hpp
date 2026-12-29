@@ -4,6 +4,7 @@
 #include <memory>
 #include <span>
 
+#include "litl-core/api.hpp"
 #include "litl-core/authority.hpp"
 #include "litl-core/containers/common.hpp"
 #include "litl-core/math/geometry/geoMesh.hpp"
@@ -110,17 +111,17 @@ namespace litl
         /// <summary>
         /// Retrieves the descriptor that was used to create this mesh.
         /// </summary>
-        [[nodiscard]] MeshDescriptor const& getDescriptor() const noexcept;
+        [[nodiscard]] LITL_API MeshDescriptor const& getDescriptor() const noexcept;
 
         /// <summary>
         /// Retrieves the handle of the underlying vertex buffer.
         /// </summary>
-        [[nodiscard]] GpuBufferHandle getVertexBuffer() const noexcept;
+        [[nodiscard]] LITL_API GpuBufferHandle getVertexBuffer() const noexcept;
 
         /// <summary>
         /// Retrieves the handle of the underlying index buffer.
         /// </summary>
-        [[nodiscard]] GpuBufferHandle getIndexBuffer() const noexcept;
+        [[nodiscard]] LITL_API GpuBufferHandle getIndexBuffer() const noexcept;
 
         /// <summary>
         /// Sets the vertices for the mesh.
@@ -138,7 +139,7 @@ namespace litl
         /// </summary>
         /// <param name="toCpu">If true, the data is copied into the internal GeoMesh.</param>
         /// <param name="toGpu">If true, the data is copied into the internal GpuBuffer.</param>
-        [[nodiscard]] bool setVertices(std::span<std::byte const> data, size_t vertexElementSize, bool toCpu, bool toGpu, ErrorCode& error) noexcept;
+        [[nodiscard]] LITL_API bool setVertices(std::span<std::byte const> data, size_t vertexElementSize, bool toCpu, bool toGpu, ErrorCode& error) noexcept;
 
         /// <summary>
         /// Sets the indices for the mesh.
@@ -156,27 +157,27 @@ namespace litl
         /// </summary>
         /// <param name="toCpu">If true, the data is copied into the internal GeoMesh.</param>
         /// <param name="toGpu">If true, the data is copied into the internal GpuBuffer.</param>
-        [[nodiscard]] bool setIndices(std::span<std::byte const> data, size_t indexElementSize, bool toCpu, bool toGpu, ErrorCode& error) noexcept;
+        [[nodiscard]] LITL_API bool setIndices(std::span<std::byte const> data, size_t indexElementSize, bool toCpu, bool toGpu, ErrorCode& error) noexcept;
 
         /// <summary>
         /// Attempts to upload any changes to the underlying GeoMesh to the GPU.
         /// </summary>
-        [[nodiscard]] bool uploadCpuMeshToGpu(ErrorCode& error) noexcept;
+        [[nodiscard]] LITL_API bool uploadCpuMeshToGpu(ErrorCode& error) noexcept;
 
         /// <summary>
         /// Retrieves the underlying CPU-side GeoMesh which may or may not be in memory still.
         /// </summary>
-        [[nodiscard]] GeoMesh& getGeoMesh() noexcept;
+        [[nodiscard]] LITL_API GeoMesh& getGeoMesh() noexcept;
 
         /// <summary>
         /// Retrieves the underlying CPU-side GeoMesh which may or may not be in memory still.
         /// </summary>
-        GeoMesh const& getGeoMesh() const noexcept;
+        LITL_API GeoMesh const& getGeoMesh() const noexcept;
 
         /// <summary>
         /// Retrieves the bounds of the underlying GeoMesh.
         /// </summary>
-        [[nodiscard]] bounds::AABB const& getBounds() const noexcept;
+        [[nodiscard]] LITL_API bounds::AABB const& getBounds() const noexcept;
 
     private:
 

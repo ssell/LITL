@@ -5,6 +5,7 @@
 #include <string_view>
 #include <vector>
 
+#include "litl-core/api.hpp"
 #include "litl-core/authority.hpp"
 #include "litl-core/impl.hpp"
 #include "litl-core/stringId.hpp"
@@ -44,8 +45,8 @@ namespace litl
     {
     public:
 
-        AssetManager();
-        ~AssetManager();
+        LITL_API AssetManager();
+        LITL_API ~AssetManager();
 
         AssetManager(AssetManager const&) = delete;
         AssetManager& operator=(AssetManager const&) = delete;
@@ -53,42 +54,42 @@ namespace litl
         void setup(Authority<Engine> auth, ServiceProvider& services) noexcept;
         void destroy(Authority<Engine> auth) noexcept;
         void registerAwaitingDependency(Authority<AwaitAssetDependencies> auth, std::coroutine_handle<> handle, std::span<Asset* const> dependencies, Asset* dependent) noexcept;
-        void onFrameStart() noexcept;
+        LITL_API void onFrameStart() noexcept;
 
-        [[nodiscard]] AssetHandle getAsset(std::string_view resource) noexcept;
+        [[nodiscard]] LITL_API AssetHandle getAsset(std::string_view resource) noexcept;
 
-        [[nodiscard]] MaterialAssetHandle getMaterialHandle(std::string_view resource) noexcept;
-        [[nodiscard]] AssetStatus getMaterialAssetStatus(MaterialAssetHandle handle) noexcept;
-        [[nodiscard]] MaterialAsset* getMaterial(std::string_view resource) noexcept;
-        [[nodiscard]] MaterialAsset* getMaterial(MaterialAssetHandle handle) noexcept;
+        [[nodiscard]] LITL_API MaterialAssetHandle getMaterialHandle(std::string_view resource) noexcept;
+        [[nodiscard]] LITL_API AssetStatus getMaterialAssetStatus(MaterialAssetHandle handle) noexcept;
+        [[nodiscard]] LITL_API MaterialAsset* getMaterial(std::string_view resource) noexcept;
+        [[nodiscard]] LITL_API MaterialAsset* getMaterial(MaterialAssetHandle handle) noexcept;
         [[nodiscard]] MaterialAssetHandle createMaterialAssetFromMemory(Authority<ModelAsset> auth, std::string_view key, import::MaterialIntermediateData intermediateData) noexcept;
 
-        [[nodiscard]] MeshAssetHandle getMeshHandle(std::string_view resource) noexcept;
-        [[nodiscard]] AssetStatus getMeshAssetStatus(MeshAssetHandle handle) noexcept;
-        [[nodiscard]] MeshAsset* getMesh(std::string_view resource) noexcept;
-        [[nodiscard]] MeshAsset* getMesh(MeshAssetHandle handle) noexcept;
-        [[nodiscard]] MeshRef getMeshRef(std::string_view resource) noexcept;
+        [[nodiscard]] LITL_API MeshAssetHandle getMeshHandle(std::string_view resource) noexcept;
+        [[nodiscard]] LITL_API AssetStatus getMeshAssetStatus(MeshAssetHandle handle) noexcept;
+        [[nodiscard]] LITL_API MeshAsset* getMesh(std::string_view resource) noexcept;
+        [[nodiscard]] LITL_API MeshAsset* getMesh(MeshAssetHandle handle) noexcept;
+        [[nodiscard]] LITL_API MeshRef getMeshRef(std::string_view resource) noexcept;
         [[nodiscard]] MeshAssetHandle createMeshAssetFromMemory(Authority<ModelAsset> auth, std::string_view key, GeoMesh geoMesh) noexcept;
 
-        [[nodiscard]] ModelAssetHandle getModelHandle(std::string_view resource) noexcept;
-        [[nodiscard]] AssetStatus getModelAssetStatus(ModelAssetHandle handle) noexcept;
-        [[nodiscard]] ModelAsset* getModel(std::string_view resource) noexcept;
-        [[nodiscard]] ModelAsset* getModel(ModelAssetHandle handle) noexcept;
+        [[nodiscard]] LITL_API ModelAssetHandle getModelHandle(std::string_view resource) noexcept;
+        [[nodiscard]] LITL_API AssetStatus getModelAssetStatus(ModelAssetHandle handle) noexcept;
+        [[nodiscard]] LITL_API ModelAsset* getModel(std::string_view resource) noexcept;
+        [[nodiscard]] LITL_API ModelAsset* getModel(ModelAssetHandle handle) noexcept;
 
-        [[nodiscard]] ShaderAssetHandle getShaderHandle(std::string_view resource) noexcept;
-        [[nodiscard]] AssetStatus getShaderAssetStatus(ShaderAssetHandle handle) noexcept;
-        [[nodiscard]] ShaderAsset* getShader(std::string_view resource) noexcept;
-        [[nodiscard]] ShaderAsset* getShader(ShaderAssetHandle handle) noexcept;
+        [[nodiscard]] LITL_API ShaderAssetHandle getShaderHandle(std::string_view resource) noexcept;
+        [[nodiscard]] LITL_API AssetStatus getShaderAssetStatus(ShaderAssetHandle handle) noexcept;
+        [[nodiscard]] LITL_API ShaderAsset* getShader(std::string_view resource) noexcept;
+        [[nodiscard]] LITL_API ShaderAsset* getShader(ShaderAssetHandle handle) noexcept;
 
-        [[nodiscard]] TextAssetHandle getTextHandle(std::string_view resource) noexcept;
-        [[nodiscard]] AssetStatus getTextAssetStatus(TextAssetHandle handle) noexcept;
-        [[nodiscard]] TextAsset* getText(std::string_view resource) noexcept;
-        [[nodiscard]] TextAsset* getText(TextAssetHandle handle) noexcept;
+        [[nodiscard]] LITL_API TextAssetHandle getTextHandle(std::string_view resource) noexcept;
+        [[nodiscard]] LITL_API AssetStatus getTextAssetStatus(TextAssetHandle handle) noexcept;
+        [[nodiscard]] LITL_API TextAsset* getText(std::string_view resource) noexcept;
+        [[nodiscard]] LITL_API TextAsset* getText(TextAssetHandle handle) noexcept;
 
-        [[nodiscard]] TextureAssetHandle getTextureHandle(std::string_view resource) noexcept;
-        [[nodiscard]] AssetStatus getTextureAssetStatus(TextureAssetHandle handle) noexcept;
-        [[nodiscard]] TextureAsset* getTexture(std::string_view resource) noexcept;
-        [[nodiscard]] TextureAsset* getTexture(TextureAssetHandle handle) noexcept;
+        [[nodiscard]] LITL_API TextureAssetHandle getTextureHandle(std::string_view resource) noexcept;
+        [[nodiscard]] LITL_API AssetStatus getTextureAssetStatus(TextureAssetHandle handle) noexcept;
+        [[nodiscard]] LITL_API TextureAsset* getTexture(std::string_view resource) noexcept;
+        [[nodiscard]] LITL_API TextureAsset* getTexture(TextureAssetHandle handle) noexcept;
         [[nodiscard]] TextureAssetHandle createTextureAssetFromMemory(Authority<ModelAsset> auth, std::string_view key, std::shared_ptr<import::TextureIntermediateData> intermediateData, TextureChannel channels) noexcept;
 
     private:

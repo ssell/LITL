@@ -6,6 +6,7 @@
 #include <string>
 #include <type_traits>
 
+#include "litl-core/api.hpp"
 #include "litl-core/math/glm.hpp"
 #include <glm/gtc/type_ptr.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -25,8 +26,8 @@ namespace litl
         constexpr quat() noexcept {}
         constexpr explicit quat(glm::quat const& other) noexcept : value(other) {}
         constexpr quat(float w, float x, float y, float z) noexcept : value(w, x, y, z) {}
-        explicit quat(mat3 const& matrix) noexcept;
-        explicit quat(mat4 const& matrix) noexcept;
+        LITL_API explicit quat(mat3 const& matrix) noexcept;
+        LITL_API explicit quat(mat4 const& matrix) noexcept;
 
         // ---------------------------------------------------------------------------------
         // Equality
@@ -285,8 +286,8 @@ namespace litl
             return 2.0f * glm::acos(glm::min(glm::abs(cosTheta), 1.0f));
         }
 
-        [[nodiscard]] mat3 toMat3() const noexcept;
-        [[nodiscard]] mat4 toMat4() const noexcept;
+        [[nodiscard]] LITL_API mat3 toMat3() const noexcept;
+        [[nodiscard]] LITL_API mat4 toMat4() const noexcept;
 
         /// <summary>
         /// Returns the euler angle (pitch-yaw-roll) representation of this quaternion. Returned angles are in degrees.

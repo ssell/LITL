@@ -5,6 +5,7 @@
 #include <span>
 #include <vector>
 
+#include "litl-core/api.hpp"
 #include "litl-ecs/constants.hpp"
 #include "litl-ecs/component/component.hpp"
 #include "litl-ecs/entity/entityRecord.hpp"
@@ -81,14 +82,14 @@ namespace litl
         /// </summary>
         /// <param name="components"></param>
         /// <returns></returns>
-        static Archetype* getByComponents(ArchetypeComponents& components) noexcept;
+        LITL_API static Archetype* getByComponents(ArchetypeComponents& components) noexcept;
 
         /// <summary>
         /// Retrieves the archetype by the provided list of component ids.
         /// </summary>
         /// <param name="components"></param>
         /// <returns></returns>
-        static Archetype* getByComponents(std::initializer_list<ComponentTypeId> components) noexcept;
+        LITL_API static Archetype* getByComponents(std::initializer_list<ComponentTypeId> components) noexcept;
 
         /// <summary>
         /// Retrieves all archetype ids that have the specified component.

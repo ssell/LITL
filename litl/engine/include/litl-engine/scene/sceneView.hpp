@@ -5,6 +5,7 @@
 #include <span>
 #include <vector>
 
+#include "litl-core/api.hpp"
 #include "litl-core/math/bounds.hpp"
 #include "litl-ecs/entity/entity.hpp"
 #include "litl-ecs/component/component.hpp"
@@ -26,15 +27,15 @@ namespace litl
     {
     public:
 
-        SceneView();
-        ~SceneView();
+        LITL_API SceneView();
+        LITL_API ~SceneView();
 
         /// <summary>
         /// Returns true if the entity is present in the scene.
         /// </summary>
         /// <param name="entity"></param>
         /// <returns></returns>
-        [[nodiscard]] bool isPresent(Entity entity) const noexcept;
+        [[nodiscard]] LITL_API bool isPresent(Entity entity) const noexcept;
 
         /// <summary>
         /// Adds the entity to the scene.
@@ -45,7 +46,7 @@ namespace litl
         /// </summary>
         /// <param name="entity"></param>
         /// <param name="transform"></param>
-        void track(Entity entity, Transform const& transform) noexcept;
+        LITL_API void track(Entity entity, Transform const& transform) noexcept;
 
         /// <summary>
         /// Adds the entity to the scene.
@@ -57,28 +58,28 @@ namespace litl
         /// <param name="entity"></param>
         /// <param name="transform"></param>
         /// <param name="bounds"></param>
-        void track(Entity entity, Transform const& transform, bounds::AABB bounds) noexcept;
+        LITL_API void track(Entity entity, Transform const& transform, bounds::AABB bounds) noexcept;
 
         /// <summary>
         /// Returns the parent of the entity. If it has no parent, returns Entity::null().
         /// </summary>
         /// <param name="entity"></param>
         /// <returns></returns>
-        [[nodiscard]] Entity getParent(Entity entity) const noexcept;
+        [[nodiscard]] LITL_API Entity getParent(Entity entity) const noexcept;
 
         /// <summary>
         /// Returns all entities that are children of the specified entity.
         /// </summary>
         /// <param name="entity"></param>
         /// <returns></returns>
-        [[nodiscard]] std::vector<Entity> getChildren(Entity entity) const noexcept;
+        [[nodiscard]] LITL_API std::vector<Entity> getChildren(Entity entity) const noexcept;
 
         /// <summary>
         /// Returns the index into the GPU buffers which the entity occupies.
         /// </summary>
         /// <param name="entity"></param>
         /// <returns></returns>
-        [[nodiscard]] uint32_t getGpuBufferIndex(Entity entity) const noexcept;
+        [[nodiscard]] LITL_API uint32_t getGpuBufferIndex(Entity entity) const noexcept;
 
         /// <summary>
         /// Retrieves the previously calculated world matrix for the specified entity.
@@ -87,20 +88,20 @@ namespace litl
         /// </summary>
         /// <param name="entity"></param>
         /// <returns></returns>
-        [[nodiscard]] mat4 getWorldMatrix(Entity entity) const noexcept;
+        [[nodiscard]] LITL_API mat4 getWorldMatrix(Entity entity) const noexcept;
 
         /// <summary>
         /// Returns a read-only span of all entity world matrices.
         /// </summary>
         /// <returns></returns>
-        [[nodiscard]] std::span<mat4 const> getWorldMatrices() const noexcept;
+        [[nodiscard]] LITL_API std::span<mat4 const> getWorldMatrices() const noexcept;
 
         /// <summary>
         /// Returns a read-only span of all entity world matrices as of the previous frame, in the same order as getWorldMatrices.
         /// Equal to the current world matrix for an entity that is new to the scene, or whose motion was reset.
         /// </summary>
         /// <returns></returns>
-        [[nodiscard]] std::span<mat4 const> getPreviousWorldMatrices() const noexcept;
+        [[nodiscard]] LITL_API std::span<mat4 const> getPreviousWorldMatrices() const noexcept;
 
         /// <summary>
         /// Call when moving an entity somewhere else at once, such as a teleport or respawn. Otherwise it is treated as having travelled
@@ -110,7 +111,7 @@ namespace litl
         /// before the PreRender group. Not needed for new entities. May be called from a parallel system.
         /// </summary>
         /// <param name="entity"></param>
-        void resetMotion(Entity entity) noexcept;
+        LITL_API void resetMotion(Entity entity) noexcept;
 
         /// <summary>
         /// Retrieves the previously calculated world position for the specified entity.
@@ -119,7 +120,7 @@ namespace litl
         /// </summary>
         /// <param name="entity"></param>
         /// <returns></returns>
-        [[nodiscard]] vec3 getWorldPosition(Entity entity) const noexcept;
+        [[nodiscard]] LITL_API vec3 getWorldPosition(Entity entity) const noexcept;
 
         /// <summary>
         /// Returns all entities that are within or intersect the specified AABB.
@@ -127,7 +128,7 @@ namespace litl
         /// <param name="aabb"></param>
         /// <param name="entities"></param>
         /// <param name="sorted">If true, entities will be returned based on distance to the AABB center in ascending order.</param>
-        void query(bounds::AABB aabb, std::vector<PartitionQueryResult>& entities, bool sorted, uint32_t limit = 0u) const noexcept;
+        LITL_API void query(bounds::AABB aabb, std::vector<PartitionQueryResult>& entities, bool sorted, uint32_t limit = 0u) const noexcept;
 
         /// <summary>
         /// Returns all entities that within or intersect the specified AABB and that have the specified component attached to them.
@@ -136,7 +137,7 @@ namespace litl
         /// <param name="componentType"></param>
         /// <param name="entities"></param>
         /// <param name="sorted">If true, entities will be returned based on distance to the AABB center in ascending order.</param>
-        void query(bounds::AABB aabb, ComponentTypeId componentType, std::vector<PartitionQueryResult>& entities, bool sorted, uint32_t limit = 0u) const noexcept;
+        LITL_API void query(bounds::AABB aabb, ComponentTypeId componentType, std::vector<PartitionQueryResult>& entities, bool sorted, uint32_t limit = 0u) const noexcept;
 
         /// <summary>
         /// Returns all entities that within or intersect the specified AABB and that have the specified component attached to them.
@@ -156,7 +157,7 @@ namespace litl
         /// <param name="sphere"></param>
         /// <param name="entities"></param>
         /// <param name="sorted">If true, entities will be returned based on distance to the sphere center in ascending order.</param>
-        void query(bounds::Sphere sphere, std::vector<PartitionQueryResult>& entities, bool sorted, uint32_t limit = 0u) const noexcept;
+        LITL_API void query(bounds::Sphere sphere, std::vector<PartitionQueryResult>& entities, bool sorted, uint32_t limit = 0u) const noexcept;
         
         /// <summary>
         /// Returns all entities that are within or intersects the specified Sphere and that have the specified component attached to them.
@@ -165,7 +166,7 @@ namespace litl
         /// <param name="componentType"></param>
         /// <param name="entities"></param>
         /// <param name="sorted">If true, entities will be returned based on distance to the sphere center in ascending order.</param>
-        void query(bounds::Sphere sphere, ComponentTypeId componentType, std::vector<PartitionQueryResult>& entities, bool sorted, uint32_t limit = 0u) const noexcept;
+        LITL_API void query(bounds::Sphere sphere, ComponentTypeId componentType, std::vector<PartitionQueryResult>& entities, bool sorted, uint32_t limit = 0u) const noexcept;
 
         /// <summary>
         /// Returns all entities that are within or intersects the specified Sphere and that have the specified component attached to them.
@@ -186,7 +187,7 @@ namespace litl
         /// <param name="frustum"></param>
         /// <param name="entities"></param>
         /// <param name="sorted">If true, entities will be returned based on distance to the frustum near plane in ascending order.</param>
-        void query(bounds::Frustum frustum, std::vector<PartitionQueryResult>& entities, bool sorted, uint32_t limit = 0u) const noexcept;
+        LITL_API void query(bounds::Frustum frustum, std::vector<PartitionQueryResult>& entities, bool sorted, uint32_t limit = 0u) const noexcept;
 
         /// <summary>
         /// Returns all entities that are within or intersect the specified Frustum and that have the specified component attached to them.
@@ -195,7 +196,7 @@ namespace litl
         /// <param name="componentType"></param>
         /// <param name="entities"></param>
         /// <param name="sorted">If true, entities will be returned based on distance to the frustum near plane in ascending order.</param>
-        void query(bounds::Frustum frustum, ComponentTypeId componentType, std::vector<PartitionQueryResult>& entities, bool sorted, uint32_t limit = 0u) const noexcept;
+        LITL_API void query(bounds::Frustum frustum, ComponentTypeId componentType, std::vector<PartitionQueryResult>& entities, bool sorted, uint32_t limit = 0u) const noexcept;
 
         /// <summary>
         /// Returns all entities that are within or intersect the specified Frustum and that have the specified component attached to them.
@@ -214,27 +215,27 @@ namespace litl
         /// The main camera is the one used to render to the primary swapchain render target.
         /// </summary>
         /// <param name="handle"></param>
-        void setMainCamera(CameraHandle handle) const noexcept;
+        LITL_API void setMainCamera(CameraHandle handle) const noexcept;
 
         /// <summary>
         /// Returns the handle of the camera that was last designated as the main camera.
         /// If no main camera was set, or it has been destroyed, this may return an invalid handle.
         /// </summary>
         /// <returns></returns>
-        CameraHandle getMainCameraHandle() const noexcept;
+        LITL_API CameraHandle getMainCameraHandle() const noexcept;
 
         /// <summary>
         /// Returns the camera that was last designated as the main camera.
         /// If no main camera was set, or it has been destroyed, this may return null.
         /// </summary>
         /// <returns></returns>
-        Camera* getMainCamera() const noexcept;
+        LITL_API Camera* getMainCamera() const noexcept;
 
         /// <summary>
         /// Returns all cameras. They are sorted according to their process order value.
         /// </summary>
         /// <returns></returns>
-        std::span<Camera*> getCameras() noexcept;
+        LITL_API std::span<Camera*> getCameras() noexcept;
 
     protected:
 

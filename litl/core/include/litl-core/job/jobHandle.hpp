@@ -3,6 +3,8 @@
 
 #include <cstdint>
 
+#include "litl-core/api.hpp"
+
 namespace litl
 {
     /// <summary>
@@ -26,13 +28,13 @@ namespace litl
     /// </summary>
     struct JobHandle
     {
-        JobHandle();
-        JobHandle(uint8_t poolIndex, uint32_t jobIndex);
+        LITL_API JobHandle();
+        LITL_API JobHandle(uint8_t poolIndex, uint32_t jobIndex);
 
-        bool operator==(JobHandle const& other) const noexcept;
+        LITL_API bool operator==(JobHandle const& other) const noexcept;
 
-        uint8_t pool() const noexcept;
-        uint32_t job() const noexcept;
+        LITL_API uint8_t pool() const noexcept;
+        LITL_API uint32_t job() const noexcept;
 
         constexpr bool isNull() const noexcept
         {

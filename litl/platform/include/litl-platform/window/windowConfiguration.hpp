@@ -3,6 +3,8 @@
 
 #include <cstdint>
 
+#include "litl-core/api.hpp"
+
 namespace litl
 {
     struct WindowConfiguration
@@ -26,7 +28,7 @@ namespace litl
 
         // ... todo windowed vs windowed borderless vs fullscreen ...
 
-        void sanitize() noexcept;
+        LITL_API void sanitize() noexcept;
     };
 }
 

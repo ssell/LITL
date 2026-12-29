@@ -7,6 +7,7 @@
 #include <string>
 #include <type_traits>
 
+#include "litl-core/api.hpp"
 #include "litl-core/math/glm.hpp"
 #include <glm/gtc/type_ptr.hpp>
 
@@ -24,7 +25,7 @@ namespace litl
         constexpr explicit vec4(glm::vec4 const& other) noexcept : value(other) {}
         constexpr explicit vec4(std::array<float, 4u> const& arr) : value{ arr[0], arr[1], arr[2], arr[3] } {}
         constexpr vec4(float x, float y, float z, float w) noexcept : value{ x, y, z, w } {}
-        explicit vec4(vec3 const& other) noexcept;
+        LITL_API explicit vec4(vec3 const& other) noexcept;
 
         // ---------------------------------------------------------------------------------
         // Equality

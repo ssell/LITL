@@ -5,6 +5,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "litl-core/api.hpp"
 #include "litl-core/constants.hpp"
 
 namespace litl
@@ -19,18 +20,18 @@ namespace litl
     {
         using IsFinishedFunc = bool (*)(void*) noexcept;
 
-        OwnedTask(TaskId id, std::coroutine_handle<> handle, IsFinishedFunc isFinished, bool destroyOnComplete) noexcept;
-        OwnedTask(OwnedTask&& other) noexcept;
-        OwnedTask& operator=(OwnedTask&& other) noexcept;
-        ~OwnedTask();
+        LITL_API OwnedTask(TaskId id, std::coroutine_handle<> handle, IsFinishedFunc isFinished, bool destroyOnComplete) noexcept;
+        LITL_API OwnedTask(OwnedTask&& other) noexcept;
+        LITL_API OwnedTask& operator=(OwnedTask&& other) noexcept;
+        LITL_API ~OwnedTask();
 
         OwnedTask(OwnedTask const&) = delete;
         OwnedTask& operator=(OwnedTask const&) = delete;
 
-        [[nodiscard]] TaskId id() const noexcept;
-        [[nodiscard]] std::coroutine_handle<> handle() const noexcept;
-        [[nodiscard]] bool isFinished() const noexcept;
-        [[nodiscard]] bool shouldDestroyOnComplete() const noexcept;
+        [[nodiscard]] LITL_API TaskId id() const noexcept;
+        [[nodiscard]] LITL_API std::coroutine_handle<> handle() const noexcept;
+        [[nodiscard]] LITL_API bool isFinished() const noexcept;
+        [[nodiscard]] LITL_API bool shouldDestroyOnComplete() const noexcept;
 
     private:
 

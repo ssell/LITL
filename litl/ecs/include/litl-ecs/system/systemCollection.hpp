@@ -4,6 +4,7 @@
 #include <memory>
 #include <vector>
 
+#include "litl-core/api.hpp"
 #include "litl-ecs/system/systemCollectionContext.hpp"
 #include "litl-ecs/system/systemGroup.hpp"
 #include "litl-ecs/system/systemComponentOperations.hpp"
@@ -19,8 +20,8 @@ namespace litl
     {
     public:
 
-        SystemCollection();
-        ~SystemCollection();
+        LITL_API SystemCollection();
+        LITL_API ~SystemCollection();
 
         SystemCollection(SystemCollection const&) = delete;
         SystemCollection& operator=(SystemCollection const&) = delete;
@@ -51,9 +52,9 @@ namespace litl
             return contains(SystemRegistry::getSystem<S>());
         }
 
-        [[nodiscard]] bool contains(System const* system) const noexcept;
-        void dependsOn(System const* thisSystem, System const* dependsOnThisSystem) const noexcept;
-        void placement(System const* system, SystemPlacementHint hint) const noexcept;
+        [[nodiscard]] LITL_API bool contains(System const* system) const noexcept;
+        LITL_API void dependsOn(System const* thisSystem, System const* dependsOnThisSystem) const noexcept;
+        LITL_API void placement(System const* system, SystemPlacementHint hint) const noexcept;
 
     protected:
 
@@ -68,7 +69,7 @@ namespace litl
         /// </summary>
         void destroySystems() const noexcept;
 
-        void trackSystem(System* system, SystemGroup group, SystemExecutionPolicy execution, std::vector<SystemComponentInfo> const& componentInfo) const noexcept;
+        LITL_API void trackSystem(System* system, SystemGroup group, SystemExecutionPolicy execution, std::vector<SystemComponentInfo> const& componentInfo) const noexcept;
 
         struct Impl;
         std::unique_ptr<Impl> m_pImpl;

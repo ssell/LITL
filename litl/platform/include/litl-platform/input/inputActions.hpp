@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 
+#include "litl-core/api.hpp"
 #include "litl-core/authority.hpp"
 #include "litl-core/stringId.hpp"
 #include "litl-platform/input/inputSource.hpp"
@@ -45,8 +46,8 @@ namespace litl
     {
     public:
 
-        InputActions();
-        ~InputActions();
+        LITL_API InputActions();
+        LITL_API ~InputActions();
 
         InputActions(InputActions const&) = delete;
         InputActions operator=(InputActions const&) = delete;
@@ -55,38 +56,38 @@ namespace litl
         /// Sets up InputActions with DI services.
         /// All action maps are created from those defined in the injected Configuration's InputConfiguration.
         /// </summary>
-        void setup(InputConfiguration const& config) noexcept;
+        LITL_API void setup(InputConfiguration const& config) noexcept;
 
         /// <summary>
         /// Updates the action callbacks once per frame.
         /// </summary>
-        void update(Input const& input) noexcept;
+        LITL_API void update(Input const& input) noexcept;
 
         /// <summary>
         /// 
         /// </summary>
-        void triggerCallbacks(ServiceProvider& services, InputCallbacks& callbacks) noexcept;
+        LITL_API void triggerCallbacks(ServiceProvider& services, InputCallbacks& callbacks) noexcept;
 
         /// <summary>
         /// Retrieves the action map with the given id.
         /// </summary>
-        [[nodiscard]] ActionMapHandle getMap(StringId id) noexcept;
+        [[nodiscard]] LITL_API ActionMapHandle getMap(StringId id) noexcept;
 
         /// <summary>
         /// Enqueues a command to push the specified map to the top of the stack.
         /// This map will become the active map and its settings (cursor mode, action propagation, etc.) will be used.
         /// </summary>
-        void pushMap(ActionMapHandle handle) noexcept;
+        LITL_API void pushMap(ActionMapHandle handle) noexcept;
 
         /// <summary>
         /// Enqueues a command to remove the specified map from the stack.
         /// </summary>
-        void popMap(ActionMapHandle handle) noexcept;
+        LITL_API void popMap(ActionMapHandle handle) noexcept;
 
         /// <summary>
         /// Returns the current state of the specified input binding if it exists.
         /// </summary>
-        [[nodiscard]] std::optional<ActionMapState> getActionState(ActionMapHandle handle, StringId binding) noexcept;
+        [[nodiscard]] LITL_API std::optional<ActionMapState> getActionState(ActionMapHandle handle, StringId binding) noexcept;
 
     private:
 

@@ -3,6 +3,7 @@
 
 #include <cstdint>
 
+#include "litl-core/api.hpp"
 #include "litl-renderer/rendererConfiguration.hpp"
 #include "litl-engine/render/postProcessSettings.hpp"
 #include "litl-engine/scene/sceneConfiguration.hpp"
@@ -49,7 +50,7 @@ namespace litl
         /// </summary>
         float gpuTimingLogIntervalSeconds{ 0.0f };
 
-        void sanitize() noexcept;
+        LITL_API void sanitize() noexcept;
     };
 
     struct Configuration

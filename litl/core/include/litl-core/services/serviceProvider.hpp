@@ -5,6 +5,7 @@
 #include <memory>
 #include <vector>
 
+#include "litl-core/api.hpp"
 #include "litl-core/impl.hpp"
 #include "litl-core/traits.hpp"
 #include "litl-core/types.hpp"
@@ -29,8 +30,8 @@ namespace litl
     {
     public:
 
-        explicit ServiceProvider(std::vector<ServiceDescriptor> descriptors);
-        ~ServiceProvider();
+        LITL_API explicit ServiceProvider(std::vector<ServiceDescriptor> descriptors);
+        LITL_API ~ServiceProvider();
 
         template<typename ServiceType>
         std::shared_ptr<ServiceType> get() noexcept
@@ -63,8 +64,8 @@ namespace litl
             }
         }
 
-        std::shared_ptr<ServiceScope> createScope() const noexcept;
-        uint32_t size() const noexcept;
+        LITL_API std::shared_ptr<ServiceScope> createScope() const noexcept;
+        LITL_API uint32_t size() const noexcept;
 
     protected:
 
@@ -72,11 +73,11 @@ namespace litl
 
         friend class ServiceScope;
 
-        std::any resolve(TypeId type) noexcept;
+        LITL_API std::any resolve(TypeId type) noexcept;
         std::any resolveSingleton(ServiceDescriptor const& descriptor) noexcept;
         ServiceFactoryResolver createResolver() noexcept;
         ServiceDescriptor const* find(TypeId type) const noexcept;
-        bool setSingleton__(TypeId type, std::any service) noexcept;
+        LITL_API bool setSingleton__(TypeId type, std::any service) noexcept;
 
         struct Impl;
         ImplPtr<Impl, 256> m_impl;

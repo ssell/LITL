@@ -3,6 +3,7 @@
 
 #include <cstdint>
 
+#include "litl-core/api.hpp"
 #include "litl-engine/constants.hpp"
 #include "litl-engine/lights/shadows/shadowBiasSettings.hpp"
 
@@ -78,7 +79,7 @@ namespace litl
         /// </summary>
         ShadowBiasSettings defaultPointBias{};
         
-        void sanitize() noexcept;
+        LITL_API void sanitize() noexcept;
     };
 }
 

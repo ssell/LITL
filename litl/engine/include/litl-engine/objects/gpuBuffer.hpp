@@ -6,6 +6,7 @@
 #include <span>
 #include <vector>
 
+#include "litl-core/api.hpp"
 #include "litl-core/authority.hpp"
 #include "litl-engine/objects/objectDescriptor.hpp"
 #include "litl-engine/objects/objectHandles.hpp"
@@ -111,7 +112,7 @@ namespace litl
         /// Swaps the underlying buffers.
         /// Use this swap if the buffer was created with GpuBufferingStrategy::Double.
         /// </summary>
-        void swapBuffers() noexcept;
+        LITL_API void swapBuffers() noexcept;
 
         /// <summary>
         /// Swaps the underlying buffers.
@@ -120,26 +121,26 @@ namespace litl
         /// was created with GpuBufferingStrategy::Frame.
         /// </summary>
         /// <param name="frameIndex"></param>
-        void swapBuffers(uint32_t frameIndex) noexcept;
+        LITL_API void swapBuffers(uint32_t frameIndex) noexcept;
 
         /// <summary>
         /// Retrieves the descriptor that was used to create this buffer.
         /// </summary>
         /// <returns></returns>
-        [[nodiscard]] GpuBufferDescriptor const& getDescriptor() const noexcept;
+        [[nodiscard]] LITL_API GpuBufferDescriptor const& getDescriptor() const noexcept;
 
         /// <summary>
         /// Retrieves the handle of the underlying GPU buffer.
         /// </summary>
         /// <returns></returns>
-        [[nodiscard]] BufferHandle getBufferHandle() const noexcept;
+        [[nodiscard]] LITL_API BufferHandle getBufferHandle() const noexcept;
 
         /// <summary>
         /// Retrieves the Buffer Device Address for the active buffer.
         /// This is only available to buffers created with the BufferDeviceAddress flag.
         /// </summary>
         /// <returns></returns>
-        [[nodiscard]] std::optional<uint64_t> getBufferDeviceAddress() const noexcept;
+        [[nodiscard]] LITL_API std::optional<uint64_t> getBufferDeviceAddress() const noexcept;
 
         /// <summary>
         /// Sets the data in the buffer.
@@ -148,7 +149,7 @@ namespace litl
         /// transferred to the GPU within one frame.
         /// </summary>
         /// <param name="data"></param>
-        void setData(std::span<std::byte const> data) noexcept;
+        LITL_API void setData(std::span<std::byte const> data) noexcept;
 
         /// <summary>
         /// Immediately sets the data in the buffer.
@@ -162,7 +163,7 @@ namespace litl
         /// </summary>
         /// <param name="data"></param>
         /// <param name="commandBuffer">Optional command buffer to write the flush commands to. If none is provided, then a temporary command buffer is used.</param>
-        void setDataImmediate(std::span<std::byte const> data, CommandBufferHandle commandBuffer) noexcept;
+        LITL_API void setDataImmediate(std::span<std::byte const> data, CommandBufferHandle commandBuffer) noexcept;
 
         /// <summary>
         /// Sets the CPU-source data pointer.
@@ -172,19 +173,19 @@ namespace litl
         /// This approach is more performant than setData but it is deferred
         /// and requires that the source pointer is valid until the transfer is complete.
         /// </summary>
-        void setDataPtr(std::span<std::byte const> data) noexcept;
+        LITL_API void setDataPtr(std::span<std::byte const> data) noexcept;
 
         /// <summary>
         /// Records a pending write of data to a specified offset in the GPU buffer.
         /// The write is deferred and requires that the chunk source pointer remains valid until the transfer is complete.
         /// Note that this is only available to persistently mapped buffers.
         /// </summary>
-        bool recordChunkDataWrite(GpuBufferChunk chunk) noexcept;
+        LITL_API bool recordChunkDataWrite(GpuBufferChunk chunk) noexcept;
 
         /// <summary>
         /// Retrieves the data in the buffer if it has not been disposed.
         /// </summary>
-        [[nodiscard]] std::span<std::byte const> getData() const noexcept;
+        [[nodiscard]] LITL_API std::span<std::byte const> getData() const noexcept;
 
         /// <summary>
         /// Invoked by the renderer when it is time to transfer any CPU data to the GPU.
@@ -194,14 +195,14 @@ namespace litl
         /// <summary>
         /// Gets the current size of the buffer in bytes.
         /// </summary>
-        [[nodiscard]] uint32_t getSizeBytes() const noexcept;
+        [[nodiscard]] LITL_API uint32_t getSizeBytes() const noexcept;
 
         /// <summary>
         /// Utility to get the number of items in the buffer based on its current size.
         /// May not be applicable to all buffers. Will return 0 if the buffer with created
         /// with an itemBytes value of 0.
         /// </summary>
-        [[nodiscard]] uint32_t getItemCapacity() const noexcept;
+        [[nodiscard]] LITL_API uint32_t getItemCapacity() const noexcept;
 
         /// <summary>
         /// Resizes the internal buffers to the specified size in bytes.
@@ -222,7 +223,7 @@ namespace litl
         /// <param name="canShrink"></param>
         /// <param name="immediate"></param>
         /// <returns>True if the buffer was resized.</returns>
-        [[nodiscard]] bool resizeBytes(uint32_t size, uint32_t modifier, bool canShrink = false, bool immediate = false) noexcept;
+        [[nodiscard]] LITL_API bool resizeBytes(uint32_t size, uint32_t modifier, bool canShrink = false, bool immediate = false) noexcept;
 
         /// <summary>
         /// Resizes the internal buffers to the specified size in terms of item count.
@@ -244,7 +245,7 @@ namespace litl
         /// <param name="canShrink"></param>
         /// <param name="immediate"></param>
         /// <returns>True if the buffer was resized.</returns>
-        [[nodiscard]] bool resizeItems(uint32_t items, uint32_t modifier, bool canShrink = false, bool immediate = false) noexcept;
+        [[nodiscard]] LITL_API bool resizeItems(uint32_t items, uint32_t modifier, bool canShrink = false, bool immediate = false) noexcept;
 
     private:
 

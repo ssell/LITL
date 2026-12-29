@@ -4,6 +4,7 @@
 #include <array>
 #include <span>
 
+#include "litl-core/api.hpp"
 #include "litl-ecs/constants.hpp"
 #include "litl-ecs/component/component.hpp"
 #include "litl-ecs/component/componentData.hpp"
@@ -16,24 +17,24 @@ namespace litl
     {
     public:
 
-        ArchetypeComponents();
-        ArchetypeComponents(std::span<ComponentTypeId> components);
+        LITL_API ArchetypeComponents();
+        LITL_API ArchetypeComponents(std::span<ComponentTypeId> components);
 
-        ComponentTypeId const& operator[](size_t index) const noexcept;
+        LITL_API ComponentTypeId const& operator[](size_t index) const noexcept;
 
-        void populate(ChunkLayout const* layout) noexcept;
-        bool add(ComponentTypeId component) noexcept;
-        bool add(std::span<ComponentTypeId> components) noexcept;
-        bool add(std::span<ComponentData> components) noexcept;
-        bool remove(ComponentTypeId component) noexcept;
-        bool remove(std::span<ComponentTypeId> components) noexcept;
-        bool has(ComponentTypeId component) const noexcept;
-        std::array<ComponentTypeId, ecs::constants::max_components> const& data() const noexcept;
+        LITL_API void populate(ChunkLayout const* layout) noexcept;
+        LITL_API bool add(ComponentTypeId component) noexcept;
+        LITL_API bool add(std::span<ComponentTypeId> components) noexcept;
+        LITL_API bool add(std::span<ComponentData> components) noexcept;
+        LITL_API bool remove(ComponentTypeId component) noexcept;
+        LITL_API bool remove(std::span<ComponentTypeId> components) noexcept;
+        LITL_API bool has(ComponentTypeId component) const noexcept;
+        LITL_API std::array<ComponentTypeId, ecs::constants::max_components> const& data() const noexcept;
 
-        size_t size() const noexcept;
-        size_t capacity() const noexcept;
-        uint64_t hash() noexcept;
-        bool dirty() const noexcept;
+        LITL_API size_t size() const noexcept;
+        LITL_API size_t capacity() const noexcept;
+        LITL_API uint64_t hash() noexcept;
+        LITL_API bool dirty() const noexcept;
 
     protected:
 

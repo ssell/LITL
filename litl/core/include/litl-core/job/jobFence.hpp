@@ -3,6 +3,7 @@
 
 #include <span>
 
+#include "litl-core/api.hpp"
 #include "litl-core/impl.hpp"
 #include "litl-core/job/job.hpp"
 #include "litl-core/job/jobPriority.hpp"
@@ -23,23 +24,23 @@ namespace litl
     {
     public:
 
-        JobFence(JobScheduler* scheduler, JobPriority priority = JobPriority::Normal);
-        JobFence(JobScheduler* scheduler, std::span<JobHandle> jobHandles, JobPriority priority = JobPriority::Normal);
-        ~JobFence();
+        LITL_API JobFence(JobScheduler* scheduler, JobPriority priority = JobPriority::Normal);
+        LITL_API JobFence(JobScheduler* scheduler, std::span<JobHandle> jobHandles, JobPriority priority = JobPriority::Normal);
+        LITL_API ~JobFence();
 
         /// <summary>
         /// Adds a job to be tracked by the fence.
         /// The fence will block while waiting until this job (and any others added) is complete.
         /// </summary>
         /// <param name="job"></param>
-        void add(JobHandle handle) noexcept;
+        LITL_API void add(JobHandle handle) noexcept;
 
         /// <summary>
         /// Lets the fence know that the specified job is done.
         /// If this was the last job, any wait will be released.
         /// </summary>
         /// <param name="job"></param>
-        void release(JobHandle handle) noexcept;
+        LITL_API void release(JobHandle handle) noexcept;
 
         /// <summary>
         /// Blocks until all tracked jobs are complete.
@@ -48,13 +49,13 @@ namespace litl
         /// <param name="scheduler"></param>
         /// <param name="timeoutMs"></param>
         /// <returns>True if done waiting without timing out. False if timed out.</returns>
-        bool wait(uint32_t timeoutMs = 1000) noexcept;
+        LITL_API bool wait(uint32_t timeoutMs = 1000) noexcept;
 
         /// <summary>
         /// Returns the fence priority level.
         /// </summary>
         /// <returns></returns>
-        JobPriority priority() const noexcept;
+        LITL_API JobPriority priority() const noexcept;
 
     protected:
 

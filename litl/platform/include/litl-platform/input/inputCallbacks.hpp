@@ -3,6 +3,7 @@
 
 #include <cstdint>
 
+#include "litl-core/api.hpp"
 #include "litl-core/authority.hpp"
 #include "litl-core/constants.hpp"
 #include "litl-core/inlineFunc.hpp"
@@ -72,22 +73,22 @@ namespace litl
     {
     public:
 
-        InputCallbacks();
-        ~InputCallbacks();
+        LITL_API InputCallbacks();
+        LITL_API ~InputCallbacks();
 
         InputCallbacks(InputCallbacks const&) = delete;
         InputCallbacks& operator=(InputCallbacks const&) = delete;
 
         void processDeferredCommands(Authority<Input> auth) noexcept;
 
-        InputCallbackHandle registerKeyCallback(Key key, OnKeyFunc&& func, InputCallbackPriority priority = InputCallbackPriority::Gameplay) noexcept;
-        InputCallbackHandle registerMouseButtonCallback(MouseButton button, OnMouseButtonFunc&& func, InputCallbackPriority priority = InputCallbackPriority::Gameplay) noexcept;
-        InputCallbackHandle registerMouseEnterExitCallback(OnMouseEnterExitFunc&& func, InputCallbackPriority priority = InputCallbackPriority::Gameplay) noexcept;
-        InputCallbackHandle registerMouseMoveCallback(OnMouseMoveFunc&& func, InputCallbackPriority priority = InputCallbackPriority::Gameplay) noexcept;
-        InputCallbackHandle registerMouseScrollCallback(OnMouseScrollFunc&& func, InputCallbackPriority priority = InputCallbackPriority::Gameplay) noexcept;
-        InputCallbackHandle registerActionMapCallback(StringId actionMapId, StringId bindingId, OnActionMapFunc&& func, InputCallbackPriority priority = InputCallbackPriority::Gameplay) noexcept;
+        LITL_API InputCallbackHandle registerKeyCallback(Key key, OnKeyFunc&& func, InputCallbackPriority priority = InputCallbackPriority::Gameplay) noexcept;
+        LITL_API InputCallbackHandle registerMouseButtonCallback(MouseButton button, OnMouseButtonFunc&& func, InputCallbackPriority priority = InputCallbackPriority::Gameplay) noexcept;
+        LITL_API InputCallbackHandle registerMouseEnterExitCallback(OnMouseEnterExitFunc&& func, InputCallbackPriority priority = InputCallbackPriority::Gameplay) noexcept;
+        LITL_API InputCallbackHandle registerMouseMoveCallback(OnMouseMoveFunc&& func, InputCallbackPriority priority = InputCallbackPriority::Gameplay) noexcept;
+        LITL_API InputCallbackHandle registerMouseScrollCallback(OnMouseScrollFunc&& func, InputCallbackPriority priority = InputCallbackPriority::Gameplay) noexcept;
+        LITL_API InputCallbackHandle registerActionMapCallback(StringId actionMapId, StringId bindingId, OnActionMapFunc&& func, InputCallbackPriority priority = InputCallbackPriority::Gameplay) noexcept;
 
-        void unregisterCallback(InputCallbackHandle handle) noexcept;
+        LITL_API void unregisterCallback(InputCallbackHandle handle) noexcept;
 
         void invokeKeyEvent(Authority<Input> auth, ServiceProvider& services, Key key, bool pressed, bool released, bool down) noexcept;
         void invokeMouseButtonEvent(Authority<Input> auth, ServiceProvider& services, MousePosition const& mouse, MouseButton button, bool pressed, bool released, bool down) noexcept;

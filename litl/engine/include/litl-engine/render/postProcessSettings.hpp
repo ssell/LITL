@@ -1,6 +1,7 @@
 #ifndef LITL_ENGINE_RENDER_POST_PROCESS_SETTINGS_H__
 #define LITL_ENGINE_RENDER_POST_PROCESS_SETTINGS_H__
 
+#include "litl-core/api.hpp"
 #include "litl-core/math/types.hpp"
 #include "litl-engine/render/debugView.hpp"
 #include "litl-engine/render/tonemapping.hpp"
@@ -17,7 +18,7 @@ namespace litl
     /// The scale is chosen so that the brightest luminance the camera is set up for, 1.2 * 2^EV100 nits, ends up at 1.
     /// Raising the EV100 by one halves the result: it describes how bright the scene is, so a higher value gives a darker image.
     /// </summary>
-    [[nodiscard]] float exposureFromEV100(float ev100) noexcept;
+    [[nodiscard]] LITL_API float exposureFromEV100(float ev100) noexcept;
 
     /// <summary>
     /// Calculates the EV100 of a physical camera. Returns NeutralEV100 if any of the values is not positive and finite.
@@ -25,7 +26,7 @@ namespace litl
     /// <param name="aperture">The f-number, for example 16 for f/16.</param>
     /// <param name="shutterSeconds">For example 1/125.</param>
     /// <param name="iso">Sensor sensitivity, for example 100.</param>
-    [[nodiscard]] float ev100FromCamera(float aperture, float shutterSeconds, float iso) noexcept;
+    [[nodiscard]] LITL_API float ev100FromCamera(float aperture, float shutterSeconds, float iso) noexcept;
 
     /// <summary>
     /// The glow around bright areas. Only used by cameras with CameraFeatureFlagBits::Bloom, which is what turns it on.
@@ -88,7 +89,7 @@ namespace litl
     /// </summary>
     /// <param name="roundness">See VignetteSettings::roundness.</param>
     /// <param name="aspectRatio">Width / height of the camera viewport on the screen, in pixels.</param>
-    [[nodiscard]] vec2 getVignetteScale(float roundness, float aspectRatio) noexcept;
+    [[nodiscard]] LITL_API vec2 getVignetteScale(float roundness, float aspectRatio) noexcept;
 
     /// <summary>
     /// How the image of a camera is processed after it has been shaded.
@@ -129,7 +130,7 @@ namespace litl
         /// <summary>
         /// Clamps values that are out of range, and resets those that are not a number or not a known enum value.
         /// </summary>
-        void sanitize() noexcept;
+        LITL_API void sanitize() noexcept;
     };
 
     /// <summary>

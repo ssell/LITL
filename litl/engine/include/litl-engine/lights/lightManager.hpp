@@ -1,6 +1,7 @@
 #ifndef LITL_ENGINE_LIGHT_MANAGER_H__
 #define LITL_ENGINE_LIGHT_MANAGER_H__
 
+#include "litl-core/api.hpp"
 #include "litl-core/authority.hpp"
 #include "litl-core/math/types.hpp"
 #include "litl-engine/lights/lightHandles.hpp"
@@ -27,8 +28,8 @@ namespace litl
     {
     public:
 
-        LightManager();
-        ~LightManager();
+        LITL_API LightManager();
+        LITL_API ~LightManager();
 
         LightManager(LightManager const&) = delete;
         LightManager& operator=(LightManager const&) = delete;
@@ -45,7 +46,7 @@ namespace litl
         /// Roughly 5,000 to 15,000 for a daytime sky.
         /// </summary>
         /// <param name="rgb"></param>
-        void setAmbientColor(color rgb) noexcept;
+        LITL_API void setAmbientColor(color rgb) noexcept;
 
         /// <summary>
         /// Marks the directional light attached to the specified entity as active this frame.
@@ -63,27 +64,27 @@ namespace litl
         /// Retrieves the general light data buffer.
         /// This stores ambient light color and information for each light type (buffer, count, etc.).
         /// </summary>
-        [[nodiscard]] GpuBuffer const* getLightDataBuffer() const noexcept;
+        [[nodiscard]] LITL_API GpuBuffer const* getLightDataBuffer() const noexcept;
 
         /// <summary>
         /// Returns the number of tracked directional lights.
         /// </summary>
-        [[nodiscard]] uint32_t getDirectionalLightCount() const noexcept;
+        [[nodiscard]] LITL_API uint32_t getDirectionalLightCount() const noexcept;
 
         /// <summary>
         /// Returns the number of tracked point lights.
         /// </summary>
-        [[nodiscard]] uint32_t getPointLightCount() const noexcept;
+        [[nodiscard]] LITL_API uint32_t getPointLightCount() const noexcept;
 
         /// <summary>
         /// Returns a copy of all directional light data and the entities they are attached to.
         /// </summary>
-        [[nodiscard]] std::span<DirectionalLightDataEntity const> getDirectionalLightData() const noexcept;
+        [[nodiscard]] LITL_API std::span<DirectionalLightDataEntity const> getDirectionalLightData() const noexcept;
 
         /// <summary>
         /// Returns the point lights of this frame that want to cast shadows.
         /// </summary>
-        [[nodiscard]] std::span<PointShadowCandidate const> getPointShadowCandidates() const noexcept;
+        [[nodiscard]] LITL_API std::span<PointShadowCandidate const> getPointShadowCandidates() const noexcept;
 
         /// <summary>
         /// Stores which layers of the point shadow pool a light uses. The light buffer is only copied to the GPU when the frame is rendered,

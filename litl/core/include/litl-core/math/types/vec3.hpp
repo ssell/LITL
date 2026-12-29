@@ -7,6 +7,7 @@
 #include <string>
 #include <type_traits>
 
+#include "litl-core/api.hpp"
 #include "litl-core/assert.hpp"
 #include "litl-core/math/glm.hpp"
 #include <glm/gtc/type_ptr.hpp>
@@ -26,7 +27,7 @@ namespace litl
         constexpr explicit vec3(glm::vec3 const& other) noexcept : value{other} {}
         constexpr explicit vec3(std::array<float, 3u> const& arr) : value{ arr[0], arr[1], arr[2] } {}
         constexpr vec3(float x, float y, float z) noexcept : value{ x, y, z } {}
-        explicit vec3(vec4 const& other) noexcept;
+        LITL_API explicit vec3(vec4 const& other) noexcept;
 
         // ---------------------------------------------------------------------------------
         // Equality
@@ -444,15 +445,15 @@ namespace litl
         // Swizzle
         // ---------------------------------------------------------------------------------
 
-        [[nodiscard]] vec2 xx() const noexcept;
-        [[nodiscard]] vec2 xy() const noexcept;
-        [[nodiscard]] vec2 xz() const noexcept;
-        [[nodiscard]] vec2 yy() const noexcept;
-        [[nodiscard]] vec2 yx() const noexcept;
-        [[nodiscard]] vec2 yz() const noexcept;
-        [[nodiscard]] vec2 zz() const noexcept;
-        [[nodiscard]] vec2 zx() const noexcept;
-        [[nodiscard]] vec2 zy() const noexcept;
+        [[nodiscard]] LITL_API vec2 xx() const noexcept;
+        [[nodiscard]] LITL_API vec2 xy() const noexcept;
+        [[nodiscard]] LITL_API vec2 xz() const noexcept;
+        [[nodiscard]] LITL_API vec2 yy() const noexcept;
+        [[nodiscard]] LITL_API vec2 yx() const noexcept;
+        [[nodiscard]] LITL_API vec2 yz() const noexcept;
+        [[nodiscard]] LITL_API vec2 zz() const noexcept;
+        [[nodiscard]] LITL_API vec2 zx() const noexcept;
+        [[nodiscard]] LITL_API vec2 zy() const noexcept;
 
         // ---------------------------------------------------------------------------------
         // Access

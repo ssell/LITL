@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <span>
 
+#include "litl-core/api.hpp"
 #include "litl-core/math/geometry/vertex.hpp"
 
 namespace litl
@@ -39,7 +40,7 @@ namespace litl
     /// <summary>
     /// Attempts to adjust the indices of a mesh such that the winding order is clockwise - which matches the internal winding used by LITL.
     /// </summary>
-    [[nodiscard]] MeshOrientationReport orientateMesh(std::span<Vertex const> vertices, std::span<uint32_t> indices) noexcept;
+    [[nodiscard]] LITL_API MeshOrientationReport orientateMesh(std::span<Vertex const> vertices, std::span<uint32_t> indices) noexcept;
 }
 
 #endif

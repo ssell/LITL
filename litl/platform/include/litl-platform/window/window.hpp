@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "litl-core/api.hpp"
 #include "litl-core/authority.hpp"
 #include "litl-platform/nativeWindowHandle.hpp"
 #include "litl-platform/window/windowCallbacks.hpp"
@@ -55,29 +56,29 @@ namespace litl
     {
     public:
 
-        Window();
-        ~Window();
+        LITL_API Window();
+        LITL_API ~Window();
 
         Window(Window const&) = delete;
         Window& operator=(Window const&) = delete;
 
-        [[nodiscard]] bool setup(WindowOps const* operations, WindowContext* context) noexcept;
+        [[nodiscard]] LITL_API bool setup(WindowOps const* operations, WindowContext* context) noexcept;
         void prepare(Authority<Platform> auth, WindowConfiguration const& config) noexcept;
-        [[nodiscard]] bool open(std::string const& title, uint32_t width, uint32_t height) noexcept;
-        void close() const noexcept;
-        void destroy() noexcept;
-        void triggerCallbacks(ServiceProvider& services, WindowCallbacks& callbacks) noexcept;
-        [[nodiscard]] bool closeRequested() noexcept;
-        [[nodiscard]] WindowState getState() const noexcept;
-        [[nodiscard]] uint32_t getFrameBufferWidth() const noexcept;
-        [[nodiscard]] uint32_t getFrameBufferHeight() const noexcept;
-        [[nodiscard]] float getAspectRatio() const noexcept;
-        [[nodiscard]] bool isMinimized() const noexcept;
-        [[nodiscard]] NativeWindowHandle getNativeWindowHandle() const noexcept;
-        void onResize(uint32_t width, uint32_t height) noexcept;
-        void pollForEvents() const noexcept;
-        void blockForEvents(float timeoutSeconds = 0.0f) const noexcept;
-        [[nodiscard]] WindowContext* getContext() noexcept;
+        [[nodiscard]] LITL_API bool open(std::string const& title, uint32_t width, uint32_t height) noexcept;
+        LITL_API void close() const noexcept;
+        LITL_API void destroy() noexcept;
+        LITL_API void triggerCallbacks(ServiceProvider& services, WindowCallbacks& callbacks) noexcept;
+        [[nodiscard]] LITL_API bool closeRequested() noexcept;
+        [[nodiscard]] LITL_API WindowState getState() const noexcept;
+        [[nodiscard]] LITL_API uint32_t getFrameBufferWidth() const noexcept;
+        [[nodiscard]] LITL_API uint32_t getFrameBufferHeight() const noexcept;
+        [[nodiscard]] LITL_API float getAspectRatio() const noexcept;
+        [[nodiscard]] LITL_API bool isMinimized() const noexcept;
+        [[nodiscard]] LITL_API NativeWindowHandle getNativeWindowHandle() const noexcept;
+        LITL_API void onResize(uint32_t width, uint32_t height) noexcept;
+        LITL_API void pollForEvents() const noexcept;
+        LITL_API void blockForEvents(float timeoutSeconds = 0.0f) const noexcept;
+        [[nodiscard]] LITL_API WindowContext* getContext() noexcept;
 
     private:
 
