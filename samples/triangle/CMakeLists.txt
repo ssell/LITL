@@ -21,3 +21,10 @@ add_custom_command(TARGET litl-samples-triangle POST_BUILD
 		"${CMAKE_CURRENT_SOURCE_DIR}/assets"
 		$<TARGET_FILE_DIR:litl-samples-triangle>/assets
 )
+
+# Copy the common LITL asset directory. The engine needs its own shaders (composite, etc.) to draw anything to the window.
+add_custom_command(TARGET litl-samples-triangle POST_BUILD
+	COMMAND ${CMAKE_COMMAND} -E copy_directory
+		${LITL_ASSETS_DIR}
+		$<TARGET_FILE_DIR:litl-samples-triangle>/assets
+)

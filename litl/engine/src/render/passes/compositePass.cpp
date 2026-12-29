@@ -101,6 +101,11 @@ namespace litl
         m_pAssetManager = services.get<AssetManager>().get();
         m_shaderAssetHandle = m_pAssetManager->getShaderHandle("litl/shaders/composite");
 
+        if (!m_shaderAssetHandle.isValid())
+        {
+            logError("CompositePass could not find the shader asset 'litl/shaders/composite'. Nothing will be drawn to the window. Is the LITL assets directory copied next to the executable?");
+        }
+
         if (!dataFormatIsSRGB(renderManager.getRenderer()->getSwapchainImageFormat()))
         {
             // Swapchain is not a _SRGB format, so we will need to manually convert in the shader.

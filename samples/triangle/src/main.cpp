@@ -55,7 +55,7 @@ void bootstrap(ServiceProvider& services, EntityCommands& commands)
 
     if (triangleMesh.isValid() && (triangleMaterialAsset != nullptr) && (triangleMaterialAsset->material != nullptr))
     {
-        createSpinningTriangle(commands, triangleMaterialAsset->material, triangleMesh, vec3{ 0.0f, -0.35f, 2.0f }, 1.0f);
+        createSpinningTriangle(commands, triangleMaterialAsset->material, triangleMesh, vec3{ 0.0f, -0.35f, 2.0f }, 40.0f);
     }
 }
 
