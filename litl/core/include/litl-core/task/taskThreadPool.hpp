@@ -22,6 +22,10 @@ namespace litl
     public:
 
         explicit TaskThreadPool(uint32_t threadCount);
+
+        /// <summary>
+        /// Blocks until the workers have finished all work that is still in the queue.
+        /// </summary>
         ~TaskThreadPool() = default;
 
         /// <summary>
@@ -44,10 +48,13 @@ namespace litl
         /// <param name="stop"></param>
         void workerLoop(std::stop_token stop) noexcept;
 
-        std::vector<std::jthread> m_workers;
         std::mutex m_mutex;
         std::condition_variable_any m_conditionVariable;
         std::deque<MoveOnlyFunc<void()>> m_queue;
+
+        // Must be the last member. Members are destroyed in reverse order, so this stops and joins the
+        // workers (via ~jthread) while the mutex, condition variable, and queue they use still exist.
+        std::vector<std::jthread> m_workers;
     };
 }
 

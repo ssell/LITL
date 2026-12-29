@@ -6,6 +6,7 @@
 #include <slang/slang-com-ptr.h>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "litl-core/logging/logging.hpp"
@@ -21,9 +22,19 @@ namespace litl::import
             std::string warnings;
         };
 
-        static thread_local std::expected<Slang::ComPtr<slang::ISession>, std::string> t_slangSession = nullptr;
+        /// <summary>
+        /// A session does not keep its global session alive, but does still use it while being destroyed.
+        /// So hold on to both. The order matters: members are destroyed in reverse, and so the session goes first.
+        /// </summary>
+        struct SlangSession
+        {
+            Slang::ComPtr<slang::IGlobalSession> global;
+            Slang::ComPtr<slang::ISession> session;
+        };
 
-        std::expected<Slang::ComPtr<slang::ISession>, std::string> createSlangSession() noexcept
+        static thread_local std::expected<SlangSession, std::string> t_slangSession{};
+
+        std::expected<SlangSession, std::string> createSlangSession() noexcept
         {
             Slang::ComPtr<slang::IGlobalSession> global;
 
@@ -73,7 +84,7 @@ namespace litl::import
                 return std::unexpected("Failed to create Slang session.");
             }
 
-            return session;
+            return SlangSession{ .global = std::move(global), .session = std::move(session) };
         }
 
         std::expected<SpirvModule, std::string> compileSlang(
@@ -198,7 +209,7 @@ namespace litl::import
 
     Result SlangImporter::import(ImportContext const& context, std::span<std::byte const> sourceBytes, ImportedData& importedData) noexcept
     {
-        if (t_slangSession == nullptr)
+        if (!t_slangSession.has_value() || t_slangSession->session == nullptr)
         {
             t_slangSession = createSlangSession();
 
@@ -208,7 +219,7 @@ namespace litl::import
             }
         }
 
-        auto spirvModule = compileSlang(t_slangSession.value(), context.location, context.location, sourceBytes);
+        auto spirvModule = compileSlang(t_slangSession->session, context.location, context.location, sourceBytes);
 
         if (!spirvModule)
         {

@@ -1,4 +1,7 @@
+#include <atomic>
+#include <chrono>
 #include <filesystem>
+#include <thread>
 
 #include "tests.hpp"
 #include "litl-core/task.hpp"
@@ -81,5 +84,31 @@ namespace litl::tests
 
         REQUIRE(originalThread.index == resolvingThread.index);
         REQUIRE(originalThread.index != workerThread.index);
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Task Thread Pool Shutdown", "[core::tasks]")
+    {
+        // The pool used to destroy its condition variable while the workers were still waiting on it, which could hang.
+        // So if this test never finishes, that is what broke.
+
+        for (auto i = 0; i < 20; ++i)
+        {
+            TaskThreadPool idlePool(4u);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));      // give the workers a chance to start waiting
+        }
+
+        // Work that is still queued when the pool is destroyed is completed first.
+        std::atomic<uint32_t> completed{ 0u };
+
+        {
+            TaskThreadPool busyPool(2u);
+
+            for (auto i = 0u; i < 100u; ++i)
+            {
+                busyPool.post([&completed]() -> void { completed.fetch_add(1u); });
+            }
+        }
+
+        REQUIRE(completed.load() == 100u);
     } LITL_END_TEST_CASE
 }
