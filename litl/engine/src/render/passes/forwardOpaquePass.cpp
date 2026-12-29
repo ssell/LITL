@@ -50,7 +50,7 @@ namespace litl
 
             if (hasItems)
             {
-                drawRenderList(context.commandBufferHandle, viewPushConstants, DrawListOptions{ .requiresMaterialProperties = true });
+                drawRenderList(context.commandBufferHandle, viewPushConstants);
             }
 
             m_pRenderer->cmdEndRender(context.commandBufferHandle);

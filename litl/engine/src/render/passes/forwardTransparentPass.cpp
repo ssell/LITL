@@ -37,7 +37,7 @@ namespace litl
 
             if (compileRenderList(renderView.sortedTransparentEntities))
             {
-                drawRenderList(context.commandBufferHandle, viewPushConstants, DrawListOptions{ .requiresMaterialProperties = true });
+                drawRenderList(context.commandBufferHandle, viewPushConstants);
             }
 
             m_pRenderer->cmdEndRender(context.commandBufferHandle);

@@ -75,7 +75,7 @@ namespace litl
 
             if (compileRenderList(renderView.sortedOpaqueEntities))
             {
-                drawRenderList(context.commandBufferHandle, viewPushConstants, DrawListOptions{ .requiresMaterialProperties = false });
+                drawRenderList(context.commandBufferHandle, viewPushConstants);
             }
 
             m_pRenderer->cmdEndRender(context.commandBufferHandle);

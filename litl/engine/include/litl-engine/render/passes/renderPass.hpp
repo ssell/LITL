@@ -82,11 +82,6 @@ namespace litl
             bool hasDepthAttachment{ true };
         };
 
-        struct DrawListOptions
-        {
-            bool requiresMaterialProperties{ true };
-        };
-
         [[nodiscard]] bool barrierAndBeginRender(RenderPassContext const& context, RenderView const& renderView, RenderTargetOptions const& renderTargetOptions) noexcept;
         [[nodiscard]] virtual GraphicsPipelineHandle resolveGraphicsPipelineHandle(Material* material) const noexcept;
         [[nodiscard]] bool compileRenderList(std::span<RenderableEntity const> entities) noexcept;
@@ -96,8 +91,7 @@ namespace litl
         void resolveSourceTextures(RenderView const& renderView, Texture** colorSource, Texture** depthSource) const noexcept;
         void gatherSourceTexturesIntoScratch(RenderPassContext const& context) noexcept;
         [[nodiscard]] RenderTargetSetup resolveRenderTarget(RenderView const& renderView, RenderTargetOptions const& options) const noexcept;
-        void drawRenderList(CommandBufferHandle commandBufferHandle, RenderPushConstants pushConstants, DrawListOptions const& options) noexcept;
-
+        void drawRenderList(CommandBufferHandle commandBufferHandle, RenderPushConstants pushConstants) noexcept;
 
         const RenderManager* m_pRenderManager{ nullptr };
         const Renderer* m_pRenderer{ nullptr };

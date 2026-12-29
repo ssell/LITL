@@ -334,7 +334,7 @@ namespace litl
         return setup;
     }
 
-    void RenderPass::drawRenderList(CommandBufferHandle commandBufferHandle, RenderPushConstants pushConstants, DrawListOptions const& options) noexcept
+    void RenderPass::drawRenderList(CommandBufferHandle commandBufferHandle, RenderPushConstants pushConstants) noexcept
     {
         GraphicsPipelineHandle boundPipelineHandle{};
         MeshHandle boundMeshHandle{};
@@ -355,18 +355,14 @@ namespace litl
 
             // --- Resolve Material Properties
 
-            uint64_t materialPropertiesAddr{ 0ull };
-
-            if (options.requiresMaterialProperties)
+            // Needed by every pass, including the depth-only ones: vertex shaders may read the properties too, and reading through a null address loses the device.
+            if (!renderPassItem.material->ready())
             {
-                if ((renderPassItem.material != nullptr) && !renderPassItem.material->ready())
-                {
-                    // This material has properties, but the property buffer is not yet ready. Likely a material created mid-frame. Skip rendering it for now.
-                    continue;
-                }
-
-                materialPropertiesAddr = renderPassItem.material->getGraphicsBufferDeviceAddress().value_or(0ull);
+                // This material has properties, but the property buffer is not yet ready. Likely a material created mid-frame. Skip rendering it for now.
+                continue;
             }
+
+            const uint64_t materialPropertiesAddr = renderPassItem.material->getGraphicsBufferDeviceAddress().value_or(0ull);
 
             // --- Resolve Mesh Buffers
 

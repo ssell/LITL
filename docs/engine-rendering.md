@@ -128,7 +128,7 @@ All engine shader inputs are reached through buffer device addresses in one push
 | `perPassDataAddr` | one `RenderPerPassData` | per view |
 | `instanceDataAddr` | the view's `RenderInstanceData[]` (opaque or transparent run) | per view, per pass |
 | `worldMatricesAddr` | every tracked entity's world matrix, indexed by GPU index | per frame |
-| `materialPropertiesAddr` | the bound material's property array | per draw item |
+| `materialPropertiesAddr` | the bound material's property array, in every pass (vertex shaders may read it in the depth and shadow passes too) | per draw item |
 | `lightDataAddr` | `LightData` | per frame |
 | `prevWorldMatricesAddr` | the same as `worldMatricesAddr`, but as of the previous frame | per frame |
 
