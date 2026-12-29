@@ -45,23 +45,47 @@ _Not yet implemented._
 
 ## Screenshots
 
-**Tonemap = None, Exposure = 1**
+### Lighting modes
 
-![Screenshot of the Sponza sample application with no tonemap and exposure of 1.0](media/sponza_v0p4_notonemap_1exp.png)
+**Night with lanterns and fireflies**
 
-**Tonemap = ACES, Exposure = 2.5**
+![Sponza at night, lit by lanterns and fireflies](media/sponza_v0p5_night_both.png)
 
-![Screenshot of the Sponza sample application with ACES tonemap and exposure of 2.5](media/sponza_v0p4_aces_2p5exp.png)
+**Night with lanterns**
 
-**Tonemap = Khronos Neutral, Exposure = 2.0**
+![Sponza at night, lit by four lanterns that cast shadows](media/sponza_v0p5_night_lanterns.png)
 
-![Screenshot of the Sponza sample application with Khronos Neutral tonemap and exposure of 2.0](media/sponza_v0p4_khronos_2exp.png)
+**Night with fireflies**
+
+![Sponza at night, lit by 256 small colored lights](media/sponza_v0p5_night_fireflies.png)
+
+### Tonemaps
+
+All three show the day mode with the default exposure of the sample (EV100 = 14.4).
+
+**Tonemap = ACES (default)**
+
+![Sponza by day with the ACES tonemap](media/sponza_v0p5_day_aces.png)
+
+**Tonemap = Khronos Neutral**
+
+![Sponza by day with the Khronos Neutral tonemap](media/sponza_v0p5_day_khronos.png)
+
+**Tonemap = None**
+
+![Sponza by day without a tonemap](media/sponza_v0p5_day_notonemap.png)
+
+### G-buffer
+
+| Base color | Normal (octahedral) | Roughness (red) and metallic (green) |
+| ---------- | ------------------- | ------------------------------------ |
+| ![G-buffer base color](media/sponza_v0p5_gbuffer0_basecolor.png) | ![G-buffer normals](media/sponza_v0p5_gbuffer1_normal.png) | ![G-buffer roughness and metallic](media/sponza_v0p5_gbuffer2_roughness_metallic.png) |
 
 ## Changes
 
 * LITL v0.5:
     * The main camera uses deferred shading. Added a control to switch to forward shading.
-    * Added a control to show the G-buffer and shadow cascades.
+    * Added a control to cycle through debug views, such as the G-buffer and shadow cascades.
     * The exposure controls now change the EV100 of the main camera.
     * The sun and ambient light are now in physical units (lux and nits), with a matching daylight exposure.
     * Added a control to toggle the vignette.
