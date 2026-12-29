@@ -29,7 +29,6 @@
 #include "litl-engine/render/passes/lightClusterPass.hpp"
 #include "litl-engine/render/passes/ssaoPass.hpp"
 #include "litl-engine/render/passes/taaPass.hpp"
-#include "litl-engine/render/passes/computeTestPass.hpp"
 #include "litl-engine/lights/lightManager.hpp"
 #include "litl-engine/lights/shadows/shadowManager.hpp"
 #include "litl-engine/engineCallbacks.hpp"
@@ -397,9 +396,6 @@ namespace litl
             passes[static_cast<uint32_t>(PassType::Bloom)] = std::make_unique<BloomPass>();
             passes[static_cast<uint32_t>(PassType::Composite)] = std::make_unique<CompositePass>();
 
-            // ... temporary ...
-            passes[static_cast<uint32_t>(PassType::TestCompute)] = std::make_unique<ComputeTestPass>();
-
             for (auto& pass : passes)
             {
                 pass->setup(services, *self, *objectPool);
@@ -535,7 +531,6 @@ namespace litl
                 processPass(PassType::DeferredLighting, renderPassContext);
                 processPass(PassType::ForwardOpaque, renderPassContext);
                 processPass(PassType::ForwardTransparent, renderPassContext);
-                //processPass(PassType::TestCompute, renderPassContext);
                 processPass(PassType::Taa, renderPassContext);
                 processPass(PassType::Bloom, renderPassContext);
                 processPass(PassType::Composite, renderPassContext);

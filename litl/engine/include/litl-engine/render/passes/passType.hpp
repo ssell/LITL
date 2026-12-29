@@ -19,7 +19,6 @@ namespace litl
         Taa = 8u,
         Bloom = 9u,
         Composite = 10u,
-        TestCompute = 11u,
         Count
     };
 
@@ -41,7 +40,6 @@ namespace litl
         case PassType::Taa:                 return "TAA";
         case PassType::Bloom:               return "Bloom";
         case PassType::Composite:           return "Composite";
-        case PassType::TestCompute:         return "TestCompute";
         default:                            return "Unknown";
         }
     }
