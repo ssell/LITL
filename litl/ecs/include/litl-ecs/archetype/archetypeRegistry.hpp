@@ -117,6 +117,13 @@ namespace litl
         static void move(EntityRecord const& record, Archetype* from, Archetype* to) noexcept;
 
         /// <summary>
+        /// Destroys the components of the entity and removes it from its archetype, leaving it in no archetype at all.
+        /// Does nothing if the entity is not in an archetype.
+        /// </summary>
+        /// <param name="record"></param>
+        static void destroy(EntityRecord const& record) noexcept;
+
+        /// <summary>
         /// Returns the number of Archetypes tracked by the registry.
         /// </summary>
         /// <returns></returns>

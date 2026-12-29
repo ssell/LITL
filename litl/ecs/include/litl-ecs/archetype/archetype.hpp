@@ -37,7 +37,16 @@ namespace litl
         ChunkLayout const& chunkLayout() const noexcept;
         Chunk& getChunk(EntityRecord record) noexcept;
         Chunk& getChunk(uint32_t const index) noexcept;
+
+        /// <summary>
+        /// Number of chunks that currently hold entities.
+        /// </summary>
         uint32_t chunkCount() const noexcept;
+
+        /// <summary>
+        /// Number of chunks that exist, including empty ones that are kept for reuse.
+        /// </summary>
+        uint32_t allocatedChunkCount() const noexcept;
 
         template<ValidComponentType ComponentType>
         ComponentType& getComponent(EntityRecord record) noexcept
@@ -80,10 +89,16 @@ namespace litl
         void add(EntityRecord const& record) noexcept;
 
         /// <summary>
-        /// Removes an entity from this archetype.
+        /// Removes an entity from this archetype. This does not destroy its components, which must already have been moved or destroyed.
         /// </summary>
         /// <param name="record"></param>
         void remove(EntityRecord const& record) noexcept;
+
+        /// <summary>
+        /// Destroys all components of an entity and removes it from this archetype.
+        /// </summary>
+        /// <param name="record"></param>
+        void destroy(EntityRecord const& record) noexcept;
 
         /// <summary>
         /// Transfers the entity out of this archetype into the specified archetype.

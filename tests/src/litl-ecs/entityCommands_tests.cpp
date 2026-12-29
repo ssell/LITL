@@ -1,6 +1,7 @@
 #include "tests.hpp"
 
 #include "litl-ecs/tests-common.hpp"
+#include "litl-ecs/entity/entityCommandProcessor.hpp"
 #include "litl-ecs/entity/entityRegistry.hpp"
 #include "litl-ecs/entity/entityCommands.hpp"
 #include "litl-core/math.hpp"
@@ -145,6 +146,38 @@ namespace litl::tests
 
         REQUIRE(commands.actionableCommandCount() == 3);
         EntityRegistry::clear();
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Commands For Dead Entities", "[ecs::entityCommands]")
+    {
+        World world;
+        EntityCommands commands;
+
+        auto dead = world.createImmediate();
+        world.destroyImmediate(dead);
+        auto live = world.createImmediate();
+
+        REQUIRE(live.index == dead.index);
+
+        // The old handle should be ignored, and not affect the entity that now uses the same index.
+        commands.addComponent<Foo>(dead);
+        commands.addComponent<Bar>(live);
+        commands.destroyEntity(dead);
+
+        std::vector<EntityCommands*> buffers{ &commands };
+        std::vector<EntityChange> changes;
+        EntityCommandProcessor processor;
+        processor.process(world, buffers, changes);
+
+        REQUIRE(world.isAlive(live) == true);
+        REQUIRE(world.getComponent<Foo>(live).has_value() == false);
+        REQUIRE(world.getComponent<Bar>(live).has_value() == true);
+
+        REQUIRE(changes.size() == 1);
+        REQUIRE(changes[0].type == EntityChangeType::ChangeArchetype);
+        REQUIRE(changes[0].entity == live);
+
+        world.destroyImmediate(live);
     } LITL_END_TEST_CASE
 
     LITL_TEST_CASE("Materialize and Extract", "[ecs::entityCommands]")

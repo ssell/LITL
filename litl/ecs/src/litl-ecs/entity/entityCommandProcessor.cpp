@@ -39,7 +39,8 @@ namespace litl
             {
                 if (a.entity != b.entity)
                 {
-                    return (a.entity.index < b.entity.index);
+                    // Compare the version too. Commands for a dead entity and for the one that reuses its index must not be interleaved.
+                    return (a.entity < b.entity);
                 }
                 else
                 {
@@ -63,7 +64,7 @@ namespace litl
         Entity currEntity{};
         ArchetypeId prevArchetype = ecs::constants::null_archetype_id;
         ArchetypeId currArchetype = ecs::constants::null_archetype_id;
-        bool entityRemoved = false;
+        bool entityRemoved = false;         // Destroyed by a command, or already dead before this batch.
         bool archetypeChanged = false;
 
         for (auto& command : m_combinedCommands)
@@ -79,15 +80,15 @@ namespace litl
 
                 // Reset loop state
                 currEntity = command.entity;
-                prevArchetype = world.getEntityRecord(currEntity).archetype->id();
+                prevArchetype = world.getArchetypeId(currEntity);
                 currArchetype = prevArchetype;
-                entityRemoved = false;
+                entityRemoved = !world.isAlive(currEntity);
                 archetypeChanged = false;
                 addedComponents.clear();
                 removedComponents.clear();
             }
 
-            // If the entity was removed by an earlier command then skip this one.
+            // If the entity was removed by an earlier command, or was already dead, then skip this one.
             if (entityRemoved)
             {
                 continue;

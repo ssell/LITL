@@ -176,11 +176,19 @@ namespace litl
 
     void ArchetypeRegistry::move(EntityRecord const& record, Archetype* from, Archetype* to) noexcept
     {
-        // Every entity should belong to an archetype. If the entity is empty (or dead) it should be in the Empty archetype (ArchetypeRegistry::Empty())
+        // Every living entity should belong to an archetype. If it has no components it should be in the Empty archetype (ArchetypeRegistry::Empty())
         assert(from != nullptr);
         assert(to != nullptr);
 
         from->move(record, to);
+    }
+
+    void ArchetypeRegistry::destroy(EntityRecord const& record) noexcept
+    {
+        if (record.archetype != nullptr)
+        {
+            record.archetype->destroy(record);
+        }
     }
 
     size_t ArchetypeRegistry::archetypeCount() noexcept

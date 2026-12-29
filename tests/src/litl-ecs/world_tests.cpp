@@ -1,6 +1,7 @@
 #include <vector>
 
 #include "tests.hpp"
+#include <catch2/generators/catch_generators.hpp>
 
 #include "litl-core/services/serviceCollection.hpp"
 #include "litl-core/services/serviceProvider.hpp"
@@ -54,7 +55,7 @@ namespace litl::tests
         }
 
         REQUIRE(fooBarArchetype->entityCount() == initialFooBarCount);
-        REQUIRE(ArchetypeRegistry::Empty()->entityCount() == (initialEmptyCount + entityCount));
+        REQUIRE(ArchetypeRegistry::Empty()->entityCount() == initialEmptyCount);      // dead entities are not kept in any archetype
     } LITL_END_TEST_CASE
 
     LITL_TEST_CASE("Add Many Valid Entities", "[ecs::world]")
@@ -66,6 +67,7 @@ namespace litl::tests
 
         World world;
         Archetype* fooBarArchetype = ArchetypeRegistry::get<Foo, Bar>();
+        const auto initialCount = fooBarArchetype->entityCount();
 
         std::vector<Entity> entities;
         entities.reserve(entityCount);
@@ -78,39 +80,143 @@ namespace litl::tests
 
         REQUIRE(fooBarArchetype->chunkCount() > 1u);
 
-        // Chunk 1 should pick up (in terms of entity indices) where Chunk 0 left off.
+        // Every entity should be in the slot matching the order it was added in. Note this does not expect the entity indices
+        // themselves to be sequential, as the registry reuses the indices of entities destroyed by previously run tests.
 
-        auto layout = fooBarArchetype->chunkLayout();
-        auto& chunk0 = fooBarArchetype->getChunk(0u);
-        auto& chunk1 = fooBarArchetype->getChunk(1u);
+        auto const& layout = fooBarArchetype->chunkLayout();
 
-        auto chunk0Entities = chunk0.getEntities(layout);
-        auto chunk1Entities = chunk1.getEntities(layout);
-
-        auto chunk0LastEntity = chunk0Entities.back();
-        auto chunk1FirstEntity = chunk1Entities.front();
-
-        REQUIRE(chunk1FirstEntity.index > chunk0LastEntity.index);
-        REQUIRE((chunk1FirstEntity.index - 1u) == chunk0LastEntity.index);
-
-        // And check all subsequent entities in the second chunk
-
-        auto prevEntity = chunk1FirstEntity;
-
-        for (auto i = 1; i < chunk1Entities.size(); ++i)
+        for (auto i = 0u; i < entityCount; ++i)
         {
-            auto currEntity = chunk1Entities[i];
+            const auto archetypeIndex = initialCount + i;
+            const auto chunkEntities = fooBarArchetype->getChunk(archetypeIndex / layout.entityCapacity).getEntities(layout);
 
-            REQUIRE(currEntity.index > prevEntity.index);
-            REQUIRE((currEntity.index - 1u) == prevEntity.index);
-
-            prevEntity = currEntity;
+            REQUIRE((archetypeIndex % layout.entityCapacity) < chunkEntities.size());
+            REQUIRE(chunkEntities[archetypeIndex % layout.entityCapacity] == entities[i]);
+            REQUIRE(world.getEntityRecord(entities[i]).archetypeIndex == archetypeIndex);
         }
 
         for (auto i = 0; i < entityCount; ++i)
         {
             world.destroyImmediate(entities[i]);
         }
+    } LITL_END_TEST_CASE
+
+    namespace ChunkBoundaryTest
+    {
+        // Only used here, so that its archetype starts out without any chunks.
+        struct BoundaryComponent
+        {
+            uint32_t value{ 0u };
+        };
+    }
+
+    LITL_TEST_CASE("Archetype Chunk Boundary", "[ecs::world]")
+    {
+        World world;
+        Archetype* archetype = ArchetypeRegistry::get<ChunkBoundaryTest::BoundaryComponent>();
+        const auto capacity = archetype->chunkLayout().entityCapacity;
+
+        REQUIRE(archetype->chunkCount() == 0u);
+
+        std::vector<Entity> entities;
+
+        for (auto i = 0u; i < capacity; ++i)
+        {
+            entities.push_back(world.createImmediate());
+            world.addComponentImmediate<ChunkBoundaryTest::BoundaryComponent>(entities.back());
+        }
+
+        // Exactly full. There is no second chunk yet, so it must not be reported to the systems.
+        REQUIRE(archetype->chunkCount() == 1u);
+        REQUIRE(archetype->allocatedChunkCount() == 1u);
+        REQUIRE(archetype->getChunk(0u).size() == capacity);
+
+        // Repeatedly crossing the boundary should keep using the same second chunk.
+        auto extra = world.createImmediate();
+
+        for (auto i = 0u; i < 10u; ++i)
+        {
+            world.addComponentImmediate<ChunkBoundaryTest::BoundaryComponent>(extra);
+
+            REQUIRE(archetype->chunkCount() == 2u);
+            REQUIRE(archetype->allocatedChunkCount() == 2u);
+            REQUIRE(archetype->getChunk(1u).size() == 1u);
+
+            world.removeComponentImmediate<ChunkBoundaryTest::BoundaryComponent>(extra);
+
+            REQUIRE(archetype->chunkCount() == 1u);
+        }
+
+        world.destroyImmediate(extra);
+
+        for (auto entity : entities)
+        {
+            world.destroyImmediate(entity);
+        }
+
+        REQUIRE(archetype->chunkCount() == 0u);
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Reused Entity Index Keeps Its Components", "[ecs::world]")
+    {
+        // A destroyed entity used to stay behind in the Empty archetype. When its old slot was later swapped, the record of
+        // the entity that had since reused the index was overwritten and it ended up with the components of another entity.
+
+        // The order in which the entities gain their component decides what went wrong: with the first order the reused entity
+        // ended up with the components of another entity, with the second its chunk had the version of the dead entity.
+        const bool reusedFirst = GENERATE(true, false);
+
+        World world;
+
+        auto other = world.createImmediate();
+        world.addComponentImmediate(other, Foo{ 999u });
+
+        auto idle0 = world.createImmediate();       // these have no components while the index is being reused
+        auto idle1 = world.createImmediate();
+
+        auto dead = world.createImmediate();
+        world.destroyImmediate(dead);
+
+        auto reused = world.createImmediate();
+        REQUIRE(reused.index == dead.index);
+
+        if (reusedFirst)
+        {
+            world.addComponentImmediate(reused, Foo{ 111u });
+        }
+
+        world.addComponentImmediate(idle0, Foo{ 1u });
+        world.addComponentImmediate(idle1, Foo{ 2u });
+
+        if (!reusedFirst)
+        {
+            world.addComponentImmediate(reused, Foo{ 111u });
+        }
+
+        // The chunk is what systems see, so it has to agree with the record.
+        Archetype* fooArchetype = ArchetypeRegistry::get<Foo>();
+        auto const& layout = fooArchetype->chunkLayout();
+
+        for (auto entity : { other, idle0, idle1, reused })
+        {
+            const auto record = world.getEntityRecord(entity);
+            REQUIRE(fooArchetype->getChunk(record).getEntities(layout)[record.archetypeIndex % layout.entityCapacity] == entity);
+        }
+
+        REQUIRE(world.getComponent<Foo>(other)->a == 999u);
+        REQUIRE(world.getComponent<Foo>(idle0)->a == 1u);
+        REQUIRE(world.getComponent<Foo>(idle1)->a == 2u);
+        REQUIRE(world.getComponent<Foo>(reused)->a == 111u);
+
+        world.destroyImmediate(reused);
+
+        REQUIRE(world.getComponent<Foo>(other)->a == 999u);
+        REQUIRE(world.getComponent<Foo>(idle0)->a == 1u);
+        REQUIRE(world.getComponent<Foo>(idle1)->a == 2u);
+
+        world.destroyImmediate(other);
+        world.destroyImmediate(idle0);
+        world.destroyImmediate(idle1);
     } LITL_END_TEST_CASE
 
     LITL_TEST_CASE("Entity Add/Remove Component", "[ecs::world]")
@@ -590,3 +696,4 @@ namespace litl::tests
 }
 
 LITL_REGISTER_TYPE_NAME(litl::tests::ComponentCtorDtorCallTest::CtorDtorTestComponent)
+LITL_REGISTER_TYPE_NAME(litl::tests::ChunkBoundaryTest::BoundaryComponent)

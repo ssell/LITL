@@ -71,24 +71,24 @@ namespace litl
         }
         else
         {
-            return (m_entityCount / m_chunkLayout.entityCapacity) + 1;
+            // Round up, so that an exactly full chunk does not count the (possibly nonexistent) one after it.
+            return ((m_entityCount - 1) / m_chunkLayout.entityCapacity) + 1;
         }
+    }
+
+    uint32_t Archetype::allocatedChunkCount() const noexcept
+    {
+        return static_cast<uint32_t>(m_chunks.size());
     }
 
     uint32_t Archetype::getNextIndex() noexcept
     {
-        if (m_entityCount == 0)
+        const auto chunkIndex = m_entityCount / m_chunkLayout.entityCapacity;
+
+        if (chunkIndex >= m_chunks.size())
         {
-            // First entity in this archetype (archetype may be new or used to have entities that have since left)
-            if (m_chunks.size() == 0)
-            {
-                // First EVER in this archetype. Allocate the first chunk.
-                m_chunks.emplace_back(m_chunks.size(), &m_chunkLayout);
-            }
-        }
-        else if (m_entityCount % m_chunkLayout.entityCapacity == 0)
-        {
-            // The last chunk is currently full.
+            // All allocated chunks are full (or there are none yet). Chunks are kept when entities leave, so
+            // an archetype that shrank and is growing again reuses its empty chunks instead of getting here.
             m_chunks.emplace_back(m_chunks.size(), &m_chunkLayout);
         }
 
@@ -163,11 +163,29 @@ namespace litl
 
         if (swappedEntity.has_value())
         {
-            auto swappedEntityRecord = EntityRegistry::getRecord(*swappedEntity);
-            EntityRegistry::updateRecordArchetypeIndex(swappedEntityRecord.entity, removeFromArchetypeIndex);
+            EntityRegistry::updateRecordArchetypeIndex(*swappedEntity, removeFromArchetypeIndex);
         }
 
         EntityRegistry::updateRecordArchetype(record.entity, nullptr, 0);
+    }
+
+    void Archetype::destroy(EntityRecord const& record) noexcept
+    {
+        if (record.archetype != this || record.archetypeIndex >= m_entityCount)
+        {
+            return;
+        }
+
+        auto* chunkData = m_chunks[record.archetypeIndex / m_chunkLayout.entityCapacity].data();
+        const auto chunkElementIndex = record.archetypeIndex % m_chunkLayout.entityCapacity;
+
+        for (auto i = 0u; i < m_chunkLayout.componentTypeCount; ++i)
+        {
+            const auto* component = m_chunkLayout.componentOrder[i];
+            component->destroy(chunkData + m_chunkLayout.componentOffsets[i] + (chunkElementIndex * component->size));
+        }
+
+        remove(record);
     }
 
     void Archetype::move(EntityRecord const& record, Archetype* to) noexcept

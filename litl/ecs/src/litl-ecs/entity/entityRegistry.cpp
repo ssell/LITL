@@ -45,9 +45,7 @@ namespace litl
                 Entity{
                     .index = index,
                     .version = 1
-                },
-                ArchetypeRegistry::Empty(),
-                index);
+                });
         }
 
         return registry.entityRecords[index];
@@ -67,7 +65,7 @@ namespace litl
             {
                 auto index = registry.deadEntities.back();
                 registry.deadEntities.pop_back();
-                result.emplace_back(registry.entityRecords[index].entity);
+                result.emplace_back(registry.entityRecords[index]);
             }
         }
         else
@@ -81,9 +79,7 @@ namespace litl
                     Entity{
                         .index = index,
                         .version = 1
-                    },
-                    ArchetypeRegistry::Empty(),
-                    index);
+                    });
 
                 result.emplace_back(registry.entityRecords[index]);
             }
@@ -102,7 +98,9 @@ namespace litl
 
         if (record.entity.version == entity.version)
         {
-            ArchetypeRegistry::move(record, record.archetype, ArchetypeRegistry::Empty());
+            // Take the entity out of its archetype completely. If its old handle stayed behind in a chunk, then a later
+            // swap of that slot could be mistaken for the entity that reuses the index. Must happen while still alive.
+            ArchetypeRegistry::destroy(EntityRecord{ record });
 
             record.entity.version++;    // increment on death to invalidate any lingering handles
             instance().deadEntities.emplace_back(record.entity.index);
@@ -169,12 +167,21 @@ namespace litl
 
     bool EntityRegistry::isAlive(Entity entity) noexcept
     {
-        return !entity.isNull() && (instance().entityRecords[entity.index].entity.version == entity.version);
+        auto const& records = instance().entityRecords;
+        return !entity.isNull() && (entity.index < records.size()) && (records[entity.index].entity.version == entity.version);
     }
 
     void EntityRegistry::clear() noexcept
     {
-        instance().deadEntities.clear();
-        instance().entityRecords.clear();
+        auto& registry = instance();
+
+        // Also empty the archetypes, otherwise they keep entities that no longer have a record.
+        for (size_t i = 0; i < registry.entityRecords.size(); ++i)
+        {
+            ArchetypeRegistry::destroy(EntityRecord{ registry.entityRecords[i] });
+        }
+
+        registry.deadEntities.clear();
+        registry.entityRecords.clear();
     }
 }

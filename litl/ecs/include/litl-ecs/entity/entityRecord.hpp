@@ -15,7 +15,7 @@ namespace litl
 
         /// <summary>
         /// The archetype to which this Entity matches.
-        /// If this is null, then the Entity has never been created.
+        /// If this is null, then the Entity is either dead or has not been added to an archetype yet.
         /// </summary>
         Archetype* archetype = nullptr;
 

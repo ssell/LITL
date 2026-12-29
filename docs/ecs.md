@@ -115,7 +115,9 @@ struct EntityRecord
 }
 ```
 
-The `EntityRecord` is the single source of truth for where an entity's components live. `EntityRegistry` owns these records and is the one place that must stay consistent: it's updated on every create, destroy (which swap-removes), and archetype move. A null `archetype` means the entity has never been created. Otherwise, it is always in an archetype - even when dead. When dead (or if there are no components) the entity is placed into aptly named Empty archetype.
+The `EntityRecord` is the single source of truth for where an entity's components live. `EntityRegistry` owns these records and is the one place that must stay consistent: it's updated on every create, destroy (which swap-removes), and archetype move. A living entity is always in an archetype; if it has no components, that is the aptly named Empty archetype. A null `archetype` means the entity is dead, or was created directly through `EntityRegistry` and not added to a `World` yet.
+
+Destroying an entity takes it out of its archetype completely. Its old handle must not stay behind in a chunk: once the index is reused, a later swap of that slot would overwrite the record of the new entity.
 
 `EntityRegistry` is a static, single-threaded registry. Direct use is discouraged; go through `World`.
 
@@ -135,7 +137,7 @@ A `Chunk` is a 16 KB byte buffer holding components for up to `max_entities_per_
 
 Components are stored **column-major** (SoA): all `A` values contiguous, then all `B` values. This is what makes a system iterating `A` and `B` cache-friendly — each column is a tight array. The `ChunkHeader` holds the back-pointer to the archetype, the current `count`, the `capacity`, the chunk index, and a `version` stamp (the world version at last modification, for future change detection).
 
-Removal is **swap-and-pop**: `removeAndSwap` moves the last entity into the vacated slot to keep every column dense, then fixes up the moved entity's record. Columns never develop holes.
+Removal is **swap-and-pop**: `removeAndSwap` moves the last entity into the vacated slot to keep every column dense, then fixes up the moved entity's record. Columns never develop holes. Chunks that become empty are kept and reused when the archetype grows again, so `chunkCount()` (chunks with entities) can be lower than `allocatedChunkCount()`.
 
 ### ChunkLayout — computed packing
 
@@ -374,8 +376,8 @@ You often want to create an entity *and* configure it before it exists. `EntityC
 `EntityCommandProcessor::process` runs at each sync point:
 
 1. **Materialize** deferred entities and **combine** every thread's commands into one vector.
-2. **Sort** by `(entity.index, command type, component id)`. The `EntityCommandType` enum values are ordered (`Create < Destroy < Add < Remove < SetParent`) precisely so the sort groups all of one entity's commands together in a sensible order.
-3. **Walk** the sorted commands per entity, accumulating adds/removes, then flush them through **one** `mutateImmediate` — a single archetype move per entity. A `Destroy` short-circuits the rest of that entity's commands; `Create` and `SetParent` emit change records.
+2. **Sort** by `(entity, command type, component id)`. The `EntityCommandType` enum values are ordered (`Create < Destroy < Add < Remove < SetParent`) precisely so the sort groups all of one entity's commands together in a sensible order.
+3. **Walk** the sorted commands per entity, accumulating adds/removes, then flush them through **one** `mutateImmediate` — a single archetype move per entity. Commands for an entity that is already dead are skipped and emit no changes. A `Destroy` short-circuits the rest of that entity's commands; `Create` and `SetParent` emit change records.
 4. Emit an `EntityChange` list (`{ type, entity, prevArchetype, currArchetype, parent }`) delivered to `onSyncPoint`, then **reset** every buffer (pools kept, offsets rewound).
 
 So a chaotic, multi-threaded stream of fine-grained requests collapses into at most one structural move per entity per sync point, applied single-threaded and deterministically.
