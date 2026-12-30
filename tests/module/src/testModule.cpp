@@ -1,4 +1,4 @@
-#include "litl-core/reflection.hpp"
+#include "litl-ecs/describeComponent.hpp"
 #include "litl-engine/gameModule.hpp"
 #include "testModule.hpp"
 
@@ -14,11 +14,9 @@ namespace litl::tests
     };
 }
 
-LITL_DESCRIBE(litl::tests::HiddenComponent,
+LITL_DESCRIBE_COMPONENT(litl::tests::HiddenComponent,
     LITL_FIELD(before),
     LITL_FIELD(speed, { .unit = "m/s" }));
-
-LITL_REGISTER_COMPONENT(litl::tests::HiddenComponent)
 
 using namespace litl;
 using namespace litl::tests;

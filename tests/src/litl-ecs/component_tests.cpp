@@ -1,8 +1,8 @@
 #include "tests.hpp"
 #include "litl-core/hash.hpp"
 #include "litl-core/containers/fixedSortedArray.hpp"
-#include "litl-core/reflection.hpp"
 #include "litl-ecs/tests-common.hpp"
+#include "litl-ecs/describeComponent.hpp"
 #include "litl-ecs/archetype/archetypeRegistry.hpp"
 #include "litl-ecs/component/component.hpp"
 #include "litl-ecs/component/componentData.hpp"
@@ -24,11 +24,9 @@ namespace litl::tests::DescribedComponentTest
     };
 }
 
-LITL_DESCRIBE(litl::tests::DescribedComponentTest::Lamp,
+LITL_DESCRIBE_COMPONENT(litl::tests::DescribedComponentTest::Lamp,
     LITL_FIELD(intensity, { .min = 0.0f }),
     LITL_FIELD(count));
-
-LITL_REGISTER_COMPONENT(litl::tests::DescribedComponentTest::Lamp)
 
 LITL_REGISTER_COMPONENT(litl::tests::RegisterComponentsTest::First)
 LITL_REGISTER_COMPONENT(litl::tests::RegisterComponentsTest::Second)

@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <string_view>
 
+#include "litl-core/reflection/describeEnum.hpp"
+
 namespace litl
 {
     /// <summary>
@@ -26,28 +28,31 @@ namespace litl
         LightCount = 11u,       // How many point lights are evaluated. Black = none, then blue, green, yellow, and red = 32 or more.
         Count
     };
+}
 
+LITL_DESCRIBE_ENUM(litl::DebugView,
+    LITL_ENUM_VALUE(None, "None"),
+    LITL_ENUM_VALUE(BaseColor, "BaseColor"),
+    LITL_ENUM_VALUE(Normal, "Normal"),
+    LITL_ENUM_VALUE(Roughness, "Roughness"),
+    LITL_ENUM_VALUE(Metallic, "Metallic"),
+    LITL_ENUM_VALUE(Occlusion, "Occlusion"),
+    LITL_ENUM_VALUE(Emissive, "Emissive"),
+    LITL_ENUM_VALUE(LinearDepth, "LinearDepth"),
+    LITL_ENUM_VALUE(CascadeIndex, "CascadeIndex"),
+    LITL_ENUM_VALUE(Ssao, "Ssao"),
+    LITL_ENUM_VALUE(Velocity, "Velocity"),
+    LITL_ENUM_VALUE(LightCount, "LightCount"));
+
+namespace litl
+{
     /// <summary>
     /// Display name of a debug view. Returns a string literal.
     /// </summary>
     [[nodiscard]] constexpr std::string_view getDebugViewName(DebugView view) noexcept
     {
-        switch (view)
-        {
-        case DebugView::None:           return "None";
-        case DebugView::BaseColor:      return "BaseColor";
-        case DebugView::Normal:         return "Normal";
-        case DebugView::Roughness:      return "Roughness";
-        case DebugView::Metallic:       return "Metallic";
-        case DebugView::Occlusion:      return "Occlusion";
-        case DebugView::Emissive:       return "Emissive";
-        case DebugView::LinearDepth:    return "LinearDepth";
-        case DebugView::CascadeIndex:   return "CascadeIndex";
-        case DebugView::Ssao:           return "Ssao";
-        case DebugView::Velocity:       return "Velocity";
-        case DebugView::LightCount:     return "LightCount";
-        default:                        return "Unknown";
-        }
+        const auto name = enumToName(view);
+        return name.empty() ? "Unknown" : name;
     }
 }
 

@@ -3,6 +3,7 @@
 
 #include "litl-core/api.hpp"
 #include "litl-core/math/types.hpp"
+#include "litl-core/reflection.hpp"
 #include "litl-engine/render/debugView.hpp"
 #include "litl-engine/render/tonemapping.hpp"
 
@@ -154,12 +155,35 @@ namespace litl
     /// Set up for daylight like DefaultPostProcessACES. Slightly darker, as this tone mapper keeps more of the brightness.
     /// </summary>
     inline constexpr PostProcessSettings DefaultPostProcessKhronos{ 
-        .toneMapper = ToneMapper::KronosNeutralPBR, 
+        .toneMapper = ToneMapper::KhronosNeutralPBR, 
         .ev100 = 14.76f,
         .vignette = VignetteSettings{
             .intensity = 0.6f
         }
     };
 }
+
+// The ranges below must match those in PostProcessSettings::sanitize. There is a test for this.
+
+LITL_DESCRIBE(litl::BloomSettings,
+    LITL_FIELD(intensity, { .min = 0.0f, .max = 1.0f }),
+    LITL_FIELD(radius, { .min = 0.0f, .max = 1.0f }));
+
+LITL_DESCRIBE(litl::SsaoSettings,
+    LITL_FIELD(radius, { .min = Self::MinRadius, .max = Self::MaxRadius, .unit = "m" }),
+    LITL_FIELD(intensity, { .min = 0.0f, .max = Self::MaxIntensity }));
+
+LITL_DESCRIBE(litl::VignetteSettings,
+    LITL_FIELD(intensity, { .min = 0.0f, .max = 1.0f }),
+    LITL_FIELD(smoothness, { .min = 0.0f, .max = 1.0f }),
+    LITL_FIELD(roundness, { .min = 0.0f, .max = 1.0f }));
+
+LITL_DESCRIBE(litl::PostProcessSettings,
+    LITL_FIELD(toneMapper),
+    LITL_FIELD(ev100, { .min = Self::MinEV100, .max = Self::MaxEV100, .unit = "EV" }),
+    LITL_FIELD(ssao),
+    LITL_FIELD(bloom),
+    LITL_FIELD(vignette),
+    LITL_FIELD(debugView, { .notSaved = true }));
 
 #endif

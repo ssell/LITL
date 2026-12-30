@@ -3,7 +3,7 @@
 
 #include "litl-core/math.hpp"
 
-#include "litl-ecs/register.hpp"
+#include "litl-ecs/describeComponent.hpp"
 #include "litl-ecs/world.hpp"
 #include "litl-ecs/entity/entity.hpp"
 #include "litl-ecs/entity/parentEntity.hpp"
@@ -197,6 +197,10 @@ namespace litl
 
 }
 
-LITL_REGISTER_COMPONENT(litl::Transform);
+// The parent is not included as the scene graph decides that, and neither is the version as that only has a meaning while running.
+LITL_DESCRIBE_COMPONENT(litl::Transform,
+    LITL_PROPERTY("position", getPosition, setPosition, { .unit = "m" }),
+    LITL_PROPERTY("rotation", getRotation, setRotation),
+    LITL_PROPERTY("uniformScale", getUniformScale, setUniformScale));
 
 #endif

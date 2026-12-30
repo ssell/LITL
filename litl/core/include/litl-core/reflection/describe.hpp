@@ -266,12 +266,12 @@ namespace litl
 ///         LITL_PROPERTY("angle", getAngle, setAngle),
 ///         LITL_SKIP(cachedValue));
 /// 
-/// If the type is a component, then this has to come before its LITL_REGISTER_COMPONENT.
+/// If the type is a component, then use LITL_DESCRIBE_COMPONENT instead.
 /// 
 /// Self is the type being described. The functions that the macros use can also be called directly, see LITL_FIELD.
 /// </summary>
 #define LITL_DESCRIBE(Type, ...)                                                        \
-    static_assert(!litl::NamedType<Type>, "Use LITL_DESCRIBE before the type is registered, and in the same header. It is ignored otherwise."); \
+    static_assert(!litl::NamedType<Type>, "This type is already registered, and its description would be ignored. Use LITL_DESCRIBE_COMPONENT for components."); \
     template<> struct litl::Description<Type>                                           \
     {                                                                                   \
         using Self = Type;                                                              \

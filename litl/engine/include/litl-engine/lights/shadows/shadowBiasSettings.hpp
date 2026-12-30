@@ -1,6 +1,8 @@
 #ifndef LITL_ENGINE_LIGHTS_SHADOW_BIAS_SETTINGS_H__
 #define LITL_ENGINE_LIGHTS_SHADOW_BIAS_SETTINGS_H__
 
+#include "litl-core/reflection.hpp"
+
 namespace litl
 {
     struct ShadowBiasSettings
@@ -29,5 +31,11 @@ namespace litl
         float normalOffsetTexels{ 1.0f };
     };
 }
+
+LITL_DESCRIBE(litl::ShadowBiasSettings,
+    LITL_FIELD(depthBiasConstantFactor),
+    LITL_FIELD(depthBiasSlopeFactor),
+    LITL_FIELD(depthBiasClamp),
+    LITL_FIELD(normalOffsetTexels, { .unit = "texels" }));
 
 #endif

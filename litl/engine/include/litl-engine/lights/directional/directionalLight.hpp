@@ -1,7 +1,7 @@
 #ifndef LITL_ENGINE_LIGHTS_DIRECTIONAL_H__
 #define LITL_ENGINE_LIGHTS_DIRECTIONAL_H__
 
-#include "litl-ecs/register.hpp"
+#include "litl-ecs/describeComponent.hpp"
 #include "litl-ecs/entity/entity.hpp"
 #include "litl-core/math/types.hpp"
 #include "litl-engine/lights/shadows/shadowBiasSettings.hpp"
@@ -52,6 +52,11 @@ namespace litl
     [[nodiscard]] DirectionalLightDataEntity createDirectionalLightData(Entity entity, DirectionalLight const& light, mat4 const& worldMatrix) noexcept;
 }
 
-LITL_REGISTER_COMPONENT(litl::DirectionalLight);
+LITL_DESCRIBE_COMPONENT(litl::DirectionalLight,
+    LITL_FIELD(color),
+    LITL_FIELD(intensity, { .min = 0.0f, .unit = "lux" }),
+    LITL_FIELD(castsShadows),
+    LITL_FIELD(overridesDepthBias),
+    LITL_FIELD(shadowBias));
 
 #endif

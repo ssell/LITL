@@ -34,7 +34,7 @@ namespace litl
 }
 
 // Asserts that T is a valid component and registers its typename which is used as the stable component id.
-// If the component has a LITL_DESCRIBE, then that has to come first.
+// The component then has no description. Use LITL_DESCRIBE_COMPONENT instead to also describe its fields.
 #define LITL_REGISTER_COMPONENT(T) \
     static_assert(sizeof(T) <= litl::ecs::constants::max_component_size, "Size of component exceeds maximum allowed size."); \
     static_assert(litl::ValidComponentType<T>, "Component fails ValidComponentType check."); \

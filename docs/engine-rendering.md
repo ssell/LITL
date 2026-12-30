@@ -313,7 +313,7 @@ The value is `RenderPerPassData::exposure`, filled per view by `RenderManager`. 
 |--------------|----------|-----------------------------|
 | `None` | `saturate` | `DefaultPostProcessNone` (exposure 1.0) |
 | `ACES` | ACES fitted (RRT + ODT approximation) | `DefaultPostProcessACES` (EV100 14.44) |
-| `KronosNeutralPBR` | Khronos PBR Neutral | `DefaultPostProcessKhronos` (EV100 14.76) |
+| `KhronosNeutralPBR` | Khronos PBR Neutral | `DefaultPostProcessKhronos` (EV100 14.76) |
 
 **Vignette.** `composite.slang` darkens the tone mapped color towards the corners of the camera viewport. `VignetteSettings` has it off by default, but the ACES and Khronos presets turn it on with an intensity of 0.6. It is skipped for debug views and depth-only cameras.
 

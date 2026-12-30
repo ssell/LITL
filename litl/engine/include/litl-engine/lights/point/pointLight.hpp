@@ -1,7 +1,7 @@
 #ifndef LITL_ENGINE_LIGHTS_POINT_H__
 #define LITL_ENGINE_LIGHTS_POINT_H__
 
-#include "litl-ecs/register.hpp"
+#include "litl-ecs/describeComponent.hpp"
 #include "litl-ecs/entity/entity.hpp"
 #include "litl-core/math/types.hpp"
 
@@ -42,6 +42,10 @@ namespace litl
     [[nodiscard]] PointLightData createPointLightData(PointLight const& light, mat4 const& worldMatrix) noexcept;
 }
 
-LITL_REGISTER_COMPONENT(litl::PointLight);
+LITL_DESCRIBE_COMPONENT(litl::PointLight,
+    LITL_FIELD(color),
+    LITL_FIELD(intensity, { .min = 0.0f, .unit = "cd" }),
+    LITL_FIELD(range, { .min = 0.0f, .unit = "m" }),
+    LITL_FIELD(castsShadows));
 
 #endif
