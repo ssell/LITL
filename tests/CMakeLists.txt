@@ -104,7 +104,8 @@ add_executable(litl-tests
 	"src/litl-engine/render/taa_tests.cpp"
 	"src/litl-engine/gameModule_tests.cpp"
 	"src/litl-engine/project_tests.cpp"
-	"src/litl-core/reflection/reflection_tests.cpp")
+	"src/litl-core/reflection/reflection_tests.cpp"
+	"src/litl-engine/ecs/engineComponents_tests.cpp")
 
 target_link_libraries(litl-tests
 	PRIVATE

@@ -115,6 +115,19 @@ namespace litl
         return false;
     }
 
+    void* Archetype::getRawComponent(EntityRecord record, ComponentTypeId componentTypeId) noexcept
+    {
+        size_t componentIndex = 0;
+
+        if (!hasComponent(componentTypeId, componentIndex))
+        {
+            return nullptr;
+        }
+
+        const auto chunkElementIndex = record.archetypeIndex % m_chunkLayout.entityCapacity;
+        return getChunk(record).data() + m_chunkLayout.componentOffsets[componentIndex] + (m_chunkLayout.componentOrder[componentIndex]->size * chunkElementIndex);
+    }
+
     void Archetype::add(EntityRecord const& record) noexcept
     {
         const auto archetypeIndex = getNextIndex();

@@ -48,7 +48,7 @@ namespace litl
         for (auto i = 0; i < components.size(); ++i)
         {
             auto component = ComponentDescriptor::get(components[i]);
-            sstream << component->getDebugName();
+            sstream << component->name;
 
             if (i < components.size() - 1)
             {

@@ -318,6 +318,17 @@ namespace litl
         LITL_API bool hasComponent(Entity entity, ComponentTypeId component) const noexcept;
 
         /// <summary>
+        /// Returns a pointer to the component of the entity, for code that does not know its type. Together with ComponentDescriptor::structType
+        /// this can be used to read and write the fields of any component. Returns null if the entity is not alive or does not have the component.
+        /// 
+        /// Unlike getComponent this is not a copy, so changes are made to the component itself.
+        /// 
+        /// Use the pointer immediately and do not store it. It is no longer valid once any entity is destroyed, or has components added or removed,
+        /// as this can also move the components of other entities. It must also not be used while systems are running.
+        /// </summary>
+        [[nodiscard]] LITL_API void* getRawComponent(Entity entity, ComponentTypeId component) const noexcept;
+
+        /// <summary>
         /// Sets the value of the specified component for the Entity if it exists.
         /// 
         /// Note: that it is generally unusual to set a component value in this manner as

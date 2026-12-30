@@ -807,5 +807,5 @@ namespace litl::tests
     } LITL_END_TEST_CASE
 }
 
-LITL_REGISTER_TYPE_NAME(litl::tests::ComponentCtorDtorCallTest::CtorDtorTestComponent)
-LITL_REGISTER_TYPE_NAME(litl::tests::ChunkBoundaryTest::BoundaryComponent)
+LITL_REGISTER_COMPONENT(litl::tests::ComponentCtorDtorCallTest::CtorDtorTestComponent)
+LITL_REGISTER_COMPONENT(litl::tests::ChunkBoundaryTest::BoundaryComponent)

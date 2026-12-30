@@ -38,7 +38,8 @@ namespace litl
         size_t alignment,
         ComponentBuildFunc build,
         ComponentMoveFunc move,
-        ComponentDestroyFunc destroy) noexcept
+        ComponentDestroyFunc destroy,
+        StructType const* structType) noexcept
     {
         const StableComponentTypeId stableId = ComponentDescriptor::getStableId(name);
         auto& registry = instance();
@@ -64,7 +65,7 @@ namespace litl
         LITL_FATAL_ASSERT_MSG(id < ecs::constants::max_component_types, "Too many component types.");
 
         // Never deleted, as each module (executable or DLL) and the archetypes keep pointers to it.
-        auto const* descriptor = new ComponentDescriptor(name, id, stableId, size, alignment, build, move, destroy);
+        auto const* descriptor = new ComponentDescriptor(name, id, stableId, size, alignment, build, move, destroy, structType);
 
         registry.unstableIdLookup[id] = descriptor;
         registry.typeIds[id] = typeId;

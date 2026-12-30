@@ -1,0 +1,36 @@
+#include "litl-ecs/component/component.hpp"
+#include "litl-engine/ecs/engineComponents.hpp"
+#include "litl-engine/ecs/components/bounds.hpp"
+#include "litl-engine/ecs/components/cameraRef.hpp"
+#include "litl-engine/ecs/components/materialRef.hpp"
+#include "litl-engine/ecs/components/meshInstance.hpp"
+#include "litl-engine/ecs/components/meshRef.hpp"
+#include "litl-engine/ecs/components/modelInstance.hpp"
+#include "litl-engine/ecs/components/scale.hpp"
+#include "litl-engine/ecs/components/transform.hpp"
+#include "litl-engine/lights/directional/directionalLight.hpp"
+#include "litl-engine/lights/point/pointLight.hpp"
+
+namespace litl
+{
+    void registerEngineComponents() noexcept
+    {
+        // Every LITL_REGISTER_COMPONENT in the engine must also be listed here.
+        registerComponents<
+            CameraRef,
+            DirectionalLight,
+            FailedMeshInstance,
+            FailedModelInstance,
+            LocalBounds,
+            MaterialRef,
+            MeshRef,
+            ModelInstance,
+            NonUniformScale,
+            PendingMeshInstance,
+            PendingModelInstance,
+            PointLight,
+            Transform,
+            VariableMaterialsRef,
+            WorldBounds>();
+    }
+}

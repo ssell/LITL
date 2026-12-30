@@ -218,6 +218,23 @@ namespace litl
             return nullptr;
         }
     };
+
+    // -------------------------------------------------------------------------------------
+    // Description
+    // -------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Lists the fields of a type, for the inspector and for files. Specialized with LITL_DESCRIBE, next to the type.
+    /// This is all done while compiling. Each module (executable or DLL) has its own copy, which is fine as they are constants.
+    /// </summary>
+    template<typename T>
+    struct Description;
+
+    template<typename T>
+    concept Described = requires { Description<T>::fields; };
+
+    template<Described T>
+    inline constexpr StructType StructTypeOf{ .fields = Description<T>::fields };
 }
 
 #endif

@@ -16,23 +16,6 @@
 namespace litl
 {
     // -------------------------------------------------------------------------------------
-    // Description
-    // -------------------------------------------------------------------------------------
-
-    /// <summary>
-    /// Lists the fields of a type, for the inspector and for files. Specialized with LITL_DESCRIBE, next to the type.
-    /// This is all done while compiling. Each module (executable or DLL) has its own copy, which is fine as they are constants.
-    /// </summary>
-    template<typename T>
-    struct Description;
-
-    template<typename T>
-    concept Described = requires { Description<T>::fields; };
-
-    template<Described T>
-    inline constexpr StructType StructTypeOf{ .fields = Description<T>::fields };
-
-    // -------------------------------------------------------------------------------------
     // Field Types
     // -------------------------------------------------------------------------------------
 
@@ -283,9 +266,12 @@ namespace litl
 ///         LITL_PROPERTY("angle", getAngle, setAngle),
 ///         LITL_SKIP(cachedValue));
 /// 
+/// If the type is a component, then this has to come before its LITL_REGISTER_COMPONENT.
+/// 
 /// Self is the type being described. The functions that the macros use can also be called directly, see LITL_FIELD.
 /// </summary>
 #define LITL_DESCRIBE(Type, ...)                                                        \
+    static_assert(!litl::NamedType<Type>, "Use LITL_DESCRIBE before the type is registered, and in the same header. It is ignored otherwise."); \
     template<> struct litl::Description<Type>                                           \
     {                                                                                   \
         using Self = Type;                                                              \

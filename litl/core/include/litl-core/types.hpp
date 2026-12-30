@@ -68,6 +68,12 @@ namespace litl
     struct TypeName;
 
     /// <summary>
+    /// Has a name been registered for the type?
+    /// </summary>
+    template<typename T>
+    concept NamedType = requires { TypeName<T>::value; };
+
+    /// <summary>
     /// Retrieves the name associated with the specified type.
     /// Will result in a compile-time error if no name has been mapped.
     /// </summary>

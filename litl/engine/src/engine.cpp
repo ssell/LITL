@@ -6,6 +6,7 @@
 #include "litl-renderer/renderer.hpp"
 #include "litl-ecs/frameCallbacks.hpp"
 #include "litl-ecs/world.hpp"
+#include "litl-engine/ecs/engineComponents.hpp"
 #include "litl-engine/engine.hpp"
 #include "litl-engine/gameModule.hpp"
 #include "litl-engine/platformFactory.hpp"
@@ -112,6 +113,9 @@ namespace litl
 
     void Engine::setup(GameModule const& gameModule) noexcept
     {
+        // The engine goes first, as whoever registers a component also provides the functions for it.
+        registerEngineComponents();
+
         if (gameModule.registerComponents != nullptr)
         {
             gameModule.registerComponents();
@@ -133,6 +137,8 @@ namespace litl
         }
 
         m_pImpl->state = EngineState::Ready;
+
+        registerEngineComponents();
 
         // These can be modified by the user (though it is unusual), so make sure they exist first.
         assert(m_pImpl->setup.configureServices != nullptr);

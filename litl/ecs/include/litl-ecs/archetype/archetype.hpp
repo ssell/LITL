@@ -74,6 +74,11 @@ namespace litl
 
         LITL_API void setComponent(EntityRecord record, ComponentDescriptor const* component, void* from);
 
+        /// <summary>
+        /// Returns a pointer to the component of the entity, or null if the archetype does not have it. See World::getRawComponent.
+        /// </summary>
+        [[nodiscard]] LITL_API void* getRawComponent(EntityRecord record, ComponentTypeId componentTypeId) noexcept;
+
     protected:
 
     private:

@@ -89,9 +89,9 @@ namespace litl::tests
     };
 }
 
-LITL_REGISTER_TYPE_NAME(litl::tests::Foo)
-LITL_REGISTER_TYPE_NAME(litl::tests::Bar)
-LITL_REGISTER_TYPE_NAME(litl::tests::Baz)
-LITL_REGISTER_TYPE_NAME(litl::tests::Qux)
+LITL_REGISTER_COMPONENT(litl::tests::Foo)
+LITL_REGISTER_COMPONENT(litl::tests::Bar)
+LITL_REGISTER_COMPONENT(litl::tests::Baz)
+LITL_REGISTER_COMPONENT(litl::tests::Qux)
 
 #endif

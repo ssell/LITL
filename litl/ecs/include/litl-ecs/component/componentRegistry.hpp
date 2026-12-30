@@ -24,7 +24,8 @@ namespace litl
             size_t alignment,
             ComponentBuildFunc build,
             ComponentMoveFunc move,
-            ComponentDestroyFunc destroy) noexcept;
+            ComponentDestroyFunc destroy,
+            StructType const* structType) noexcept;
 
         static ComponentDescriptor const* find(ComponentTypeId unstableId) noexcept;
         static ComponentDescriptor const* findByStableId(StableComponentTypeId stableId) noexcept;

@@ -439,6 +439,18 @@ namespace litl
         return record.archetype->hasComponent(component);
     }
 
+    void* World::getRawComponent(Entity entity, ComponentTypeId component) const noexcept
+    {
+        if (!isAlive(entity))
+        {
+            return nullptr;
+        }
+
+        const auto record = getEntityRecord(entity);
+
+        return record.archetype->getRawComponent(record, component);
+    }
+
     // -------------------------------------------------------------------------------------
     // Mutate
     // -------------------------------------------------------------------------------------

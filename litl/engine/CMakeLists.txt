@@ -20,6 +20,7 @@ add_library(litl-engine STATIC
 	"src/scene/sceneCulling.cpp"  
 	"src/objects/camera.cpp" 
 	"src/scene/sceneCameras.cpp" 
+	"src/ecs/engineComponents.cpp"
 	"src/ecs/systems/cullingSystem.cpp" 
 	"src/render/passes/renderPass.cpp" 
 	"src/render/renderManager.cpp" 
