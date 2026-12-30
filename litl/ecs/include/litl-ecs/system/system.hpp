@@ -45,6 +45,11 @@ namespace litl
         LITL_API SystemGroup group() const noexcept;
 
         /// <summary>
+        /// Does the system also run while a scene is being edited? If not then it is gameplay. See GetSystemRunsInEditMode.
+        /// </summary>
+        [[nodiscard]] bool runsInEditMode() const noexcept { return m_runsInEditMode; }
+
+        /// <summary>
         /// Post-instantiation user system type attachment to this System instance.
         /// The user system type is used to compose the SystemRunner, but it is not required to create this System object.
         /// </summary>
@@ -91,6 +96,7 @@ namespace litl
             using SystemComponentTuple = SystemComponents<S>;
             registerComponentTypes<SystemComponentTuple>();
 
+            m_runsInEditMode = GetSystemRunsInEditMode<S>;
             m_attached = true;
         }
 
@@ -205,6 +211,7 @@ namespace litl
         std::unique_ptr<Impl> m_pImpl;
 
         bool m_attached{ false };
+        bool m_runsInEditMode{ false };
     };
 }
 

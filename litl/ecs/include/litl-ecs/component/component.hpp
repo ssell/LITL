@@ -94,6 +94,15 @@ namespace litl
             ComponentDestroyFunc destroy) noexcept;
     };
 
+    /// <summary>
+    /// Makes the components known to the engine, so that they can be found by name before anything has used them.
+    /// </summary>
+    template<ValidComponentType... ComponentTypes>
+    void registerComponents() noexcept
+    {
+        (ComponentDescriptor::get<ComponentTypes>(), ...);
+    }
+
     template<ValidComponentType ComponentType>
     ComponentTypeId getComponentTypeId() noexcept
     {

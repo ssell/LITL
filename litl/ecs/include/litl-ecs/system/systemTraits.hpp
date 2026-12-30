@@ -289,6 +289,25 @@ namespace litl
 
     template<HasSystemExecutionOverride T, SystemExecutionPolicy Default>
     inline constexpr SystemExecutionPolicy GetSystemExecutionPolicy<T, Default> = T::ExecutionPolicy;
+
+    /// <summary>
+    /// Does the system define a 'static constexpr bool RunsInEditMode = ...;' ?
+    /// </summary>
+    template<typename S>
+    concept HasSystemEditModeOverride = requires {
+        S::RunsInEditMode;
+        requires std::same_as<std::remove_cv_t<decltype(S::RunsInEditMode)>, bool>;
+        typename std::bool_constant<S::RunsInEditMode>;
+    };
+
+    /// <summary>
+    /// Get the value of T::RunsInEditMode if present. Otherwise returns false, as a system is assumed to be gameplay.
+    /// </summary>
+    template<typename T>
+    inline constexpr bool GetSystemRunsInEditMode = false;
+
+    template<HasSystemEditModeOverride T>
+    inline constexpr bool GetSystemRunsInEditMode<T> = T::RunsInEditMode;
 }
 
 #endif
