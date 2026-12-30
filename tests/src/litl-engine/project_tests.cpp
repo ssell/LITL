@@ -73,16 +73,19 @@ namespace litl::tests
         REQUIRE(project.assetFolder.empty());
     } LITL_END_TEST_CASE
 
-    LITL_TEST_CASE("Load Boids project", "[engine::project]")
+    LITL_TEST_CASE("Load sample projects", "[engine::project]")
     {
-        Project project{};
-        std::string error{};
+        for (std::string const name : { "boids", "playground" })
+        {
+            Project project{};
+            std::string error{};
 
-        const bool loaded = loadProject(LITL_TESTS_SOURCE_FOLDER "/samples/boids/boids.litlproj", project, error);
+            const bool loaded = loadProject(LITL_TESTS_SOURCE_FOLDER "/samples/" + name + "/" + name + ".litlproj", project, error);
 
-        INFO(error);
-        REQUIRE(loaded);
-        REQUIRE(project.moduleName == "boids");
+            INFO(error);
+            REQUIRE(loaded);
+            REQUIRE(project.moduleName == name);
+        }
     } LITL_END_TEST_CASE
 
     LITL_TEST_CASE("Refuse invalid project", "[engine::project]")

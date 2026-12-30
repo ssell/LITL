@@ -1,45 +1,10 @@
-cmake_minimum_required (VERSION 3.10)
-project (litl-samples-boids VERSION 1.0.0 LANGUAGES C CXX)
-
-set(LITL_SAMPLES_BOIDS_SOURCES
-	"src/boidsModule.cpp"
-	"src/simulator.cpp" 
-	"src/boid.cpp" 
-	"src/movement.cpp" 
-	"src/food.cpp" 
-	"src/predator.cpp"
-)
-
-add_executable(litl-samples-boids "src/main.cpp")
-
-target_include_directories(litl-samples-boids
-	PUBLIC
-		"${CMAKE_CURRENT_SOURCE_DIR}/include"
-)
-
-if (LITL_BUILD_SHARED_ENGINE)
-	# The game is a DLL, which litl-editor can also load. See boids.litlproj.
-	add_library(litl-samples-boids-module SHARED ${LITL_SAMPLES_BOIDS_SOURCES})
-	target_include_directories(litl-samples-boids-module PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
-	target_link_libraries(litl-samples-boids-module PUBLIC litl-engine-shared)
-	target_compile_definitions(litl-samples-boids-module PRIVATE $<$<CONFIG:Debug>:DEBUG>)
-	set_target_properties(litl-samples-boids-module PROPERTIES OUTPUT_NAME "boids" RUNTIME_OUTPUT_DIRECTORY "${LITL_SHARED_BIN_DIR}")
-	set_target_properties(litl-samples-boids PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${LITL_SHARED_BIN_DIR}")
-
-	# Standard library types are passed between the programs, the engine, and the module. So they all need the same settings.
-	target_compile_options(litl-samples-boids-module PRIVATE /EHs-c- /D_HAS_EXCEPTIONS=0 /GR-)
-	target_compile_options(litl-samples-boids PRIVATE /EHs-c- /D_HAS_EXCEPTIONS=0 /GR-)
-
-	target_link_libraries(litl-samples-boids PRIVATE litl-samples-boids-module)
-else()
-	target_sources(litl-samples-boids PRIVATE ${LITL_SAMPLES_BOIDS_SOURCES})
-	target_link_libraries(litl-samples-boids PRIVATE litl-engine)
-endif()
-
-target_compile_definitions(litl-samples-boids PRIVATE $<$<CONFIG:Debug>:DEBUG>)
-
-add_custom_command(TARGET litl-samples-boids POST_BUILD
-	COMMAND ${CMAKE_COMMAND} -E copy_directory
-	${LITL_ASSETS_DIR}
-	$<TARGET_FILE_DIR:litl-samples-boids>/assets
+litl_add_game(litl-samples-boids
+	MODULE boids
+	SOURCES
+		"src/boidsModule.cpp"
+		"src/simulator.cpp"
+		"src/boid.cpp"
+		"src/movement.cpp"
+		"src/food.cpp"
+		"src/predator.cpp"
 )

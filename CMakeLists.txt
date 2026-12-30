@@ -2,6 +2,7 @@ cmake_minimum_required (VERSION 3.16)
 project (litl VERSION 1.0.0 LANGUAGES C CXX)
 
 include(FetchContent)
+include(cmake/litlAddGame.cmake)
 
 # ------------------------------------------------------------------------------------------
 # -- Options
