@@ -78,9 +78,24 @@ namespace litl
         m_inputActions.update(*this);
     }
 
-    void Input::triggerCallbacks(ServiceProvider& services, InputCallbacks& callbacks) noexcept
+    void Input::triggerCallbacks(ServiceProvider& services, std::span<InputCallbacks* const> callbacks) noexcept
     {
-        callbacks.processDeferredCommands({});
+        for (auto* collection : callbacks)
+        {
+            collection->processDeferredCommands({});
+        }
+
+        // Calls the collections in order until one consumes the event.
+        const auto trigger = [&callbacks](auto const& invoke)
+            {
+                for (auto* collection : callbacks)
+                {
+                    if (invoke(*collection))
+                    {
+                        break;
+                    }
+                }
+            };
 
         // Trigger key callbacks
         for (uint32_t i = 0u; i < static_cast<uint32_t>(Key::Count); ++i)
@@ -90,7 +105,7 @@ namespace litl
 
             if (pressed || released)
             {
-                callbacks.invokeKeyEvent({}, services, static_cast<Key>(i), pressed, released, m_currFrameState.keyboard.down[i]);
+                trigger([&](InputCallbacks& collection) { return collection.invokeKeyEvent({}, services, static_cast<Key>(i), pressed, released, m_currFrameState.keyboard.down[i]); });
             }
         }
 
@@ -102,26 +117,26 @@ namespace litl
 
             if (pressed || released)
             {
-                callbacks.invokeMouseButtonEvent({}, services, m_currFrameState.mouse.position, static_cast<MouseButton>(i), pressed, released, m_currFrameState.mouse.down[i]);
+                trigger([&](InputCallbacks& collection) { return collection.invokeMouseButtonEvent({}, services, m_currFrameState.mouse.position, static_cast<MouseButton>(i), pressed, released, m_currFrameState.mouse.down[i]); });
             }
         }
 
         // Trigger mouse enter/exit window callbacks
         if (m_currFrameState.mouse.position.enteredWindow || m_currFrameState.mouse.position.exitedWindow)
         {
-            callbacks.invokeMouseEnterExitEvent({}, services, m_currFrameState.mouse.position);
+            trigger([&](InputCallbacks& collection) { return collection.invokeMouseEnterExitEvent({}, services, m_currFrameState.mouse.position); });
         }
 
         // Trigger mouse move callbacks
         if (!m_currFrameState.mouse.position.xyDelta.isZeroed())
         {
-            callbacks.invokeMouseMoveEvent({}, services, m_currFrameState.mouse.position);
+            trigger([&](InputCallbacks& collection) { return collection.invokeMouseMoveEvent({}, services, m_currFrameState.mouse.position); });
         }
 
         // Trigger mouse scroll callbacks
         if (!m_currFrameState.mouse.scroll.isZeroed())
         {
-            callbacks.invokeMouseScrollEvent({}, services, m_currFrameState.mouse.position, m_currFrameState.mouse.scroll);
+            trigger([&](InputCallbacks& collection) { return collection.invokeMouseScrollEvent({}, services, m_currFrameState.mouse.position, m_currFrameState.mouse.scroll); });
         }
 
         // Trigger action map callbacks

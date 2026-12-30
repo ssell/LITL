@@ -75,8 +75,20 @@ namespace litl
         m_pContext = nullptr;
     }
 
-    void Window::triggerCallbacks(ServiceProvider& services, WindowCallbacks& callbacks) noexcept
+    void Window::triggerCallbacks(ServiceProvider& services, std::span<WindowCallbacks* const> callbacks) noexcept
     {
+        // Calls the collections in order until one consumes the event.
+        const auto trigger = [&callbacks](auto const& invoke)
+            {
+                for (auto* collection : callbacks)
+                {
+                    if (invoke(*collection))
+                    {
+                        break;
+                    }
+                }
+            };
+
         {
             std::scoped_lock lock(m_deferredCallbacksMutex);
             m_deferredCallbackEventsCopy = std::move(m_deferredCallbackEvents);
@@ -92,23 +104,23 @@ namespace litl
             switch (deferredEvent)
             {
             case WindowCallbackType::Opened:
-                callbacks.invokeWindowOpenedEvent({}, services, *this);
+                trigger([&](WindowCallbacks& collection) { return collection.invokeWindowOpenedEvent({}, services, *this); });
                 break;
 
             case WindowCallbackType::Closed:
-                callbacks.invokeWindowClosedEvent({}, services, *this);
+                trigger([&](WindowCallbacks& collection) { return collection.invokeWindowClosedEvent({}, services, *this); });
                 break;
 
             case WindowCallbackType::Minimized:
-                callbacks.invokeWindowMinimizedEvent({}, services, *this);
+                trigger([&](WindowCallbacks& collection) { return collection.invokeWindowMinimizedEvent({}, services, *this); });
                 break;
 
             case WindowCallbackType::Restored:
-                callbacks.invokeWindowRestoredEvent({}, services, *this);
+                trigger([&](WindowCallbacks& collection) { return collection.invokeWindowRestoredEvent({}, services, *this); });
                 break;
 
             case WindowCallbackType::Resized:
-                callbacks.invokeWindowResizedEvent({}, services, *this);
+                trigger([&](WindowCallbacks& collection) { return collection.invokeWindowResizedEvent({}, services, *this); });
                 break;
 
             default:

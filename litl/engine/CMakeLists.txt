@@ -1,5 +1,6 @@
 add_library(litl-engine STATIC
 	"src/engine.cpp"
+	"src/gameModule.cpp"
 	"src/frameLimiter.cpp" 
 	"src/config.cpp" 
 	"src/bootstrap.cpp" 
@@ -62,6 +63,25 @@ add_library(litl-engine STATIC
  "src/lights/directional/directionalLightSystem.cpp" "src/lights/directional/directionalLight.cpp" "src/lights/point/pointLightSystem.cpp" "src/lights/point/pointLight.cpp" "src/render/passes/shadowPass.cpp" "src/render/renderView.cpp" "src/lights/shadows/shadowAllocator.cpp" "src/lights/shadows/shadowManager.cpp" "src/lights/shadows/shadowConfiguration.cpp" "src/lights/shadows/pointShadows.cpp" "src/render/resourceStateTracker.cpp" "src/render/cameraTargetRegistry.cpp" "src/render/cameraTargets.cpp" "src/render/postProcessSettings.cpp" "src/render/taa.cpp" "src/render/passes/computePass.cpp")
 
 target_include_directories(litl-engine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+
+# Hash of all public engine headers (see gameModule.hpp). Generated during the build, whenever one of the headers changes.
+set(LITL_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+set(LITL_HASH_FILE "${LITL_GENERATED_DIR}/litl-engine/headersHash.hpp")
+set(LITL_HASH_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/cmake/writeHeadersHash.cmake")
+
+file(GLOB_RECURSE LITL_PUBLIC_HEADERS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/litl/*/include/*")
+
+add_custom_command(
+	OUTPUT "${LITL_HASH_FILE}"
+	COMMAND ${CMAKE_COMMAND} "-DLITL_HEADERS_ROOT=${CMAKE_SOURCE_DIR}/litl" "-DLITL_HASH_FILE=${LITL_HASH_FILE}" -P "${LITL_HASH_SCRIPT}"
+	DEPENDS ${LITL_PUBLIC_HEADERS} "${LITL_HASH_SCRIPT}"
+	COMMENT "Hashing engine headers ..."
+	VERBATIM
+)
+
+add_custom_target(litl-headers-hash DEPENDS "${LITL_HASH_FILE}")
+add_dependencies(litl-engine litl-headers-hash)
+target_include_directories(litl-engine PUBLIC "${LITL_GENERATED_DIR}")
 
 target_link_libraries(litl-engine 
 	PUBLIC 

@@ -155,7 +155,7 @@ namespace litl
             return (result == WindowCallbackResult::Consume) || (result == WindowCallbackResult::ConsumeAndRemove);
         }
 
-        void invokeGenericWindowEvent(WindowCallbackType type, std::span<GenericWindowEvent> events, ServiceProvider& services, Window const& window) noexcept
+        bool invokeGenericWindowEvent(WindowCallbackType type, std::span<GenericWindowEvent> events, ServiceProvider& services, Window const& window) noexcept
         {
             for (auto& event : events)
             {
@@ -174,34 +174,36 @@ namespace litl
 
                 if (isConsume(result))
                 {
-                    break;
+                    return true;
                 }
             }
+
+            return false;
         }
 
-        void invokeWindowOpenedEvent(ServiceProvider& services, Window const& window) noexcept
+        bool invokeWindowOpenedEvent(ServiceProvider& services, Window const& window) noexcept
         {
-            invokeGenericWindowEvent(WindowCallbackType::Opened, onWindowOpenedEvents, services, window);
+            return invokeGenericWindowEvent(WindowCallbackType::Opened, onWindowOpenedEvents, services, window);
         }
 
-        void invokeWindowClosedEvent(ServiceProvider& services, Window const& window) noexcept
+        bool invokeWindowClosedEvent(ServiceProvider& services, Window const& window) noexcept
         {
-            invokeGenericWindowEvent(WindowCallbackType::Closed, onWindowClosedEvents, services, window);
+            return invokeGenericWindowEvent(WindowCallbackType::Closed, onWindowClosedEvents, services, window);
         }
 
-        void invokeWindowMinimizedEvent(ServiceProvider& services, Window const& window) noexcept
+        bool invokeWindowMinimizedEvent(ServiceProvider& services, Window const& window) noexcept
         {
-            invokeGenericWindowEvent(WindowCallbackType::Minimized, onWindowMinimizedEvents, services, window);
+            return invokeGenericWindowEvent(WindowCallbackType::Minimized, onWindowMinimizedEvents, services, window);
         }
 
-        void invokeWindowRestoredEvent(ServiceProvider& services, Window const& window) noexcept
+        bool invokeWindowRestoredEvent(ServiceProvider& services, Window const& window) noexcept
         {
-            invokeGenericWindowEvent(WindowCallbackType::Restored, onWindowRestoredEvents, services, window);
+            return invokeGenericWindowEvent(WindowCallbackType::Restored, onWindowRestoredEvents, services, window);
         }
 
-        void invokeWindowResizedEvent(ServiceProvider& services, Window const& window) noexcept
+        bool invokeWindowResizedEvent(ServiceProvider& services, Window const& window) noexcept
         {
-            invokeGenericWindowEvent(WindowCallbackType::Resized, onWindowResizedEvents, services, window);
+            return invokeGenericWindowEvent(WindowCallbackType::Resized, onWindowResizedEvents, services, window);
         }
     };
 
@@ -251,28 +253,28 @@ namespace litl
         m_pImpl->enqueueRemoveCommand(handle.type, handle.id);
     }
 
-    void WindowCallbacks::invokeWindowOpenedEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept
+    bool WindowCallbacks::invokeWindowOpenedEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept
     {
-        m_pImpl->invokeWindowOpenedEvent(services, window);
+        return m_pImpl->invokeWindowOpenedEvent(services, window);
     }
 
-    void WindowCallbacks::invokeWindowClosedEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept
+    bool WindowCallbacks::invokeWindowClosedEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept
     {
-        m_pImpl->invokeWindowClosedEvent(services, window);
+        return m_pImpl->invokeWindowClosedEvent(services, window);
     }
 
-    void WindowCallbacks::invokeWindowMinimizedEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept
+    bool WindowCallbacks::invokeWindowMinimizedEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept
     {
-        m_pImpl->invokeWindowMinimizedEvent(services, window);
+        return m_pImpl->invokeWindowMinimizedEvent(services, window);
     }
 
-    void WindowCallbacks::invokeWindowRestoredEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept
+    bool WindowCallbacks::invokeWindowRestoredEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept
     {
-        m_pImpl->invokeWindowRestoredEvent(services, window);
+        return m_pImpl->invokeWindowRestoredEvent(services, window);
     }
 
-    void WindowCallbacks::invokeWindowResizedEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept
+    bool WindowCallbacks::invokeWindowResizedEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept
     {
-        m_pImpl->invokeWindowResizedEvent(services, window);
+        return m_pImpl->invokeWindowResizedEvent(services, window);
     }
 }

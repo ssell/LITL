@@ -13,6 +13,10 @@
 
 namespace litl
 {
+    /// <summary>
+    /// The callbacks of the user, which are separate from those of the engine. Everything in here is gameplay.
+    /// For input and window events the engine callbacks run first, and may consume the event.
+    /// </summary>
     struct BootstrapCallbacks
     {
         std::shared_ptr<FrameCallbacks> frameCallbacks{ nullptr };

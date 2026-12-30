@@ -36,6 +36,8 @@ namespace litl
     {
     public:
 
+        static constexpr bool RunsInEditMode = true;
+
         void setup(ServiceProvider& services);
         void prepare();
         void update(SystemData const& data, Entity entity, MaterialRef const& materialRef);
@@ -53,6 +55,8 @@ namespace litl
     {
     public:
 
+        static constexpr bool RunsInEditMode = true;
+
         void setup(ServiceProvider& services);
         void prepare();
         void update(SystemData const& data, Entity entity, VariableMaterialsRef const& materialRef);
@@ -69,6 +73,8 @@ namespace litl
     class PendingModelMaterialSystem final
     {
     public:
+
+        static constexpr bool RunsInEditMode = true;
 
         void setup(ServiceProvider& services);
         void prepare();

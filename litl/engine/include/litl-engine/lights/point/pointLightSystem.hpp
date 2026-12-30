@@ -20,6 +20,8 @@ namespace litl
     {
     public:
 
+        static constexpr bool RunsInEditMode = true;
+
         void setup(ServiceProvider& services);
         void prepare();
         void update(SystemData const& data, Entity entity, PointLight const& light, Transform const& transform);

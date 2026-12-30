@@ -18,6 +18,9 @@ set(LITL_SHARED_PARTS
 
 add_library(litl-engine-shared SHARED)
 
+# Generates a header that game modules include.
+add_dependencies(litl-engine-shared litl-headers-hash)
+
 # Take the object files of the libraries instead of linking to the libraries themselves, as the linker only takes what it needs from
 # a static library. Only functions marked with LITL_API (litl-core/api.hpp) are exported.
 foreach(LITL_PART IN LISTS LITL_SHARED_PARTS)

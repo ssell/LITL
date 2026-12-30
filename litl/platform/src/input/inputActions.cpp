@@ -242,7 +242,7 @@ namespace litl
             }
         }
 
-        void triggerCallbacks(ServiceProvider& services, InputCallbacks& callbacks) noexcept
+        void triggerCallbacks(ServiceProvider& services, std::span<InputCallbacks* const> callbacks) noexcept
         {
             if (triggeredActionMaps.empty())
             {
@@ -255,7 +255,13 @@ namespace litl
 
                 if (actionState.has_value() && actionState.value().triggered)
                 {
-                    callbacks.invokeActionMapEvent({}, services, triggeredActionMap.actionMapId, triggeredActionMap.bindingId, actionState.value());
+                    for (auto* collection : callbacks)
+                    {
+                        if (collection->invokeActionMapEvent({}, services, triggeredActionMap.actionMapId, triggeredActionMap.bindingId, actionState.value()))
+                        {
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -341,7 +347,7 @@ namespace litl
         m_pImpl->update(input);
     }
 
-    void InputActions::triggerCallbacks(ServiceProvider& services, InputCallbacks& callbacks) noexcept
+    void InputActions::triggerCallbacks(ServiceProvider& services, std::span<InputCallbacks* const> callbacks) noexcept
     {
         m_pImpl->triggerCallbacks(services, callbacks);
     }

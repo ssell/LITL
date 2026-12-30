@@ -236,11 +236,11 @@ namespace litl
             });
         }
 
-        void invokeKeyEvent(ServiceProvider& services, Key key, bool pressed, bool released, bool down) noexcept
+        bool invokeKeyEvent(ServiceProvider& services, Key key, bool pressed, bool released, bool down) noexcept
         {
             if (!pressed && !released)
             {
-                return;
+                return false;
             }
 
             auto& events = onKeyEvents[static_cast<uint32_t>(key)];
@@ -264,17 +264,19 @@ namespace litl
 
                     if (isConsume(result))
                     {
-                        break;
+                        return true;
                     }
                 }
             }
+
+            return false;
         }
 
-        void invokeMouseButtonEvent(ServiceProvider& services, MousePosition const& mouse, MouseButton button, bool pressed, bool released, bool down) noexcept
+        bool invokeMouseButtonEvent(ServiceProvider& services, MousePosition const& mouse, MouseButton button, bool pressed, bool released, bool down) noexcept
         {
             if (!pressed && !released)
             {
-                return;
+                return false;
             }
 
             auto& events = onMouseButtonEvents[static_cast<uint32_t>(button)];
@@ -298,17 +300,19 @@ namespace litl
 
                     if (isConsume(result))
                     {
-                        break;
+                        return true;
                     }
                 }
             }
+
+            return false;
         }
 
-        void invokeMouseEnterExitEvent(ServiceProvider& services, MousePosition const& mouse) noexcept
+        bool invokeMouseEnterExitEvent(ServiceProvider& services, MousePosition const& mouse) noexcept
         {
             if (onMouseEnterExitEvents.empty() || (!mouse.enteredWindow && !mouse.exitedWindow))
             {
-                return;
+                return false;
             }
 
             for (auto& event : onMouseEnterExitEvents)
@@ -328,16 +332,18 @@ namespace litl
 
                 if (isConsume(result))
                 {
-                    break;
+                    return true;
                 }
             }
+
+            return false;
         }
 
-        void invokeMouseMoveEvent(ServiceProvider& services, MousePosition const& mouse) noexcept
+        bool invokeMouseMoveEvent(ServiceProvider& services, MousePosition const& mouse) noexcept
         {
             if (mouse.xyDelta.isZeroed())
             {
-                return;
+                return false;
             }
 
             for (auto& event : onMouseMoveEvents)
@@ -357,16 +363,18 @@ namespace litl
 
                 if (isConsume(result))
                 {
-                    break;
+                    return true;
                 }
             }
+
+            return false;
         }
 
-        void invokeMouseScrollEvent(ServiceProvider& services, MousePosition const& mouse, vec2 scroll) noexcept
+        bool invokeMouseScrollEvent(ServiceProvider& services, MousePosition const& mouse, vec2 scroll) noexcept
         {
             if (scroll.isZeroed())
             {
-                return;
+                return false;
             }
 
             for (auto& event : onMouseScrollEvents)
@@ -386,16 +394,18 @@ namespace litl
 
                 if (isConsume(result))
                 {
-                    break;
+                    return true;
                 }
             }
+
+            return false;
         }
 
-        void invokeActionMapEvent(ServiceProvider& services, StringId actionMapId, StringId bindingId, ActionMapState actionState) noexcept
+        bool invokeActionMapEvent(ServiceProvider& services, StringId actionMapId, StringId bindingId, ActionMapState actionState) noexcept
         {
             if (actionMapId.isNull() || bindingId.isNull() || !actionState.triggered)
             {
-                return;
+                return false;
             }
 
             for (auto& event : onActionMapEvents[actionMapId][bindingId])
@@ -415,9 +425,11 @@ namespace litl
 
                 if (isConsume(result))
                 {
-                    break;
+                    return true;
                 }
             }
+
+            return false;
         }
     };
 
@@ -603,33 +615,33 @@ namespace litl
         }
     }
 
-    void InputCallbacks::invokeKeyEvent(Authority<Input> auth, ServiceProvider& services, Key key, bool pressed, bool released, bool down) noexcept
+    bool InputCallbacks::invokeKeyEvent(Authority<Input> auth, ServiceProvider& services, Key key, bool pressed, bool released, bool down) noexcept
     {
-        m_pImpl->invokeKeyEvent(services, key, pressed, released, down);
+        return m_pImpl->invokeKeyEvent(services, key, pressed, released, down);
     }
 
-    void InputCallbacks::invokeMouseButtonEvent(Authority<Input> auth, ServiceProvider& services, MousePosition const& mouse, MouseButton button, bool pressed, bool released, bool down) noexcept
+    bool InputCallbacks::invokeMouseButtonEvent(Authority<Input> auth, ServiceProvider& services, MousePosition const& mouse, MouseButton button, bool pressed, bool released, bool down) noexcept
     {
-        m_pImpl->invokeMouseButtonEvent(services, mouse, button, pressed, released, down);
+        return m_pImpl->invokeMouseButtonEvent(services, mouse, button, pressed, released, down);
     }
 
-    void InputCallbacks::invokeMouseEnterExitEvent(Authority<Input> auth, ServiceProvider& services, MousePosition const& mouse) noexcept
+    bool InputCallbacks::invokeMouseEnterExitEvent(Authority<Input> auth, ServiceProvider& services, MousePosition const& mouse) noexcept
     {
-        m_pImpl->invokeMouseEnterExitEvent(services, mouse);
+        return m_pImpl->invokeMouseEnterExitEvent(services, mouse);
     }
 
-    void InputCallbacks::invokeMouseMoveEvent(Authority<Input> auth, ServiceProvider& services, MousePosition const& mouse) noexcept
+    bool InputCallbacks::invokeMouseMoveEvent(Authority<Input> auth, ServiceProvider& services, MousePosition const& mouse) noexcept
     {
-        m_pImpl->invokeMouseMoveEvent(services, mouse);
+        return m_pImpl->invokeMouseMoveEvent(services, mouse);
     }
 
-    void InputCallbacks::invokeMouseScrollEvent(Authority<Input> auth, ServiceProvider& services, MousePosition const& mouse, vec2 scroll) noexcept
+    bool InputCallbacks::invokeMouseScrollEvent(Authority<Input> auth, ServiceProvider& services, MousePosition const& mouse, vec2 scroll) noexcept
     {
-        m_pImpl->invokeMouseScrollEvent(services, mouse, scroll);
+        return m_pImpl->invokeMouseScrollEvent(services, mouse, scroll);
     }
 
-    void InputCallbacks::invokeActionMapEvent(Authority<InputActions> auth, ServiceProvider& services, StringId actionMapId, StringId bindingId, ActionMapState actionState) noexcept
+    bool InputCallbacks::invokeActionMapEvent(Authority<InputActions> auth, ServiceProvider& services, StringId actionMapId, StringId bindingId, ActionMapState actionState) noexcept
     {
-        m_pImpl->invokeActionMapEvent(services, actionMapId, bindingId, actionState);
+        return m_pImpl->invokeActionMapEvent(services, actionMapId, bindingId, actionState);
     }
 }

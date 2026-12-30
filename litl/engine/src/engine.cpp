@@ -7,6 +7,7 @@
 #include "litl-ecs/frameCallbacks.hpp"
 #include "litl-ecs/world.hpp"
 #include "litl-engine/engine.hpp"
+#include "litl-engine/gameModule.hpp"
 #include "litl-engine/platformFactory.hpp"
 #include "litl-platform/platform.hpp"
 #include "litl-platform/window/window.hpp"
@@ -72,8 +73,8 @@ namespace litl
         {
             BootstrapCallbacks bootstrapCallbacks{
                 .frameCallbacks = std::make_shared<FrameCallbacks>(),
-                .inputCallbacks = pSharedCallbacks->getInputCallbacks(),
-                .windowCallbacks = pSharedCallbacks->getWindowCallbacks()
+                .inputCallbacks = std::make_shared<InputCallbacks>(),
+                .windowCallbacks = std::make_shared<WindowCallbacks>()
             };
 
             if (callbacksFunc != nullptr)
@@ -81,7 +82,7 @@ namespace litl
                 callbacksFunc(bootstrapCallbacks);
             }
 
-            pSharedCallbacks->setup({}, *pServiceProvider, bootstrapCallbacks.frameCallbacks);
+            pSharedCallbacks->setup({}, *pServiceProvider, bootstrapCallbacks);
         }
 
         void prepareCallbacks()
@@ -107,6 +108,16 @@ namespace litl
     Engine::~Engine()
     {
         shutdown();
+    }
+
+    void Engine::setup(GameModule const& gameModule) noexcept
+    {
+        if (gameModule.registerComponents != nullptr)
+        {
+            gameModule.registerComponents();
+        }
+
+        setup(gameModule.config, gameModule.configureServices, gameModule.configureSystems, gameModule.configureCallbacks, gameModule.bootstrap);
     }
 
     void Engine::setup(

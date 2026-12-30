@@ -1,4 +1,5 @@
 #include "litl-core/authority.hpp"
+#include "litl-engine/bootstrap.hpp"
 #include "litl-engine/engine.hpp"
 #include "litl-engine/engineCallbacks.hpp"
 #include "litl-engine/assets/assetManager.hpp"
@@ -24,9 +25,10 @@ namespace litl
         std::shared_ptr<TaskManager> taskManager{ nullptr };
         std::shared_ptr<MaterialManager> materialManager{ nullptr };
         std::shared_ptr<FrameCallbacks> engineFrameCallbacks{ std::make_shared<FrameCallbacks>() };
-        std::shared_ptr<FrameCallbacks> userFrameCallbacks{ nullptr };
-        std::shared_ptr<InputCallbacks> inputCallbacks{ std::make_shared<InputCallbacks>() };
-        std::shared_ptr<WindowCallbacks> windowCallbacks{ std::make_shared<WindowCallbacks>() };
+        std::shared_ptr<InputCallbacks> engineInputCallbacks{ std::make_shared<InputCallbacks>() };
+        std::shared_ptr<WindowCallbacks> engineWindowCallbacks{ std::make_shared<WindowCallbacks>() };
+        std::shared_ptr<InputCallbacks> userInputCallbacks{ nullptr };
+        std::shared_ptr<WindowCallbacks> userWindowCallbacks{ nullptr };
 
         void prepare(ServiceProvider& services) noexcept
         {
@@ -51,9 +53,11 @@ namespace litl
             LITL_FATAL_ASSERT_MSG((materialManager != nullptr), "Failed to inject MaterialManager into EngineCallbacks");
         }
 
-        void setup(ServiceProvider& services, std::shared_ptr<FrameCallbacks> userFrameCallbacks) noexcept
+        void setup(ServiceProvider& services, BootstrapCallbacks const& userCallbacks) noexcept
         {
-            userFrameCallbacks = (userFrameCallbacks != nullptr) ? userFrameCallbacks : std::make_shared<FrameCallbacks>();
+            const auto userFrameCallbacks = (userCallbacks.frameCallbacks != nullptr) ? userCallbacks.frameCallbacks : std::make_shared<FrameCallbacks>();
+            userInputCallbacks = (userCallbacks.inputCallbacks != nullptr) ? userCallbacks.inputCallbacks : std::make_shared<InputCallbacks>();
+            userWindowCallbacks = (userCallbacks.windowCallbacks != nullptr) ? userCallbacks.windowCallbacks : std::make_shared<WindowCallbacks>();
 
             // ---------------------------------------------------------------------------------
             // Intraframe Sync Points
@@ -76,15 +80,20 @@ namespace litl
                     if (input != nullptr)
                     {
                         input->poll();
-                        input->triggerCallbacks(services, *inputCallbacks);
+
+                        InputCallbacks* const inputCallbacks[]{ engineInputCallbacks.get(), userInputCallbacks.get() };
+                        input->triggerCallbacks(services, inputCallbacks);
                     }
 
                     auto* window = platform->getWindow();
 
                     if (window != nullptr)
                     {
-                        windowCallbacks->processDeferredCommands();
-                        window->triggerCallbacks(services, *windowCallbacks);
+                        engineWindowCallbacks->processDeferredCommands();
+                        userWindowCallbacks->processDeferredCommands();
+
+                        WindowCallbacks* const windowCallbacks[]{ engineWindowCallbacks.get(), userWindowCallbacks.get() };
+                        window->triggerCallbacks(services, windowCallbacks);
                     }
 
                     taskManager->update();
@@ -229,9 +238,9 @@ namespace litl
         // ... needed as we use an ImplPtr which invokes this ...
     }
 
-    void EngineCallbacks::setup(Authority<Engine> authority, ServiceProvider& services, std::shared_ptr<FrameCallbacks> userFrameCallbacks) noexcept
+    void EngineCallbacks::setup(Authority<Engine> authority, ServiceProvider& services, BootstrapCallbacks const& userCallbacks) noexcept
     {
-        m_impl->setup(services, userFrameCallbacks);
+        m_impl->setup(services, userCallbacks);
     }
     
     void EngineCallbacks::prepare(Authority<Engine> auth, ServiceProvider& services) noexcept
@@ -246,11 +255,11 @@ namespace litl
 
     std::shared_ptr<InputCallbacks> EngineCallbacks::getInputCallbacks() noexcept
     {
-        return m_impl->inputCallbacks;
+        return m_impl->engineInputCallbacks;
     }
 
     std::shared_ptr<WindowCallbacks> EngineCallbacks::getWindowCallbacks() noexcept
     {
-        return m_impl->windowCallbacks;
+        return m_impl->engineWindowCallbacks;
     }
 }

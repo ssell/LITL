@@ -10,6 +10,8 @@
 
 namespace litl
 {
+    struct GameModule;
+
     class Engine final
     {
     public:
@@ -22,6 +24,10 @@ namespace litl
         Engine& operator=(Engine&&) = delete;
         Engine& operator=(Engine const&) = delete;
 
+        /// <summary>
+        /// Sets up the engine to run a game that is described by a GameModule.
+        /// </summary>
+        LITL_API void setup(GameModule const& gameModule) noexcept;
         LITL_API void setup(Configuration config, ConfigureServicesFunc servicesFunc, ConfigureSystemsFunc systemsFunc, ConfigureCallbacksFunc callbacksFunc, BootstrapFunc bootstrapFunc) noexcept;
         LITL_API bool start() noexcept;
         LITL_API void shutdown() noexcept;

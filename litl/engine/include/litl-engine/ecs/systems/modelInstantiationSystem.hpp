@@ -25,6 +25,7 @@ namespace litl
         /// Run exclusively (not parallel) as our update relies on creating new entries in the ObjectPool, which is not thread-safe.
         /// </summary>
         static constexpr SystemExecutionPolicy ExecutionPolicy = SystemExecutionPolicy::Exclusive;
+        static constexpr bool RunsInEditMode = true;
 
         void setup(ServiceProvider& services);
         void prepare();

@@ -18,7 +18,7 @@ void bootstrap(ServiceProvider& services, EntityCommands& commands);
 /// <summary>
 /// Describes the game to whichever program runs it: the program in main.cpp, or one that loads this as a DLL.
 /// </summary>
-LITL_GAME_MODULE_EXPORT void litlGetGameModule(GameModule& gameModule)
+LITL_GAME_MODULE(gameModule)
 {
     gameModule = GameModule{
         .config = Configuration{
@@ -31,6 +31,7 @@ LITL_GAME_MODULE_EXPORT void litlGetGameModule(GameModule& gameModule)
                 }
             }
         },
+        .registerComponents = registerComponents<samples::Boid, samples::Predator, samples::Food, samples::Movement, samples::Acceleration>,
         .configureServices = configureServices,
         .configureSystems = configureSystems,
         .configureCallbacks = configureCallbacks,

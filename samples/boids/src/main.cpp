@@ -13,7 +13,7 @@ int main()
     litlGetGameModule(boids);
 
     litl::Engine engine{};
-    engine.setup(boids.config, boids.configureServices, boids.configureSystems, boids.configureCallbacks, boids.bootstrap);
+    engine.setup(boids);
 
     engine.start();
     engine.shutdown();

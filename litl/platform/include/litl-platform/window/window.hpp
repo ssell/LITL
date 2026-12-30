@@ -1,6 +1,7 @@
 #ifndef LITL_PLATFORM_WINDOW_H__
 #define LITL_PLATFORM_WINDOW_H__
 
+#include <span>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -67,7 +68,13 @@ namespace litl
         [[nodiscard]] LITL_API bool open(std::string const& title, uint32_t width, uint32_t height) noexcept;
         LITL_API void close() const noexcept;
         LITL_API void destroy() noexcept;
-        LITL_API void triggerCallbacks(ServiceProvider& services, WindowCallbacks& callbacks) noexcept;
+
+        /// <summary>
+        /// Triggers the callbacks for everything that happened since the last call.
+        /// The collections are called in order, and once an event is consumed it does not reach the ones after.
+        /// </summary>
+        LITL_API void triggerCallbacks(ServiceProvider& services, std::span<WindowCallbacks* const> callbacks) noexcept;
+
         [[nodiscard]] LITL_API bool closeRequested() noexcept;
         [[nodiscard]] LITL_API WindowState getState() const noexcept;
         [[nodiscard]] LITL_API uint32_t getFrameBufferWidth() const noexcept;

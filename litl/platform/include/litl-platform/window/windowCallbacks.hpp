@@ -70,11 +70,12 @@ namespace litl
 
         LITL_API void unregisterCallback(WindowCallbackHandle handle) noexcept;
 
-        void invokeWindowOpenedEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept;
-        void invokeWindowClosedEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept;
-        void invokeWindowMinimizedEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept;
-        void invokeWindowRestoredEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept;
-        void invokeWindowResizedEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept;
+        // These return true if a callback consumed the event.
+        bool invokeWindowOpenedEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept;
+        bool invokeWindowClosedEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept;
+        bool invokeWindowMinimizedEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept;
+        bool invokeWindowRestoredEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept;
+        bool invokeWindowResizedEvent(Authority<Window> auth, ServiceProvider& services, Window const& window) noexcept;
 
     private:
 

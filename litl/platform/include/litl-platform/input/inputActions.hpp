@@ -1,6 +1,7 @@
 #ifndef LITL_ENGINE_INPUT_ACTIONS_H__
 #define LITL_ENGINE_INPUT_ACTIONS_H__
 
+#include <span>
 #include <memory>
 #include <optional>
 
@@ -64,9 +65,10 @@ namespace litl
         LITL_API void update(Input const& input) noexcept;
 
         /// <summary>
-        /// 
+        /// Triggers the callbacks for everything that happened since the last update.
+        /// The collections are called in order, and once an event is consumed it does not reach the ones after.
         /// </summary>
-        LITL_API void triggerCallbacks(ServiceProvider& services, InputCallbacks& callbacks) noexcept;
+        LITL_API void triggerCallbacks(ServiceProvider& services, std::span<InputCallbacks* const> callbacks) noexcept;
 
         /// <summary>
         /// Retrieves the action map with the given id.

@@ -68,9 +68,10 @@ namespace litl
         LITL_API void poll() noexcept;
 
         /// <summary>
-        /// 
+        /// Triggers the callbacks for everything that happened since the last poll.
+        /// The collections are called in order, and once an event is consumed it does not reach the ones after.
         /// </summary>
-        LITL_API void triggerCallbacks(ServiceProvider& services, InputCallbacks& callbacks) noexcept;
+        LITL_API void triggerCallbacks(ServiceProvider& services, std::span<InputCallbacks* const> callbacks) noexcept;
 
         /// <summary>
         /// 

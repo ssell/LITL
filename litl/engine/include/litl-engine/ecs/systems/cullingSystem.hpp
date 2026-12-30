@@ -70,6 +70,8 @@ namespace litl
 
     public:
 
+        static constexpr bool RunsInEditMode = true;
+
         /// <summary>
         /// Injects the required services.
         /// </summary>
