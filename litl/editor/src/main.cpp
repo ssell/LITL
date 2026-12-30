@@ -1,0 +1,59 @@
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <Windows.h>
+
+#include <cstdio>
+#include <filesystem>
+#include <string>
+
+#include "litl-engine/engine.hpp"
+#include "litl-engine/gameModule.hpp"
+#include "litl-engine/project.hpp"
+
+namespace
+{
+    /// <summary>
+    /// The game modules are next to the editor, as each build of the editor can only use modules from the same build.
+    /// </summary>
+    [[nodiscard]] std::filesystem::path getModulePath(std::string const& moduleName)
+    {
+        std::wstring editorPath(32768u, L'\0');       // the longest path that Windows allows
+        editorPath.resize(GetModuleFileNameW(nullptr, editorPath.data(), static_cast<DWORD>(editorPath.size())));
+
+        return std::filesystem::path{ editorPath }.replace_filename(moduleName + ".dll");
+    }
+}
+
+/// <summary>
+/// Opens the project file given on the command line and runs it.
+/// </summary>
+int main(int argc, char** argv)
+{
+    if (argc != 2)
+    {
+        std::fprintf(stderr, "Usage: litl-editor <project>.litlproj\n");
+        return 1;
+    }
+
+    litl::Project project{};
+    litl::GameModule gameModule{};
+    std::string error{};
+
+    if (!litl::loadProject(argv[1], project, error) || !litl::loadGameModule(getModulePath(project.moduleName), gameModule, error))
+    {
+        std::fprintf(stderr, "%s\n", error.c_str());
+        return 1;
+    }
+
+    gameModule.config.assets.engineFolder = LITL_ENGINE_ASSETS_FOLDER;
+    gameModule.config.assets.projectFolder = project.assetFolder;
+
+    // Todo (v0.6 step 4e): stop calling the bootstrap function, once the entities come from a scene file.
+    litl::Engine engine{};
+    engine.setup(gameModule);
+
+    const bool started = engine.start();
+    engine.shutdown();
+
+    return started ? 0 : 1;
+}

@@ -1,6 +1,7 @@
 add_library(litl-engine STATIC
 	"src/engine.cpp"
 	"src/gameModule.cpp"
+	"src/project.cpp"
 	"src/frameLimiter.cpp" 
 	"src/config.cpp" 
 	"src/bootstrap.cpp" 
@@ -89,6 +90,8 @@ target_link_libraries(litl-engine
 		litl-import
 		litl-ecs
 		litl-renderer
+	PRIVATE
+		glaze::glaze		# project files
 )
 
 if (LITL_ENABLE_VULKAN)

@@ -16,6 +16,7 @@
 #include "litl-engine/assets/fileAssetSource.hpp"
 #include "litl-engine/objects/objectPool.hpp"
 #include "litl-engine/tasks/taskManager.hpp"
+#include "litl-engine/config.hpp"
 #include "litl-engine/engine.hpp"
 #include "litl-import/material/intermediate/materialIntermediateData.hpp"
 #include "litl-import/texture/intermediate/textureIntermediateData.hpp"
@@ -24,7 +25,10 @@ namespace litl
 {
     namespace
     {
-        static constexpr std::string_view g_assetsPath{ "assets" };
+        /// <summary>
+        /// The folder, and so also the start of the asset keys, of everything that comes with the engine.
+        /// </summary>
+        static constexpr std::string_view g_engineAssetsName{ "litl" };
     }
 
     struct AssetManager::Impl
@@ -35,6 +39,7 @@ namespace litl
         std::shared_ptr<TaskManager> taskManager;
         StringIdMap<AssetRegistration> assetRegistrations;
         std::vector<std::unique_ptr<AssetSource>> assetSources;
+        std::string shaderModuleFolder;                     // Import settings of the registrations point to this.
 
         std::mutex assetRegistrationsMutex{};
         std::mutex assetLoadMutex{};
@@ -85,16 +90,25 @@ namespace litl
         }
 
         /// <summary>
-        /// Invoked during AssetManager setup. It searches the local "assets/" directory for all
+        /// Invoked during AssetManager setup. It searches the engine and project asset folders for all
         /// valid assets (based on extension) and creates placeholder unloaded asset handles for them.
         /// </summary>
-        void populateAssetMap() noexcept
+        void populateAssetMap(AssetConfiguration const& config) noexcept
         {
             std::vector<AssetRegistration> allRegistrations; allRegistrations.reserve(512u);
 
-            assetSources.reserve(1);    // update as list grows
-            assetSources.push_back(std::make_unique<FileAssetSource>(g_assetsPath));
-            // ... assetSources.push_back(FileAssetSource(projectAssetsPath));
+            // Slang expects UTF-8.
+            const auto shaderModuleFolderUtf8 = (config.engineFolder / g_engineAssetsName / "shaders").generic_u8string();
+            shaderModuleFolder.assign(shaderModuleFolderUtf8.begin(), shaderModuleFolderUtf8.end());
+
+            assetSources.reserve(2);    // update as list grows
+            assetSources.push_back(std::make_unique<FileAssetSource>(config.engineFolder.string()));
+
+            if (!config.projectFolder.empty())
+            {
+                assetSources.push_back(std::make_unique<FileAssetSource>(config.projectFolder.string(), g_engineAssetsName));
+            }
+
             // ... assetSources.push_back(BundleAssetSource(...));
             // ... etc.
 
@@ -107,6 +121,7 @@ namespace litl
                 for (uint32_t i = startingIndex; i < static_cast<uint32_t>(allRegistrations.size()); ++i)
                 {
                     allRegistrations[i].locator.sourceIndex = assetSourceIndex;
+                    allRegistrations[i].importSettings.shader.moduleFolder = shaderModuleFolder;
                     // ... todo adjust priority based on asset source type ...
                 }
             }
@@ -653,7 +668,10 @@ namespace litl
         LITL_FATAL_ASSERT_MSG((m_impl->objectPool != nullptr), "Failed to inject ObjectPool into AssetManager");
         LITL_FATAL_ASSERT_MSG((m_impl->taskManager != nullptr), "Failed to inject TaskManager into AssetManager");
 
-        m_impl->populateAssetMap();
+        const auto config = services.get<Configuration>();
+        LITL_FATAL_ASSERT_MSG((config != nullptr), "Failed to inject Configuration into AssetManager");
+
+        m_impl->populateAssetMap(config->assets);
     }
 
     void AssetManager::destroy(Authority<Engine> auth) noexcept

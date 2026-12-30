@@ -102,7 +102,8 @@ add_executable(litl-tests
 	"src/litl-engine/render/gbufferShader_tests.cpp"
 	"src/litl-engine/render/postProcessSettings_tests.cpp"
 	"src/litl-engine/render/taa_tests.cpp"
-	"src/litl-engine/gameModule_tests.cpp")
+	"src/litl-engine/gameModule_tests.cpp"
+	"src/litl-engine/project_tests.cpp")
 
 target_link_libraries(litl-tests
 	PRIVATE
@@ -111,6 +112,7 @@ target_link_libraries(litl-tests
 )
 
 target_compile_features(litl-tests PUBLIC cxx_std_23)
+target_compile_definitions(litl-tests PRIVATE "LITL_TESTS_SOURCE_FOLDER=\"${CMAKE_SOURCE_DIR}\"")
 
 if (MSVC)
 	target_compile_options(litl-tests PRIVATE /EHs-c- /D_HAS_EXCEPTIONS=0 /GR-)

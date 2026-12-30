@@ -95,7 +95,7 @@ namespace litl
     private:
 
         struct Impl;
-        ImplPtr<Impl, 1360u> m_impl;
+        ImplPtr<Impl, 1408u> m_impl;
     };
 }
 

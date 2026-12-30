@@ -34,6 +34,7 @@ endforeach()
 
 set_target_properties(litl-engine-shared PROPERTIES
 	OUTPUT_NAME "litl"
+	RUNTIME_OUTPUT_DIRECTORY "${LITL_SHARED_BIN_DIR}"
 	LINKER_LANGUAGE CXX
 )
 

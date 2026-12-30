@@ -18,25 +18,19 @@ target_include_directories(litl-samples-boids
 )
 
 if (LITL_BUILD_SHARED_ENGINE)
-	# The game is a DLL, which litl-module-host can also load.
+	# The game is a DLL, which litl-editor can also load. See boids.litlproj.
 	add_library(litl-samples-boids-module SHARED ${LITL_SAMPLES_BOIDS_SOURCES})
 	target_include_directories(litl-samples-boids-module PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 	target_link_libraries(litl-samples-boids-module PUBLIC litl-engine-shared)
 	target_compile_definitions(litl-samples-boids-module PRIVATE $<$<CONFIG:Debug>:DEBUG>)
-	set_target_properties(litl-samples-boids-module PROPERTIES OUTPUT_NAME "boids")
+	set_target_properties(litl-samples-boids-module PROPERTIES OUTPUT_NAME "boids" RUNTIME_OUTPUT_DIRECTORY "${LITL_SHARED_BIN_DIR}")
+	set_target_properties(litl-samples-boids PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${LITL_SHARED_BIN_DIR}")
 
 	# Standard library types are passed between the programs, the engine, and the module. So they all need the same settings.
 	target_compile_options(litl-samples-boids-module PRIVATE /EHs-c- /D_HAS_EXCEPTIONS=0 /GR-)
 	target_compile_options(litl-samples-boids PRIVATE /EHs-c- /D_HAS_EXCEPTIONS=0 /GR-)
 
 	target_link_libraries(litl-samples-boids PRIVATE litl-samples-boids-module)
-
-	# Windows looks for DLLs next to the executable. The module is already there.
-	add_custom_command(TARGET litl-samples-boids POST_BUILD
-		COMMAND ${CMAKE_COMMAND} -E copy_if_different
-		$<TARGET_FILE:litl-engine-shared>
-		$<TARGET_FILE_DIR:litl-samples-boids>
-	)
 else()
 	target_sources(litl-samples-boids PRIVATE ${LITL_SAMPLES_BOIDS_SOURCES})
 	target_link_libraries(litl-samples-boids PRIVATE litl-engine)

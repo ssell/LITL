@@ -62,9 +62,14 @@ namespace litl
         }
     }
 
-    FileAssetSource::FileAssetSource(std::string_view rootPath) noexcept
+    FileAssetSource::FileAssetSource(std::string_view rootPath, std::string_view reservedFolder) noexcept
     {
         m_root = std::string(rootPath);
+
+        if (!reservedFolder.empty())
+        {
+            m_reservedKeyPrefix = toLowercase(reservedFolder) + "/";
+        }
     }
 
     void FileAssetSource::enumerate(std::vector<AssetRegistration>& registrations) noexcept
@@ -97,7 +102,13 @@ namespace litl
                 {
                     const auto relativePath = relativePathFromRoot(path, m_root);
                     const auto assetKey = assetKeyFromRoot(path, m_root);
-                    const auto hashedKey = StringId(assetKey);
+
+                    if (!m_reservedKeyPrefix.empty() && assetKey.starts_with(m_reservedKeyPrefix))
+                    {
+                        logError("Skipping asset '", relativePath, "' in '", m_root, "', as '", m_reservedKeyPrefix, "' is reserved for the engine. Move it to another folder.");
+                        continue;
+                    }
+
                     const auto locator = AssetLocator{ .entryIndex = static_cast<uint32_t>(m_files.size()) };                   // .sourceIndex is populated by the AssetManager
 
                     m_files.push_back(file);

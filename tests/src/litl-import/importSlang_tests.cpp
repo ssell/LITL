@@ -1,4 +1,7 @@
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <span>
 
 #include "tests.hpp"
 #include "litl-import/importService.hpp"
@@ -268,5 +271,44 @@ namespace litl::tests
         REQUIRE(slangIntermediateData.getSpirvWords().size_bytes() == litlbshdIntermediateData.getSpirvWords().size_bytes());
         REQUIRE(std::memcmp(slangIntermediateData.getSpirvWords().data(), litlbshdIntermediateData.getSpirvWords().data(), slangIntermediateData.getSpirvWords().size_bytes()) == 0);
 
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Import Slang with another module folder", "[import::slang]")
+    {
+        static constexpr std::string_view source = R"(
+            import litl.onlyInOtherFolder;
+
+            [shader("fragment")]
+            float4 fragmentMain() : SV_Target
+            {
+                return getTestColor();
+            }
+        )";
+
+        const auto folder = std::filesystem::current_path() / "slang_tests";
+        std::filesystem::create_directories(folder / "litl");
+        std::ofstream{ folder / "litl" / "onlyInOtherFolder.slang" } << "public float4 getTestColor() { return float4(1.0, 0.0, 0.0, 1.0); }";
+
+        const auto folderString = folder.generic_string();
+
+        const auto import = [](import::ImportSettings const& settings)
+        {
+            import::ImportService importer{};
+            import::ImportedData data{};
+            return importer.importForMemory(import::ImportSourceType::ShaderSlang, "slangModuleFolderTest.slang", std::as_bytes(std::span{ source }), settings, {}, data, true).success;
+        };
+
+        import::ImportSettings settings{};
+        settings.shader.moduleFolder = folderString;
+
+        // The session of this thread is kept, and must not keep using the previous folder.
+        const bool defaultBefore = import({});
+        const bool otherFolder = import(settings);
+        const bool defaultAfter = import({});
+        std::filesystem::remove_all(folder);
+
+        REQUIRE(!defaultBefore);
+        REQUIRE(otherFolder);
+        REQUIRE(!defaultAfter);
     } LITL_END_TEST_CASE
 }

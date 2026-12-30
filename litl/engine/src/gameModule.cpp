@@ -70,6 +70,13 @@ namespace litl
             return false;
         }
 
+        // Windows reports a missing module and a missing DLL that the module depends on as the same error.
+        if (!std::filesystem::exists(absolutePath, pathError))
+        {
+            error = std::format("There is no '{}' in '{}'. Has it been built?", name, absolutePath.parent_path().string());
+            return false;
+        }
+
         // Without this Windows itself shows a dialog if the module needs an engine function that does not exist.
         DWORD previousErrorMode = 0u;
         SetThreadErrorMode(SEM_FAILCRITICALERRORS, &previousErrorMode);

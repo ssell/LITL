@@ -10,7 +10,7 @@ include(FetchContent)
 option(LITL_BUILD_TESTS "Build Tests" ON)
 option(LITL_ENABLE_VULKAN "Enable Vulkan Renderer" ON)
 option(LITL_ENABLE_PLATFORM_GLFW "Enable GLFW Platform" ON)
-option(LITL_BUILD_SHARED_ENGINE "Also build the engine as a single DLL, and Boids as a game module (experimental)" OFF)
+option(LITL_BUILD_SHARED_ENGINE "Also build the engine as a single DLL, along with the editor and game modules (experimental)" OFF)
 
 # ------------------------------------------------------------------------------------------
 # -- Compiler Setup
@@ -46,6 +46,10 @@ endfunction()
 # Assets
 set(LITL_ASSETS_DIR "${CMAKE_SOURCE_DIR}/assets")
 
+# The engine DLL, and everything that uses it, goes into a single folder. Windows looks for DLLs next to the executable, as does the
+# editor for game modules. This also keeps Debug and Release apart, as each build has its own.
+set(LITL_SHARED_BIN_DIR "${CMAKE_BINARY_DIR}/bin")
+
 # ------------------------------------------------------------------------------------------
 # -- Child Directories
 # ------------------------------------------------------------------------------------------
@@ -68,7 +72,7 @@ endif()
 
 if (LITL_BUILD_SHARED_ENGINE)
 	add_subdirectory(litl/engine-shared)
-	add_subdirectory(litl/module-host)
+	add_subdirectory(litl/editor)
 endif()
 
 if (LITL_BUILD_TESTS)

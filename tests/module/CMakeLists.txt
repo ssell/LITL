@@ -10,6 +10,7 @@ function(litl_module_test_options TARGET)
 
 	# Standard library types are passed between the tests, the engine, and the modules. So they all need the same settings.
 	target_compile_options(${TARGET} PRIVATE /EHs-c- /D_HAS_EXCEPTIONS=0 /GR-)
+	set_target_properties(${TARGET} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${LITL_SHARED_BIN_DIR}")
 endfunction()
 
 add_library(litl-test-module SHARED "src/testModule.cpp")
@@ -24,12 +25,5 @@ add_executable(litl-module-tests "src/gameModule_tests.cpp")
 litl_module_test_options(litl-module-tests)
 target_link_libraries(litl-module-tests PRIVATE Catch2::Catch2WithMain)
 add_dependencies(litl-module-tests litl-test-module litl-test-module-outdated)
-
-# Before the test discovery, as that runs the program.
-add_custom_command(TARGET litl-module-tests POST_BUILD
-	COMMAND ${CMAKE_COMMAND} -E copy_if_different
-	$<TARGET_FILE:litl-engine-shared>
-	$<TARGET_FILE_DIR:litl-module-tests>
-)
 
 catch_discover_tests(litl-module-tests)

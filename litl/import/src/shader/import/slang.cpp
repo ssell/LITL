@@ -30,11 +30,16 @@ namespace litl::import
         {
             Slang::ComPtr<slang::IGlobalSession> global;
             Slang::ComPtr<slang::ISession> session;
+
+            /// <summary>
+            /// Fixed when the session is created. Importing with another folder needs a new session.
+            /// </summary>
+            std::string moduleFolder;
         };
 
         static thread_local std::expected<SlangSession, std::string> t_slangSession{};
 
-        std::expected<SlangSession, std::string> createSlangSession() noexcept
+        std::expected<SlangSession, std::string> createSlangSession(std::string_view moduleFolder) noexcept
         {
             Slang::ComPtr<slang::IGlobalSession> global;
 
@@ -65,8 +70,9 @@ namespace litl::import
                 .compilerOptionEntryCount = static_cast<uint32_t>(compilerOptions.size())
             };
 
+            std::string moduleFolderString{ moduleFolder };                 // for null termination
             std::vector<const char*> searchPaths;
-            searchPaths.push_back("assets/litl/shaders");                    // this needs to be the folder containing the "litl/" engine-provided modules folder
+            searchPaths.push_back(moduleFolderString.c_str());               // this needs to be the folder containing the "litl/" engine-provided modules folder
             // ... todo add ability for project to specify other module folders ...
 
             const slang::SessionDesc sessionDesc{
@@ -84,7 +90,7 @@ namespace litl::import
                 return std::unexpected("Failed to create Slang session.");
             }
 
-            return SlangSession{ .global = std::move(global), .session = std::move(session) };
+            return SlangSession{ .global = std::move(global), .session = std::move(session), .moduleFolder = std::move(moduleFolderString) };
         }
 
         std::expected<SpirvModule, std::string> compileSlang(
@@ -209,9 +215,11 @@ namespace litl::import
 
     Result SlangImporter::import(ImportContext const& context, std::span<std::byte const> sourceBytes, ImportedData& importedData) noexcept
     {
-        if (!t_slangSession.has_value() || t_slangSession->session == nullptr)
+        const auto moduleFolder = context.settings.shader.moduleFolder;
+
+        if (!t_slangSession.has_value() || (t_slangSession->session == nullptr) || (t_slangSession->moduleFolder != moduleFolder))
         {
-            t_slangSession = createSlangSession();
+            t_slangSession = createSlangSession(moduleFolder);
 
             if (!t_slangSession)
             {

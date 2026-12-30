@@ -2,6 +2,7 @@
 #define LITL_ENGINE_CONFIG_H__
 
 #include <cstdint>
+#include <filesystem>
 
 #include "litl-core/api.hpp"
 #include "litl-renderer/rendererConfiguration.hpp"
@@ -53,6 +54,24 @@ namespace litl
         LITL_API void sanitize() noexcept;
     };
 
+    /// <summary>
+    /// The folders that assets are loaded from. Relative paths are relative to the working directory.
+    /// </summary>
+    struct AssetConfiguration
+    {
+        /// <summary>
+        /// The folder that has the "litl/" folder of engine-provided assets.
+        /// By default this also has the assets of the game, which the build copied into the same folder.
+        /// </summary>
+        std::filesystem::path engineFolder{ "assets" };
+
+        /// <summary>
+        /// The folder that has the assets of the game, if they are not in the engine folder. May not have a "litl/" folder of its own.
+        /// Set by the editor from the project file.
+        /// </summary>
+        std::filesystem::path projectFolder{};
+    };
+
     struct Configuration
     {
         /// <summary>
@@ -79,6 +98,11 @@ namespace litl
         /// Settings for shadows.
         /// </summary>
         ShadowConfiguration shadow{};
+
+        /// <summary>
+        /// Where to load assets from.
+        /// </summary>
+        AssetConfiguration assets{};
 
     private:
 

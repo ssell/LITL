@@ -15,6 +15,12 @@ With the sample applications a mix of general LITL assets and sample-specific as
 
 Resulting in an `assets` folder with both a `litl` subdirectory and the sponza-specific `models` folder.
 
+### Projects
+
+The editor (`litl-editor`) does not use these copies. It loads the engine assets from this folder, and those of the game from the asset folder named in its project file (`.litlproj`). Asset names are the same either way.
+
+The `litl` folder is reserved for the engine, and is skipped with an error in a project.
+
 ## Shader Modules
 
 The `assets/litl/shaders` directory is added to the Slang search path to capture any engine-provided modules.
