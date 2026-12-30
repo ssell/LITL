@@ -24,6 +24,14 @@ Used for `.gltf` and `.glb` support.
 * Source: https://github.com/jkuhlmann/cgltf
 * Included via: CMake `FetchContent`
 
+## Dear ImGui
+
+Used for the UI of the editor. Neither the engine nor the games use it.
+
+* License: MIT
+* Source: https://github.com/ocornut/imgui
+* Included via: CMake `FetchContent`
+
 ## glaze
 
 Used for various text file support including: `.json`, `.toml`, and `.beve` (binary JSON).

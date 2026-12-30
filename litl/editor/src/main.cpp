@@ -1,7 +1,3 @@
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <Windows.h>
-
 #include <cstdio>
 #include <filesystem>
 #include <string>
@@ -9,6 +5,14 @@
 #include "litl-engine/engine.hpp"
 #include "litl-engine/gameModule.hpp"
 #include "litl-engine/project.hpp"
+#include "litl-engine/render/renderManager.hpp"
+
+#include "editorUi.hpp"
+
+// Last, as it defines near and far as macros
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <Windows.h>
 
 namespace
 {
@@ -49,8 +53,10 @@ int main(int argc, char** argv)
     gameModule.config.assets.projectFolder = project.assetFolder;
 
     // Todo (v0.6 step 4e): stop calling the bootstrap function, once the entities come from a scene file.
+    litl::editor::EditorUi editorUi{};          // Before the engine, as it has to outlive it
     litl::Engine engine{};
     engine.setup(gameModule);
+    engine.getServices()->get<litl::RenderManager>()->setOverlayPass(&editorUi);
 
     const bool started = engine.start();
     engine.shutdown();

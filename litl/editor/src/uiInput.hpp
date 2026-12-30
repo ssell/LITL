@@ -1,0 +1,40 @@
+#ifndef LITL_EDITOR_UI_INPUT_H__
+#define LITL_EDITOR_UI_INPUT_H__
+
+#include <string>
+
+#include "litl-platform/input/input.hpp"
+
+namespace litl::editor
+{
+    /// <summary>
+    /// Connects ImGui to the input of the engine: keys, text, the mouse, the clipboard, and the shape of the cursor.
+    /// </summary>
+    class UiInput final
+    {
+    public:
+
+        /// <summary>
+        /// Requires a current ImGui context.
+        /// </summary>
+        void setup(Input& input) noexcept;
+
+        /// <summary>
+        /// Passes the input of the frame to ImGui. Call before ImGui::NewFrame.
+        /// </summary>
+        void addEvents(InputState const& state) noexcept;
+
+        /// <summary>
+        /// Updates the shape of the cursor, and returns which input the UI uses. Call once the UI of the frame is built.
+        /// </summary>
+        [[nodiscard]] InputCapture finishFrame(InputState const& state) noexcept;
+
+    private:
+
+        Input* m_pInput{ nullptr };
+        std::string m_clipboardText;            // ImGui expects a pointer that stays valid
+        bool m_setsCursorShape{ false };
+    };
+}
+
+#endif

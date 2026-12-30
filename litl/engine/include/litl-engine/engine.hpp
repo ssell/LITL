@@ -32,6 +32,12 @@ namespace litl
         LITL_API bool start() noexcept;
         LITL_API void shutdown() noexcept;
 
+        /// <summary>
+        /// The services of the engine and the game, or null before setup.
+        /// Only start creates the platform, window, input and renderer, so what depends on those can not be used before then.
+        /// </summary>
+        [[nodiscard]] LITL_API ServiceProvider* getServices() const noexcept;
+
     protected:
 
     private:

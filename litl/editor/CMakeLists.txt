@@ -1,13 +1,36 @@
 # ------------------------------------------------------------------------------------------
 # litl-editor
 #
-# Opens a project file (.litlproj), and loads and runs its game module (DLL). There is no UI yet.
+# Opens a project file (.litlproj), and loads and runs its game module (DLL), with the UI of the editor on top.
 # Only added if LITL_BUILD_SHARED_ENGINE is set.
 # ------------------------------------------------------------------------------------------
 
-add_executable(litl-editor "src/main.cpp")
+# Dear ImGui. Only the editor uses it, and neither the engine nor the games do.
+# It has no CMake files of its own. Its backends are not used, as the editor draws and handles input through the engine.
+FetchContent_Declare(imgui GIT_REPOSITORY https://github.com/ocornut/imgui.git GIT_TAG v1.93.1 GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(imgui)
 
-target_link_libraries(litl-editor PRIVATE litl-engine-shared)
+add_library(imgui STATIC
+	"${imgui_SOURCE_DIR}/imgui.cpp"
+	"${imgui_SOURCE_DIR}/imgui_demo.cpp"
+	"${imgui_SOURCE_DIR}/imgui_draw.cpp"
+	"${imgui_SOURCE_DIR}/imgui_tables.cpp"
+	"${imgui_SOURCE_DIR}/imgui_widgets.cpp"
+)
+
+target_include_directories(imgui SYSTEM PUBLIC "${imgui_SOURCE_DIR}")
+
+# Otherwise typed characters beyond 16 bits, such as emoji, are replaced.
+target_compile_definitions(imgui PUBLIC IMGUI_USE_WCHAR32)
+
+add_executable(litl-editor
+	"src/editorUi.cpp"
+	"src/main.cpp"
+	"src/uiInput.cpp"
+	"src/uiRenderer.cpp"
+)
+
+target_link_libraries(litl-editor PRIVATE litl-engine-shared imgui)
 
 # Next to the engine DLL and the game modules.
 set_target_properties(litl-editor PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${LITL_SHARED_BIN_DIR}")

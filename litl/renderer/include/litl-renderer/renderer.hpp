@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 
+#include "litl-core/api.hpp"
 #include "litl-core/assert.hpp"
 #include "litl-renderer/constants.hpp"
 #include "litl-renderer/result.hpp"
@@ -174,25 +175,25 @@ namespace litl
         /// Destroys the underlying compute pipeline resource pointed to by the provided handle.
         /// </summary>
         /// <param name="descriptor"></param>
-        [[nodiscard]] ComputePipelineHandle createComputePipeline(ComputePipelineDescriptor const& descriptor) const noexcept;
+        [[nodiscard]] LITL_API ComputePipelineHandle createComputePipeline(ComputePipelineDescriptor const& descriptor) const noexcept;
         
         /// <summary>
         /// 
         /// </summary>
         /// <param name="handle"></param>
-        void destroyComputePipeline(ComputePipelineHandle handle) const noexcept;
+        LITL_API void destroyComputePipeline(ComputePipelineHandle handle) const noexcept;
         
         /// <summary>
         /// 
         /// </summary>
         /// <param name="descriptor"></param>
-        [[nodiscard]] GraphicsPipelineHandle createGraphicsPipeline(GraphicsPipelineDescriptor const& descriptor) const noexcept;
+        [[nodiscard]] LITL_API GraphicsPipelineHandle createGraphicsPipeline(GraphicsPipelineDescriptor const& descriptor) const noexcept;
         
         /// <summary>
         /// Destroys the underlying graphics pipeline resource pointed to by the provided handle.
         /// </summary>
         /// <param name="handle"></param>
-        void destroyGraphicsPipeline(GraphicsPipelineHandle handle) const noexcept;
+        LITL_API void destroyGraphicsPipeline(GraphicsPipelineHandle handle) const noexcept;
         
         /// <summary>
         /// 
@@ -216,12 +217,12 @@ namespace litl
         /// 
         /// </summary>
         /// <param name="resource"></param>
-        [[nodiscard]] ShaderModuleHandle getShaderModule(std::string const& resource) const noexcept;
+        [[nodiscard]] LITL_API ShaderModuleHandle getShaderModule(std::string const& resource) const noexcept;
         
         /// <summary>
         /// Retrieves the reflected shader structure. May return null if no matching reflection datais found.
         /// </summary>
-        [[nodiscard]] ShaderReflection* getShaderReflection(ShaderModuleHandle handle) const noexcept;
+        [[nodiscard]] LITL_API ShaderReflection* getShaderReflection(ShaderModuleHandle handle) const noexcept;
 
         /// <summary>
         /// 
@@ -271,12 +272,12 @@ namespace litl
         /// <summary>
         /// Issues a command to begin a dynamic render pass.
         /// </summary>
-        [[nodiscard]] bool cmdBeginRender(CommandBufferHandle handle, BeginRenderCommand const& command) const noexcept;
+        [[nodiscard]] LITL_API bool cmdBeginRender(CommandBufferHandle handle, BeginRenderCommand const& command) const noexcept;
         
         /// <summary>
         /// Issues a command to end a dynamic render pass.
         /// </summary>
-        void cmdEndRender(CommandBufferHandle handle) const noexcept;
+        LITL_API void cmdEndRender(CommandBufferHandle handle) const noexcept;
         
         /// <summary>
         /// Issues a command that inserts both an execution dependency and a memory dependency.
@@ -284,37 +285,37 @@ namespace litl
         /// 
         ///     "Before you do Y, make sure X has finished and make sure the results of X are visible."
         /// </summary>
-        void cmdPipelineBarrier(CommandBufferHandle handle, PipelineBarrierCommand const& command) const noexcept;
+        LITL_API void cmdPipelineBarrier(CommandBufferHandle handle, PipelineBarrierCommand const& command) const noexcept;
 
         /// <summary>
         /// Issues multiple pipeline barrier commands.
         /// </summary>
-        void cmdPipelineBarriers(CommandBufferHandle handle, std::span<PipelineBarrierCommand const> commands) const noexcept;
+        LITL_API void cmdPipelineBarriers(CommandBufferHandle handle, std::span<PipelineBarrierCommand const> commands) const noexcept;
 
         /// <summary>
         /// Issues a barrier for a buffer that is written by the GPU. See BufferBarrierCommand.
         /// </summary>
-        void cmdBufferBarrier(CommandBufferHandle handle, BufferBarrierCommand const& command) const noexcept;
+        LITL_API void cmdBufferBarrier(CommandBufferHandle handle, BufferBarrierCommand const& command) const noexcept;
         
         /// <summary>
         /// Issues a command to clear the specified image/texture.
         /// </summary>
-        void cmdClearImage(CommandBufferHandle handle, ClearImageCommand const& command) const noexcept;
+        LITL_API void cmdClearImage(CommandBufferHandle handle, ClearImageCommand const& command) const noexcept;
         
         /// <summary>
         /// Dynamically sets the viewport and scissor regions being rendered into.
         /// </summary>
-        void cmdSetViewportAndScissor(CommandBufferHandle handle, SetViewportAndScissorCommand const& command) const noexcept;
+        LITL_API void cmdSetViewportAndScissor(CommandBufferHandle handle, SetViewportAndScissorCommand const& command) const noexcept;
         
         /// <summary>
         /// Binds the specified graphics pipeline.
         /// </summary>
-        void cmdBindGraphicsPipeline(CommandBufferHandle handle, GraphicsPipelineHandle graphicsPipelineHandle) const noexcept;
+        LITL_API void cmdBindGraphicsPipeline(CommandBufferHandle handle, GraphicsPipelineHandle graphicsPipelineHandle) const noexcept;
 
         /// <summary>
         /// Binds the specified compute pipeline.
         /// </summary>
-        void cmdBindComputePipeline(CommandBufferHandle handle, ComputePipelineHandle computePipelineHandle) const noexcept;
+        LITL_API void cmdBindComputePipeline(CommandBufferHandle handle, ComputePipelineHandle computePipelineHandle) const noexcept;
         
         /// <summary>
         /// Submits the push constant data to the specified shader stage(s).
@@ -322,43 +323,43 @@ namespace litl
         /// 
         /// Note: a valid pipeline must first be bound for the given bind type. The values are pushed with that pipeline's layout.
         /// </summary>
-        RendererResult cmdPushConstants(CommandBufferHandle handle, ShaderStage shaderStage, std::span<std::byte const> data, PipelineBindType bindType) const noexcept;
+        LITL_API RendererResult cmdPushConstants(CommandBufferHandle handle, ShaderStage shaderStage, std::span<std::byte const> data, PipelineBindType bindType) const noexcept;
         
         /// <summary>
         /// Issues a command to draw primitives.
         /// </summary>
-        void cmdDraw(CommandBufferHandle commandBuffer, uint32_t vertexCount, uint32_t instanceCount, uint32_t firstVertex, uint32_t firstInstance) const noexcept;
+        LITL_API void cmdDraw(CommandBufferHandle commandBuffer, uint32_t vertexCount, uint32_t instanceCount, uint32_t firstVertex, uint32_t firstInstance) const noexcept;
 
         /// <summary>
         /// Issues a command to draw indexed primitives.
         /// </summary>
-        void cmdDrawIndexed(CommandBufferHandle commandBuffer, uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex, int32_t vertexOffset, uint32_t firstInstance) const noexcept;
+        LITL_API void cmdDrawIndexed(CommandBufferHandle commandBuffer, uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex, int32_t vertexOffset, uint32_t firstInstance) const noexcept;
         
         /// <summary>
         /// Binds the vertex buffer as the current vertex input vertex source.
         /// </summary>
-        RendererResult cmdBindVertexBuffer(CommandBufferHandle commandBuffer, BufferHandle buffer, uint64_t offset = 0u, uint32_t firstBinding = 0u) const noexcept;
+        LITL_API RendererResult cmdBindVertexBuffer(CommandBufferHandle commandBuffer, BufferHandle buffer, uint64_t offset = 0u, uint32_t firstBinding = 0u) const noexcept;
         
         /// <summary>
         /// Binds one or more vertex buffers as the current vertex input vertex source(s).
         /// </summary>
-        RendererResult cmdBindVertexBuffers(CommandBufferHandle commandBuffer, BufferHandle* buffers, uint64_t* offsets, uint32_t count, uint32_t firstBinding = 0u) const noexcept;
+        LITL_API RendererResult cmdBindVertexBuffers(CommandBufferHandle commandBuffer, BufferHandle* buffers, uint64_t* offsets, uint32_t count, uint32_t firstBinding = 0u) const noexcept;
         
         /// <summary>
         /// Binds the index buffer as the current vertex input index source.
         /// </summary>
-        RendererResult cmdBindIndexBuffer(CommandBufferHandle commandBuffer, BufferHandle buffer, IndexType indexType = IndexType::Uint32) const noexcept;
+        LITL_API RendererResult cmdBindIndexBuffer(CommandBufferHandle commandBuffer, BufferHandle buffer, IndexType indexType = IndexType::Uint32) const noexcept;
         
         /// <summary>
         /// Binds a generic buffer to the specified slot.
         /// There must be an active graphics pipeline already bound prior to calling this command.
         /// </summary>
-        RendererResult cmdBindBuffer(CommandBufferHandle handle, BufferHandle buffer, StringId key, uint64_t offset, uint64_t range, PipelineBindType bindType) const noexcept;
+        LITL_API RendererResult cmdBindBuffer(CommandBufferHandle handle, BufferHandle buffer, StringId key, uint64_t offset, uint64_t range, PipelineBindType bindType) const noexcept;
         
         /// <summary>
         /// Binds the buffer to the currently bound graphics or compute pipeline.
         /// </summary>
-        RendererResult cmdBindBuffer(CommandBufferHandle handle, BufferHandle buffer, StringId key, PipelineBindType bindType) const noexcept;
+        LITL_API RendererResult cmdBindBuffer(CommandBufferHandle handle, BufferHandle buffer, StringId key, PipelineBindType bindType) const noexcept;
         
         /// <summary>
         /// Utility for ensuring that a flush is called following buffer uploads.
@@ -376,13 +377,13 @@ namespace litl
         /// <param name="destBufferHandle"></param>
         /// <param name="sourceOffset"></param>
         /// <param name="destOffset"></param>
-        RendererResult cmdBufferUpload(CommandBufferHandle commandBuffer, std::span<std::byte const> source, BufferHandle destBufferHandle, uint64_t sourceOffset = 0ull, uint64_t destOffset = 0ull) const noexcept;
+        LITL_API RendererResult cmdBufferUpload(CommandBufferHandle commandBuffer, std::span<std::byte const> source, BufferHandle destBufferHandle, uint64_t sourceOffset = 0ull, uint64_t destOffset = 0ull) const noexcept;
         
         /// <summary>
         /// Ensures that all buffer uploads are complete.
         /// </summary>
         /// <param name="commandBuffer"></param>
-        RendererResult cmdBufferFlush(CommandBufferHandle commandBuffer) const noexcept;
+        LITL_API RendererResult cmdBufferFlush(CommandBufferHandle commandBuffer) const noexcept;
         
         /// <summary>
         /// Maps the memory address of the buffer so that it can be written to.
@@ -401,29 +402,29 @@ namespace litl
         /// If the buffer was created with the BufferDeviceAddress flag, this will return the 64-bit address.
         /// </summary>
         /// <param name="buffer"></param>
-        [[nodiscard]] std::optional<uint64_t> getBufferDeviceAddress(BufferHandle buffer) const noexcept;
+        [[nodiscard]] LITL_API std::optional<uint64_t> getBufferDeviceAddress(BufferHandle buffer) const noexcept;
 
         /// <summary>
         /// Binds the texture to the currently bound graphics or compute pipeline.
         /// </summary>
-        RendererResult cmdBindTexture(CommandBufferHandle commandBuffer, TextureResourceHandle texture, StringId textureId, TextureBindingView view, PipelineBindType bindType) const noexcept;
+        LITL_API RendererResult cmdBindTexture(CommandBufferHandle commandBuffer, TextureResourceHandle texture, StringId textureId, TextureBindingView view, PipelineBindType bindType) const noexcept;
 
         /// <summary>
         /// Binds the sampler to the currently bound graphics or compute pipeline.
         /// </summary>
-        RendererResult cmdBindSampler(CommandBufferHandle commandBuffer, SamplerHandle sampler, StringId samplerId, PipelineBindType bindType) const noexcept;
+        LITL_API RendererResult cmdBindSampler(CommandBufferHandle commandBuffer, SamplerHandle sampler, StringId samplerId, PipelineBindType bindType) const noexcept;
 
         /// <summary>
         /// Writes the provided data to the texture's mipmap level 0 and array layer index 0.
         /// If necessary, a temporary staging texture is employed to transfer the data to the GPU.
         /// </summary>
-        RendererResult cmdTextureUpload(CommandBufferHandle commandBuffer, std::span<std::byte const> source, TextureResourceHandle destTextureHandle) const noexcept;
+        LITL_API RendererResult cmdTextureUpload(CommandBufferHandle commandBuffer, std::span<std::byte const> source, TextureResourceHandle destTextureHandle) const noexcept;
 
         /// <summary>
         /// Writes the provided data to the texture.
         /// If necessary, a temporary staging texture is employed to transfer the data to the GPU.
         /// </summary>
-        RendererResult cmdTextureUpload(CommandBufferHandle commandBuffer, std::span<std::byte const> source, std::span<TextureUploadRegion const> regions, TextureResourceHandle destTextureHandle) const noexcept;
+        LITL_API RendererResult cmdTextureUpload(CommandBufferHandle commandBuffer, std::span<std::byte const> source, std::span<TextureUploadRegion const> regions, TextureResourceHandle destTextureHandle) const noexcept;
         
         /// <summary>
         /// Maps the memory address of the texture so that it can be written to.
@@ -442,29 +443,29 @@ namespace litl
         /// Returns the index into the texture table that the texture resides in.
         /// If the texture is not in the texture table then returns the uint32_t null index.
         /// </summary>
-        [[nodiscard]] uint32_t getTextureTableIndex(TextureResourceHandle texture) const noexcept;
+        [[nodiscard]] LITL_API uint32_t getTextureTableIndex(TextureResourceHandle texture) const noexcept;
 
         /// <summary>
         /// Sets the active depth bias factors.
         /// </summary>
-        void cmdSetDepthBias(CommandBufferHandle commandBuffer, float constantFactor, float biasClamp, float biasSlope) const noexcept;
+        LITL_API void cmdSetDepthBias(CommandBufferHandle commandBuffer, float constantFactor, float biasClamp, float biasSlope) const noexcept;
 
         /// <summary>
         /// Dispatch compute work items.
         /// </summary>
-        void cmdDispatch(CommandBufferHandle commandBuffer, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ) const noexcept;
+        LITL_API void cmdDispatch(CommandBufferHandle commandBuffer, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ) const noexcept;
 
         /// <summary>
         /// Opens a named GPU timestamp scope. Scopes nest, and each must be closed by cmdEndGpuScope in the same frame.
         /// The name must outlive the renderer (use a string literal). Only recorded on the frame command buffer (cmdBeginFrame); ignored otherwise.
         /// Results arrive framesInFlight frames later through getGpuTimings.
         /// </summary>
-        void cmdBeginGpuScope(CommandBufferHandle commandBuffer, std::string_view name) const noexcept;
+        LITL_API void cmdBeginGpuScope(CommandBufferHandle commandBuffer, std::string_view name) const noexcept;
 
         /// <summary>
         /// Closes the innermost open GPU timestamp scope.
         /// </summary>
-        void cmdEndGpuScope(CommandBufferHandle commandBuffer) const noexcept;
+        LITL_API void cmdEndGpuScope(CommandBufferHandle commandBuffer) const noexcept;
 
         // ---------------------------------------------------------------------------------
         // Drawing
@@ -515,34 +516,34 @@ namespace litl
         /// <summary>
         /// Returns the format of the swapchain color target.
         /// </summary>
-        [[nodiscard]] DataFormat getSwapchainImageFormat() const noexcept;
+        [[nodiscard]] LITL_API DataFormat getSwapchainImageFormat() const noexcept;
 
         /// <summary>
         /// Returns the format of the swapchain depth target.
         /// </summary>
-        [[nodiscard]] DataFormat getSwapchainDepthFormat() const noexcept;
+        [[nodiscard]] LITL_API DataFormat getSwapchainDepthFormat() const noexcept;
 
         /// <summary>
         /// Retrieves the swap chain width and height and aspect ratio.
         /// </summary>
-        [[nodiscard]] SwapChainDimensions getSwapchainDimensions() const noexcept;
+        [[nodiscard]] LITL_API SwapChainDimensions getSwapchainDimensions() const noexcept;
         
         /// <summary>
         /// Returns information about the current frame such as count and index.
         /// </summary>
-        [[nodiscard]] FrameData getFrameData() const noexcept;
+        [[nodiscard]] LITL_API FrameData getFrameData() const noexcept;
 
         /// <summary>
         /// Returns the GPU timestamp scopes of the most recent frame whose results are available (framesInFlight frames ago).
         /// The span is valid until the next beginRender. Empty if timestamps are unsupported or disabled (RendererConfiguration::maxGpuTimestampScopes == 0).
         /// </summary>
-        [[nodiscard]] GpuTimings getGpuTimings() const noexcept;
+        [[nodiscard]] LITL_API GpuTimings getGpuTimings() const noexcept;
 
         /// <summary>
         /// Returns the shader stages that use push constants for the specified graphics pipeline.
         /// </summary>
         /// <param name="handle"></param>
-        [[nodiscard]] ShaderStage getGraphicsPipelinePushConstantStages(GraphicsPipelineHandle handle) const noexcept;
+        [[nodiscard]] LITL_API ShaderStage getGraphicsPipelinePushConstantStages(GraphicsPipelineHandle handle) const noexcept;
 
         /// <summary>
         /// Forces a blocking wait until all GPU rendering operations are halted.

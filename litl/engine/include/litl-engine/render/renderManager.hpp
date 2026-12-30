@@ -18,6 +18,7 @@ namespace litl
     class Engine;
     class EngineCallbacks;
     class ObjectPool;
+    class PassBase;
     class Window;
     class GpuBuffer;
     class Texture;
@@ -40,6 +41,17 @@ namespace litl
         [[nodiscard]] LITL_API Renderer const* getRenderer() const noexcept;
         void trackDirtyBuffer(Authority<GpuBuffer> auth, GpuBufferHandle handle) noexcept;
         void trackDirtyTexture(Authority<Texture> auth, TextureHandle handle) noexcept;
+
+        /// <summary>
+        /// Sets a pass that draws on top of the finished image, such as the UI of the editor. There can be only one.
+        ///
+        /// Must be called before the engine is started. The pass is set up along with those of the engine, and destroyed after the ObjectPool.
+        /// The caller owns the pass, and must keep it until the engine has shut down.
+        ///
+        /// It is processed for every rendered frame, also if there are no cameras. RenderPassContext::renderViews is then empty.
+        /// At that point the swapchain image can be drawn to, and has to be loaded (LoadOperationType::Load) to keep what is below the overlay.
+        /// </summary>
+        LITL_API void setOverlayPass(PassBase* pass) noexcept;
 
         /// <summary>
         /// Blocks until the GPU is idle.

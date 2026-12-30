@@ -208,6 +208,7 @@ namespace litl
 
         Renderer* renderer{ nullptr };
         std::array<std::unique_ptr<PassBase>, static_cast<uint32_t>(PassType::Count)> passes;
+        PassBase* overlayPass{ nullptr };               // Not owned. See RenderManager::setOverlayPass
         FrameData frameData{};
         PassData passData{};
         InstanceData instanceData{};
@@ -314,12 +315,22 @@ namespace litl
             defaultPostProcess = config->engine.postProcess;
 
             gpuTimingLog.setup(config->engine.gpuTimingLogIntervalSeconds);
+
+            if (overlayPass != nullptr)
+            {
+                overlayPass->setup(services, *self, *objectPool);
+            }
         }
 
         void destroy() noexcept
         {
             // Normally empty by now: destroying the ObjectPool destroys every camera, which releases its targets.
             cameraTargets.destroy();
+
+            if ((overlayPass != nullptr) && (renderer != nullptr))      // Only set up if there is a renderer
+            {
+                overlayPass->destroy();
+            }
 
             for (auto& pass : passes)
             {
@@ -410,6 +421,29 @@ namespace litl
             renderer->cmdBeginGpuScope(context.commandBufferHandle, getPassName(type));
             getPass(type).process(context);
             renderer->cmdEndGpuScope(context.commandBufferHandle);
+        }
+
+        /// <summary>
+        /// Runs the overlay pass, if there is one. The swapchain image must be in the color layout.
+        /// </summary>
+        void processOverlayPass(CommandBufferHandle commandBuffer) noexcept
+        {
+            if (overlayPass == nullptr)
+            {
+                return;
+            }
+
+            // The overlay blends with what was just drawn.
+            renderer->cmdPipelineBarrier(commandBuffer, PipelineBarrierColorToColor);
+
+            renderer->cmdBeginGpuScope(commandBuffer, "Overlay");
+            overlayPass->process(RenderPassContext{
+                .commandBufferHandle = commandBuffer,
+                .pushConstants = pushConstants,
+                .resourceStateTracker = &resourceStateTracker,
+                .renderViews = frameRenderViews
+            });
+            renderer->cmdEndGpuScope(commandBuffer);
         }
 
         void createDefaultTexture(std::string_view name, color value, uint32_t textureSlot) noexcept
@@ -535,6 +569,8 @@ namespace litl
                     renderer->cmdEndRender(frameCommandBuffer);
                 }
             }
+
+            processOverlayPass(frameCommandBuffer);
 
             renderer->cmdPipelineBarrier(frameCommandBuffer, PipelineBarrierColorToPresent);
             renderer->cmdEndGpuScope(frameCommandBuffer);      // Frame
@@ -1144,6 +1180,14 @@ namespace litl
     void RenderManager::trackDirtyTexture(Authority<Texture> auth, TextureHandle handle) noexcept
     {
         m_pImpl->trackDirtyTexture(handle);
+    }
+
+    void RenderManager::setOverlayPass(PassBase* pass) noexcept
+    {
+        LITL_ASSERT_MSG((m_pImpl->renderer == nullptr), "The overlay pass has to be set before the engine is started.", );
+        LITL_ASSERT_MSG(((pass == nullptr) || (m_pImpl->overlayPass == nullptr)), "There already is an overlay pass.", );
+
+        m_pImpl->overlayPass = pass;
     }
 
     void RenderManager::halt() noexcept

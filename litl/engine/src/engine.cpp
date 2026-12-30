@@ -257,6 +257,11 @@ namespace litl
         litl::Logger::shutdown();
     }
 
+    ServiceProvider* Engine::getServices() const noexcept
+    {
+        return m_pImpl->pServiceProvider.get();
+    }
+
     bool Engine::start() noexcept
     {
         if (m_pImpl->state != EngineState::Ready)
