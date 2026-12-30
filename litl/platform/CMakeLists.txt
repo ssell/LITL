@@ -4,6 +4,7 @@ add_library(litl-platform STATIC
 	"src/platform.cpp" 
 	"src/input/input.cpp" 
 	"src/input/inputCallbacks.cpp" 
+	"src/input/inputCapture.cpp" 
 	"src/window/windowConfiguration.cpp"
 	"src/input/actionMap.cpp" 
 	"src/input/inputActions.cpp" 

@@ -52,6 +52,7 @@ namespace litl
 
         m_pOps = nullptr;
         m_pContext = nullptr;
+        m_captureFunc = nullptr;
     }
 
     void Input::setActiveWindow(Window* window) noexcept
@@ -73,15 +74,32 @@ namespace litl
             logWarning("Dropped ", m_currFrameState.text.droppedCount, " typed character(s), as only ", TextState::MaxCharacters, " are kept per frame.");
         }
 
-        // We can get a mouse jump from two causes:
+        // Hide what is used by the UI. This comes before anything else, so that nothing can see the input that was captured.
+        const bool wasMouseCaptured = m_filter.isMouseCaptured();
+        m_filter.apply(m_currFrameState, m_captureFunc ? m_captureFunc(m_currFrameState) : InputCapture{});
+        const bool mouseReturned = wasMouseCaptured && !m_filter.isMouseCaptured();
+
+        // We can get a mouse jump from three causes:
         // 1. Entering the window either the first time or from a different position that we left it
         // 2. Switching to a virtual cursor position when cursor mode is first set to CursorMode::Disabled. We filter out any cursor mode changes to be safe.
-        if (!m_currFrameState.mouse.position.enteredWindow && !(m_lastFrameState.mouse.mode != m_currFrameState.mouse.mode))
+        // 3. The mouse is no longer captured, and has moved since.
+        if (!mouseReturned && !m_currFrameState.mouse.position.enteredWindow && !(m_lastFrameState.mouse.mode != m_currFrameState.mouse.mode))
         {
             m_currFrameState.mouse.position.xyDelta = m_currFrameState.mouse.position.xy - m_lastFrameState.mouse.position.xy;
         }
 
         m_inputActions.update(*this);
+    }
+
+    void Input::setCaptureFunction(InputCaptureFunc&& func) noexcept
+    {
+        LITL_ASSERT_MSG(!m_captureFunc, "There already is a function that captures input.", );
+        m_captureFunc = std::move(func);
+    }
+
+    void Input::removeCaptureFunction() noexcept
+    {
+        m_captureFunc = nullptr;
     }
 
     void Input::triggerCallbacks(ServiceProvider& services, std::span<InputCallbacks* const> callbacks) noexcept

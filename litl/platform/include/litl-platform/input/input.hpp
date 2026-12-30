@@ -9,6 +9,7 @@
 #include "litl-core/stringId.hpp"
 #include "litl-platform/input/inputEnums.hpp"
 #include "litl-platform/input/inputState.hpp"
+#include "litl-platform/input/inputCapture.hpp"
 #include "litl-platform/input/inputCallbacks.hpp"
 #include "litl-platform/input/inputSource.hpp"
 #include "litl-platform/input/inputActions.hpp"
@@ -72,6 +73,17 @@ namespace litl
         /// Polls for new input events. Must be called once per frame from the main thread.
         /// </summary>
         LITL_API void poll() noexcept;
+
+        /// <summary>
+        /// Sets the function that is called by each poll and decides which input is used by the UI. That input is then hidden from
+        /// everything else: the functions of this class, action maps, and callbacks. There can be only one, so remove it before setting another.
+        /// </summary>
+        LITL_API void setCaptureFunction(InputCaptureFunc&& func) noexcept;
+
+        /// <summary>
+        /// Must be called before anything that the function uses is destroyed.
+        /// </summary>
+        LITL_API void removeCaptureFunction() noexcept;
 
         /// <summary>
         /// Triggers the callbacks for everything that happened since the last poll.
@@ -237,6 +249,8 @@ namespace litl
         InputState m_lastFrameState{};
         InputState m_currFrameState{};
         InputActions m_inputActions{};
+        InputCaptureFunc m_captureFunc{};
+        InputFilter m_filter{};
     };
 }
 
