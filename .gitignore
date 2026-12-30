@@ -27,3 +27,6 @@ out/
 
 # Other
 ignore/
+
+# Log files
+*.log

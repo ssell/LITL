@@ -5,6 +5,7 @@
 
 #include "litl-engine/render/passes/passBase.hpp"
 
+#include "gpuTimingsPanel.hpp"
 #include "uiInput.hpp"
 #include "uiRenderer.hpp"
 
@@ -12,6 +13,7 @@ struct ImGuiContext;
 
 namespace litl
 {
+    class Renderer;
     class Window;
 }
 
@@ -38,11 +40,17 @@ namespace litl::editor
         /// </summary>
         [[nodiscard]] InputCapture buildFrame(InputState const& input) noexcept;
 
+        void drawMenuBar() noexcept;
+
         ImGuiContext* m_pImGuiContext{ nullptr };
         Input* m_pInput{ nullptr };
         Window* m_pWindow{ nullptr };
+        Renderer const* m_pRenderer{ nullptr };
         UiInput m_uiInput{};
         UiRenderer m_uiRenderer{};
+        GpuTimingsPanel m_gpuTimingsPanel{};
+        bool m_showGpuTimings{ true };
+        bool m_showImGuiDemo{ false };
         std::chrono::steady_clock::time_point m_lastFrameTime{};
     };
 }

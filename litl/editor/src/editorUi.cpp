@@ -5,7 +5,9 @@
 #include <imgui.h>
 
 #include "litl-core/services/serviceProvider.hpp"
+#include "litl-engine/render/renderManager.hpp"
 #include "litl-platform/window/window.hpp"
+#include "litl-renderer/renderer.hpp"
 
 namespace litl::editor
 {
@@ -15,6 +17,7 @@ namespace litl::editor
 
         m_pInput = services.get<Input>().get();
         m_pWindow = services.get<Window>().get();
+        m_pRenderer = renderManager.getRenderer();
         m_pImGuiContext = ImGui::CreateContext();
 
         ImGuiIO& io = ImGui::GetIO();
@@ -57,13 +60,44 @@ namespace litl::editor
         }
 
         m_uiInput.addEvents(input);
+        m_gpuTimingsPanel.update(m_pRenderer->getGpuTimings(), io.DeltaTime);
 
         ImGui::NewFrame();
-        ImGui::ShowDemoWindow();            // Todo (v0.6 step 2d): replace with the first panel.
+
+        drawMenuBar();
+
+        if (m_showGpuTimings)
+        {
+            m_gpuTimingsPanel.draw(m_showGpuTimings);
+        }
+
+        if (m_showImGuiDemo)
+        {
+            ImGui::ShowDemoWindow(&m_showImGuiDemo);
+        }
+
         ImGui::Render();                    // Ends the frame. Does not draw anything yet.
 
         m_uiRenderer.updateTextures();
 
         return m_uiInput.finishFrame(input);
+    }
+
+    void EditorUi::drawMenuBar() noexcept
+    {
+        if (!ImGui::BeginMainMenuBar())
+        {
+            return;
+        }
+
+        if (ImGui::BeginMenu("View"))
+        {
+            ImGui::MenuItem("GPU Timings", nullptr, &m_showGpuTimings);
+            ImGui::Separator();
+            ImGui::MenuItem("ImGui Demo", nullptr, &m_showImGuiDemo);
+            ImGui::EndMenu();
+        }
+
+        ImGui::EndMainMenuBar();
     }
 }

@@ -39,6 +39,7 @@
 #include "litl-core/services/serviceProvider.hpp"
 #include "litl-engine/ecs/systems/cullingSystem.hpp"
 #include "litl-platform/window/window.hpp"
+#include "litl-renderer/gpuTimingAverager.hpp"
 
 #ifdef LITL_RENDERER_VULKAN
 #include "litl-renderer-vulkan/integration.hpp"
@@ -85,7 +86,8 @@ namespace litl
 
             void setup(float intervalSeconds) noexcept
             {
-                m_intervalSeconds = intervalSeconds;
+                m_isEnabled = (intervalSeconds > 0.0f);
+                m_averager = GpuTimingAverager{ intervalSeconds };
             }
 
             /// <summary>
@@ -93,76 +95,28 @@ namespace litl
             /// </summary>
             void update(GpuTimings const& timings, float dt) noexcept
             {
-                if (m_intervalSeconds <= 0.0f)
-                {
-                    return;
-                }
-
-                if (!timings.scopes.empty() && (timings.frameCount != m_lastFrameCount))
-                {
-                    m_lastFrameCount = timings.frameCount;
-                    m_sampleFrames += 1u;
-
-                    for (const auto& scope : timings.scopes)
-                    {
-                        accumulate(scope);
-                    }
-                }
-
-                m_elapsedSeconds += dt;
-
-                if ((m_elapsedSeconds >= m_intervalSeconds) && (m_sampleFrames > 0u))
+                if (m_isEnabled && m_averager.update(timings, dt))
                 {
                     log();
-                    m_entries.clear();
-                    m_sampleFrames = 0u;
-                    m_elapsedSeconds = 0.0f;
                 }
             }
 
         private:
 
-            struct Entry
-            {
-                std::string_view name{};
-                uint32_t depth{ 0u };
-                double totalMilliseconds{ 0.0 };
-                uint32_t samples{ 0u };
-            };
-
-            void accumulate(GpuScopeTiming const& scope) noexcept
-            {
-                for (auto& entry : m_entries)
-                {
-                    if ((entry.name == scope.name) && (entry.depth == scope.depth))
-                    {
-                        entry.totalMilliseconds += scope.milliseconds;
-                        entry.samples += 1u;
-                        return;
-                    }
-                }
-
-                m_entries.push_back(Entry{ .name = scope.name, .depth = scope.depth, .totalMilliseconds = scope.milliseconds, .samples = 1u });
-            }
-
             void log() const noexcept
             {
-                std::string line = std::format("GPU ms (average of {} frames):", m_sampleFrames);
+                std::string line = std::format("GPU ms (average of {} frames):", m_averager.getFrameCount());
 
-                for (const auto& entry : m_entries)
+                for (const auto& scope : m_averager.getAverages())
                 {
-                    // A scope that did not run every frame is averaged over the frames it ran in.
-                    line += std::format(" {}{} {:.3f}", (entry.depth > 0u) ? "| " : "", entry.name, entry.totalMilliseconds / static_cast<double>(entry.samples));
+                    line += std::format(" {}{} {:.3f}", (scope.depth > 0u) ? "| " : "", scope.name, scope.averageMilliseconds);
                 }
 
                 logInfo(line);
             }
 
-            std::vector<Entry> m_entries;
-            float m_intervalSeconds{ 0.0f };
-            float m_elapsedSeconds{ 0.0f };
-            uint32_t m_sampleFrames{ 0u };
-            uint32_t m_lastFrameCount{ ~0u };
+            GpuTimingAverager m_averager{ 0.0f };
+            bool m_isEnabled{ false };
         };
     }
 

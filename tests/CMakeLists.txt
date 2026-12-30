@@ -99,6 +99,7 @@ add_executable(litl-tests
  "src/litl-core/layerRangeAllocator_tests.cpp" "src/litl-engine/lights/shadowAllocator_tests.cpp" "src/litl-engine/lights/pointShadows_tests.cpp" "src/litl-engine/lights/directionalLight_tests.cpp" "src/litl-engine/lights/pointLight_tests.cpp" "src/litl-engine/lights/lightClusters_tests.cpp" "src/litl-core/math/shadowsMath_tests.cpp" "src/litl-engine/render/resourceStateTracker_tests.cpp"
 	"src/litl-renderer/frameBufferedSlotWrites_tests.cpp"
 	"src/litl-renderer/gpuTimestampScopes_tests.cpp"
+	"src/litl-renderer/gpuTimingAverager_tests.cpp"
 	"src/litl-engine/render/cameraTargets_tests.cpp"
 	"src/litl-engine/render/gbufferShader_tests.cpp"
 	"src/litl-engine/render/postProcessSettings_tests.cpp"
