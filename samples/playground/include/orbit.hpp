@@ -25,7 +25,7 @@ namespace litl::samples
     };
 
     /// <summary>
-    /// The only gameplay in the playground. Does not define RunsInEditMode, so nothing moves while the scene is being edited (once there is an edit mode).
+    /// The only gameplay in the playground. Does not define RunsInEditMode, so nothing moves while the scene is being edited.
     /// </summary>
     struct OrbitSystem final
     {

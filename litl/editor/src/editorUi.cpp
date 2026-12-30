@@ -5,6 +5,7 @@
 #include <imgui.h>
 
 #include "litl-core/services/serviceProvider.hpp"
+#include "litl-ecs/world.hpp"
 #include "litl-engine/render/renderManager.hpp"
 #include "litl-platform/window/window.hpp"
 #include "litl-renderer/renderer.hpp"
@@ -18,6 +19,7 @@ namespace litl::editor
         m_pInput = services.get<Input>().get();
         m_pWindow = services.get<Window>().get();
         m_pRenderer = renderManager.getRenderer();
+        m_pWorld = services.get<World>().get();
         m_pImGuiContext = ImGui::CreateContext();
 
         ImGuiIO& io = ImGui::GetIO();
@@ -26,6 +28,8 @@ namespace litl::editor
 
         m_uiInput.setup(*m_pInput);
         m_uiRenderer.setup(services, renderManager, objectPool);
+        m_editorCamera.setup(services, objectPool);
+        setGameRunning(false);
 
         m_lastFrameTime = std::chrono::steady_clock::now();
         m_pInput->setCaptureFunction([this](InputState const& input) { return buildFrame(input); });
@@ -62,6 +66,12 @@ namespace litl::editor
         m_uiInput.addEvents(input);
         m_gpuTimingsPanel.update(m_pRenderer->getGpuTimings(), io.DeltaTime);
 
+        // Not an ImGui shortcut, as those do not work while the game has the keyboard. It is also the only way back if the game locks the cursor.
+        if (input.keyboard.pressed[static_cast<uint32_t>(Key::F5)])
+        {
+            setGameRunning(!m_isGameRunning);
+        }
+
         ImGui::NewFrame();
 
         drawMenuBar();
@@ -76,11 +86,35 @@ namespace litl::editor
             ImGui::ShowDemoWindow(&m_showImGuiDemo);
         }
 
+        const bool wasFlying = m_editorCamera.isFlying();
+        m_editorCamera.update(input, !io.WantCaptureMouse, io.DeltaTime);
+
+        if (m_editorCamera.isFlying() && !wasFlying)
+        {
+            ImGui::SetWindowFocus(nullptr);         // Otherwise WASD would also be typed into the text box that was used last
+        }
+
         ImGui::Render();                    // Ends the frame. Does not draw anything yet.
 
         m_uiRenderer.updateTextures();
 
-        return m_uiInput.finishFrame(input);
+        InputCapture capture = m_uiInput.finishFrame(input);
+
+        // The game does not get any input while it is paused. This includes the last frame before that, so that it still sees the release
+        // of every key that is held. When it continues, a key that is still held is ignored until it is pressed again.
+        if (m_pWorld->isEditMode() || !m_isGameRunning)
+        {
+            capture.mouse = true;
+            capture.keyboard = true;
+        }
+
+        return capture;
+    }
+
+    void EditorUi::setGameRunning(bool isRunning) noexcept
+    {
+        m_isGameRunning = isRunning;
+        m_pWorld->setEditMode(!isRunning);
     }
 
     void EditorUi::drawMenuBar() noexcept
@@ -88,6 +122,17 @@ namespace litl::editor
         if (!ImGui::BeginMainMenuBar())
         {
             return;
+        }
+
+        if (ImGui::BeginMenu("Game"))
+        {
+            if (ImGui::MenuItem("Run Game", "F5", m_isGameRunning))
+            {
+                setGameRunning(!m_isGameRunning);
+            }
+
+            ImGui::SetItemTooltip("Stopping the game does not undo what it has changed.");
+            ImGui::EndMenu();
         }
 
         if (ImGui::BeginMenu("View"))

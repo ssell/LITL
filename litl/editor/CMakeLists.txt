@@ -24,6 +24,7 @@ target_include_directories(imgui SYSTEM PUBLIC "${imgui_SOURCE_DIR}")
 target_compile_definitions(imgui PUBLIC IMGUI_USE_WCHAR32)
 
 add_executable(litl-editor
+	"src/editorCamera.cpp"
 	"src/editorUi.cpp"
 	"src/gpuTimingsPanel.cpp"
 	"src/main.cpp"

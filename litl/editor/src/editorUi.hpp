@@ -5,6 +5,7 @@
 
 #include "litl-engine/render/passes/passBase.hpp"
 
+#include "editorCamera.hpp"
 #include "gpuTimingsPanel.hpp"
 #include "uiInput.hpp"
 #include "uiRenderer.hpp"
@@ -15,6 +16,7 @@ namespace litl
 {
     class Renderer;
     class Window;
+    class World;
 }
 
 namespace litl::editor
@@ -42,13 +44,21 @@ namespace litl::editor
 
         void drawMenuBar() noexcept;
 
+        /// <summary>
+        /// Starts or pauses the game, from the next frame on. Pausing does not undo what the game has changed.
+        /// </summary>
+        void setGameRunning(bool isRunning) noexcept;
+
         ImGuiContext* m_pImGuiContext{ nullptr };
         Input* m_pInput{ nullptr };
         Window* m_pWindow{ nullptr };
         Renderer const* m_pRenderer{ nullptr };
+        World* m_pWorld{ nullptr };
         UiInput m_uiInput{};
         UiRenderer m_uiRenderer{};
+        EditorCamera m_editorCamera{};
         GpuTimingsPanel m_gpuTimingsPanel{};
+        bool m_isGameRunning{ false };
         bool m_showGpuTimings{ true };
         bool m_showImGuiDemo{ false };
         std::chrono::steady_clock::time_point m_lastFrameTime{};

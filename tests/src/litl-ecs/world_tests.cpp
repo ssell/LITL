@@ -734,6 +734,31 @@ namespace litl::tests
             static constexpr bool RunsInEditMode = true;
             void update(SystemData const& data, Entity entity, Foo& foo) {}
         };
+
+        struct CountingGameplaySystem
+        {
+            void setup(ServiceProvider& services) {}
+            void prepare() {}
+            void update(SystemData const& data, Entity entity, Foo& foo) { foo.a += 1u; }
+        };
+
+        struct ExclusiveGameplaySystem
+        {
+            static constexpr SystemExecutionPolicy ExecutionPolicy = SystemExecutionPolicy::Exclusive;
+
+            void setup(ServiceProvider& services) {}
+            void prepare() {}
+            void update(SystemData const& data, Entity entity, Foo& foo) { foo.a += 100u; }
+        };
+
+        struct CountingEditorSystem
+        {
+            static constexpr bool RunsInEditMode = true;
+
+            void setup(ServiceProvider& services) {}
+            void prepare() {}
+            void update(SystemData const& data, Entity entity, Bar& bar) { bar.a += 1u; }
+        };
     }
 
     LITL_TEST_CASE("System Edit Mode", "[ecs::system]")
@@ -746,6 +771,122 @@ namespace litl::tests
         REQUIRE(SystemRegistry::getSystem<EditModeTest::EditorSystem>()->runsInEditMode());
 
         world.destroySystems();
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("World Edit Mode", "[ecs::world]")
+    {
+        using namespace EditModeTest;
+
+        ServiceCollection collection{};
+        collection.addSingleton<JobScheduler>();
+        auto services = collection.build();
+
+        World world;
+        world.setup((*services), std::make_shared<FrameCallbacks>());
+        world.getSystemCollection().addSystem<CountingGameplaySystem>(SystemGroup::Update);
+        world.getSystemCollection().addSystem<CountingEditorSystem>(SystemGroup::Update);
+        world.getSystemCollection().addSystem<ExclusiveGameplaySystem>(SystemGroup::LateUpdate);
+
+        const auto entity = world.createImmediate();
+        world.addComponentsImmediate(entity, Foo{ 0u }, Bar{ 0u });
+        world.finalize();
+
+        const auto gameplayCount = [&]() { return world.getComponent<Foo>(entity)->a; };
+        const auto editorCount = [&]() { return world.getComponent<Bar>(entity)->a; };
+
+        // A world is not in edit mode unless told so.
+        REQUIRE_FALSE(world.isEditMode());
+        world.run(0.1f, 1.0f);
+        REQUIRE(gameplayCount() == 101u);
+        REQUIRE(editorCount() == 1u);
+
+        // Applies from the next frame on.
+        world.setEditMode(true);
+        REQUIRE_FALSE(world.isEditMode());
+        world.run(0.1f, 1.0f);
+        REQUIRE(world.isEditMode());
+        REQUIRE(gameplayCount() == 101u);
+        REQUIRE(editorCount() == 2u);
+
+        // An entity that is created meanwhile is known to the paused systems once they continue.
+        const auto other = world.createImmediate();
+        world.addComponentsImmediate(other, Foo{ 0u });
+        world.run(0.1f, 1.0f);
+        REQUIRE(world.getComponent<Foo>(other)->a == 0u);
+
+        world.setEditMode(false);
+        world.run(0.1f, 1.0f);
+        REQUIRE_FALSE(world.isEditMode());
+        REQUIRE(gameplayCount() == 202u);
+        REQUIRE(editorCount() == 4u);
+        REQUIRE(world.getComponent<Foo>(other)->a == 101u);
+
+        world.destroySystems();
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Edit Mode is changed during a Frame", "[ecs::world]")
+    {
+        using namespace EditModeTest;
+
+        ServiceCollection collection{};
+        collection.addSingleton<JobScheduler>();
+        auto services = collection.build();
+        auto callbacks = std::make_shared<FrameCallbacks>();
+
+        World world;
+        world.setup((*services), callbacks);
+        world.getSystemCollection().addSystem<CountingGameplaySystem>(SystemGroup::Update);
+
+        const auto entity = world.createImmediate();
+        world.addComponentsImmediate(entity, Foo{ 0u });
+        world.finalize();
+
+        // As the editor does. The frame still completes in the mode that it started in.
+        callbacks->onFrameStart = [&world](ServiceProvider&, float) { world.setEditMode(true); };
+
+        world.run(0.1f, 1.0f);
+        REQUIRE_FALSE(world.isEditMode());
+        REQUIRE(world.getComponent<Foo>(entity)->a == 1u);
+
+        world.run(0.1f, 1.0f);
+        REQUIRE(world.isEditMode());
+        REQUIRE(world.getComponent<Foo>(entity)->a == 1u);
+
+        world.destroySystems();
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Paused Frame Callbacks", "[ecs::world]")
+    {
+        ServiceCollection collection{};
+        auto services = collection.build();
+        uint32_t calls = 0u;
+
+        FrameCallbacks callbacks{};
+        callbacks.onFrameStart = [&calls](ServiceProvider&, float) { calls++; };
+        callbacks.onFrameEnd = [&calls](ServiceProvider&, float) { calls++; };
+        callbacks.onRender = [&calls](ServiceProvider&, float) { calls++; };
+        callbacks.onSyncPoint = [&calls](ServiceProvider&, SystemGroup, std::span<EntityChange const>) { calls++; };
+        callbacks.onPreGroup[static_cast<uint32_t>(SystemGroup::Update)] = [&calls](ServiceProvider&, float, SystemGroup) { calls++; };
+
+        const auto invokeAll = [&]()
+            {
+                callbacks.invokeFrameStart(*services, 0.1f);
+                callbacks.invokePreGroup(*services, 0.1f, SystemGroup::Update);
+                callbacks.invokeSyncPoint(*services, SystemGroup::Update, {});
+                callbacks.invokeRender(*services, 0.1f);
+                callbacks.invokeFrameEnd(*services, 0.1f);
+            };
+
+        invokeAll();
+        REQUIRE(calls == 5u);
+
+        callbacks.isPaused = true;
+        invokeAll();
+        REQUIRE(calls == 5u);
+
+        callbacks.isPaused = false;
+        invokeAll();
+        REQUIRE(calls == 10u);
     } LITL_END_TEST_CASE
 
     LITL_TEST_CASE("Destroy Systems", "[ecs::system]")

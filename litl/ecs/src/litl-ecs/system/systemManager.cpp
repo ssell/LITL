@@ -189,6 +189,17 @@ namespace litl
 
         auto& schedule = m_pImpl->schedules[static_cast<uint32_t>(group)];
         auto systemLayers = schedule.getLayers();
+        const bool isEditMode = world.isEditMode();
+
+        const auto addRunningSystem = [this, isEditMode](std::vector<System*>& runningSystems, SystemTypeId systemId)
+            {
+                auto* system = m_pImpl->getSystemById(systemId);
+
+                if (!isEditMode || system->runsInEditMode())
+                {
+                    runningSystems.push_back(system);
+                }
+            };
 
         for (auto& layer : systemLayers)
         {
@@ -201,12 +212,12 @@ namespace litl
 
             for (auto psystemId : layer.parallelNodes)
             {
-                m_pImpl->runningParallelSystems.push_back(m_pImpl->getSystemById(psystemId));
+                addRunningSystem(m_pImpl->runningParallelSystems, psystemId);
             }
 
             for (auto esystemId : layer.exclusiveNodes)
             {
-                m_pImpl->runningExclusiveSystems.push_back(m_pImpl->getSystemById(esystemId));
+                addRunningSystem(m_pImpl->runningExclusiveSystems, esystemId);
             }
 
             // -----------------------------------------------------------------------------

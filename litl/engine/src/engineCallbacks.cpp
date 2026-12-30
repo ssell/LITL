@@ -1,3 +1,5 @@
+#include <span>
+
 #include "litl-core/authority.hpp"
 #include "litl-engine/bootstrap.hpp"
 #include "litl-engine/engine.hpp"
@@ -75,6 +77,11 @@ namespace litl
 
             engineFrameCallbacks->onFrameStart = [this, userFrameCallbacks](ServiceProvider& services, float dt)
                 {
+                    // The game is paused in edit mode, which includes all of its callbacks.
+                    const bool isGamePaused = world->isEditMode();
+                    const size_t callbackCount = isGamePaused ? 1u : 2u;            // Only those of the engine, or both
+                    userFrameCallbacks->isPaused = isGamePaused;
+
                     auto* input = platform->getInput();
 
                     if (input != nullptr)
@@ -82,7 +89,7 @@ namespace litl
                         input->poll();
 
                         InputCallbacks* const inputCallbacks[]{ engineInputCallbacks.get(), userInputCallbacks.get() };
-                        input->triggerCallbacks(services, inputCallbacks);
+                        input->triggerCallbacks(services, std::span{ inputCallbacks, callbackCount });
                     }
 
                     auto* window = platform->getWindow();
@@ -93,7 +100,7 @@ namespace litl
                         userWindowCallbacks->processDeferredCommands();
 
                         WindowCallbacks* const windowCallbacks[]{ engineWindowCallbacks.get(), userWindowCallbacks.get() };
-                        window->triggerCallbacks(services, windowCallbacks);
+                        window->triggerCallbacks(services, std::span{ windowCallbacks, callbackCount });
                     }
 
                     taskManager->update();

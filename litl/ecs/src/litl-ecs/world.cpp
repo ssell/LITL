@@ -126,6 +126,12 @@ namespace litl
         std::mutex commandBufferMutex;
 
         /// <summary>
+        /// Is the current frame one of edit mode, and will the next one be?
+        /// </summary>
+        bool isEditMode{ false };
+        bool isNextFrameEditMode{ false };
+
+        /// <summary>
         /// Runs the world for a single frame.
         /// </summary>
         /// <param name="world"></param>
@@ -134,6 +140,7 @@ namespace litl
         void run(World& world, float const dt, float const fixedStep)
         {
             frame++;
+            isEditMode = isNextFrameEditMode;
             callbacks->invokeFrameStart(*services, dt);
 
             elapsedTime += dt;
@@ -212,6 +219,16 @@ namespace litl
         m_pImpl->systemManager.setup(*m_pImpl->services, m_pImpl->callbacks);
 
         LITL_FATAL_ASSERT_MSG((m_pImpl->jobScheduler != nullptr), "Failed to inject JobScheduler to World");
+    }
+
+    void World::setEditMode(bool editMode) noexcept
+    {
+        m_pImpl->isNextFrameEditMode = editMode;
+    }
+
+    bool World::isEditMode() const noexcept
+    {
+        return m_pImpl->isEditMode;
     }
 
     void World::destroySystems() const noexcept

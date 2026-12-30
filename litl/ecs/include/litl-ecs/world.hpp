@@ -408,6 +408,19 @@ namespace litl
         /// </summary>
         [[nodiscard]] LITL_API uint32_t getFrame() noexcept;
 
+        /// <summary>
+        /// In edit mode the game is paused: only systems with 'static constexpr bool RunsInEditMode = true;' run,
+        /// and the engine does not call the callbacks of the game. Time continues.
+        ///
+        /// Applies from the start of the next frame on, so that a frame is never half of each. Only call this from the main thread.
+        /// </summary>
+        LITL_API void setEditMode(bool editMode) noexcept;
+
+        /// <summary>
+        /// Is the current frame one of edit mode? See setEditMode.
+        /// </summary>
+        [[nodiscard]] LITL_API bool isEditMode() const noexcept;
+
     protected:
 
     private:

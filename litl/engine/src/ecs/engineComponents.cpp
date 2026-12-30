@@ -2,6 +2,7 @@
 #include "litl-engine/ecs/engineComponents.hpp"
 #include "litl-engine/ecs/components/bounds.hpp"
 #include "litl-engine/ecs/components/cameraRef.hpp"
+#include "litl-engine/ecs/components/editorOnly.hpp"
 #include "litl-engine/ecs/components/materialRef.hpp"
 #include "litl-engine/ecs/components/meshInstance.hpp"
 #include "litl-engine/ecs/components/meshRef.hpp"
@@ -19,6 +20,7 @@ namespace litl
         registerComponents<
             CameraRef,
             DirectionalLight,
+            EditorOnly,
             FailedMeshInstance,
             FailedModelInstance,
             LocalBounds,

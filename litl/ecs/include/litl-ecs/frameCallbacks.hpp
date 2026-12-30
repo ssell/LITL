@@ -26,9 +26,14 @@ namespace litl
 
         std::array<inline_function<void(ServiceProvider&, float, SystemGroup)>, GroupCount> onPreGroup;
 
+        /// <summary>
+        /// While true, the invoke methods do nothing. Set by the engine for the callbacks of the game, which do not run in edit mode.
+        /// </summary>
+        bool isPaused{ false };
+
         void invokeFrameStart(ServiceProvider& services, float dt) const noexcept
         {
-            if (onFrameStart)
+            if (!isPaused && onFrameStart)
             {
                 onFrameStart(services, dt);
             }
@@ -36,7 +41,7 @@ namespace litl
 
         void invokeRender(ServiceProvider& services, float dt) const noexcept
         {
-            if (onRender)
+            if (!isPaused && onRender)
             {
                 onRender(services, dt);
             }
@@ -44,7 +49,7 @@ namespace litl
 
         void invokeFrameEnd(ServiceProvider& services, float dt) const noexcept
         {
-            if (onFrameEnd)
+            if (!isPaused && onFrameEnd)
             {
                 onFrameEnd(services, dt);
             }
@@ -54,7 +59,7 @@ namespace litl
         {
             auto& callback = onPreGroup[static_cast<uint32_t>(group)];
 
-            if (callback)
+            if (!isPaused && callback)
             {
                 callback(services, dt, group);
             }
@@ -62,7 +67,7 @@ namespace litl
 
         void invokeSyncPoint(ServiceProvider& services, SystemGroup group, std::span<EntityChange const> entityChanges)
         {
-            if (onSyncPoint)
+            if (!isPaused && onSyncPoint)
             {
                 onSyncPoint(services, group, entityChanges);
             }
