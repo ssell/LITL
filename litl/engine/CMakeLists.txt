@@ -21,6 +21,7 @@ add_library(litl-engine STATIC
 	"src/objects/camera.cpp" 
 	"src/scene/sceneCameras.cpp" 
 	"src/ecs/engineComponents.cpp"
+	"src/serialization/describedJson.cpp"
 	"src/ecs/systems/cullingSystem.cpp" 
 	"src/render/passes/renderPass.cpp" 
 	"src/render/renderManager.cpp" 
@@ -92,7 +93,7 @@ target_link_libraries(litl-engine
 		litl-ecs
 		litl-renderer
 	PRIVATE
-		glaze::glaze		# project files
+		glaze::glaze		# project files, described values
 )
 
 if (LITL_ENABLE_VULKAN)

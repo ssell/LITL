@@ -5,6 +5,7 @@
 #include "tests.hpp"
 #include "litl-ecs/component/component.hpp"
 #include "litl-engine/gameModule.hpp"
+#include "litl-engine/serialization/describedJson.hpp"
 #include "testModule.hpp"
 
 namespace litl::tests
@@ -90,6 +91,14 @@ namespace litl::tests
         REQUIRE(speed->set(component, 9.0f));
         REQUIRE(speed->get<float>(world.getRawComponent(entity, descriptor->id)) == 9.0f);
         REQUIRE(descriptor->structType->findField("before")->get<uint32_t>(component) == 1u);
+
+        // To and from JSON, where the engine does not know the type either.
+        std::vector<std::string> problems{};
+        const auto json = writeDescribedJson(*descriptor->structType, component, problems);
+        REQUIRE(json.contains("\"speed\": 9"));
+        REQUIRE(readDescribedJson(*descriptor->structType, component, "{ \"before\": 3, \"speed\": 0.5 }", problems));
+        REQUIRE(problems.empty());
+        REQUIRE(speed->get<float>(component) == 0.5f);
 
         world.destroyImmediate(entity);
     } LITL_END_TEST_CASE
