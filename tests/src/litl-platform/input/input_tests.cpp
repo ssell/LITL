@@ -301,4 +301,38 @@ namespace litl::tests
         }
     }
     LITL_END_TEST_CASE
+
+    // -------------------------------------------------------------------------------------
+    // Multiple Collections (engine and user)
+    // -------------------------------------------------------------------------------------
+
+    LITL_TEST_CASE_METHOD(InputFixture, "input events reach each collection until consumed", "[platform::input]")
+    {
+        start();
+
+        InputCallbacks userCallbacks{};
+        InputCallbacks* const collections[]{ &callbacks, &userCallbacks };
+        uint32_t engineCount = 0u;
+        uint32_t userKeyCount = 0u;
+        uint32_t userButtonCount = 0u;
+
+        callbacks.registerKeyCallback(Key::A, [&](ServiceProvider&, Key, bool, bool, bool) { ++engineCount; return InputCallbackResult::Continue; });
+        callbacks.registerKeyCallback(Key::B, [&](ServiceProvider&, Key, bool, bool, bool) { ++engineCount; return InputCallbackResult::Consume; });
+        callbacks.registerMouseButtonCallback(MouseButton::Left, [&](ServiceProvider&, MousePosition const&, MouseButton, bool, bool, bool) { ++engineCount; return InputCallbackResult::Consume; });
+
+        userCallbacks.registerKeyCallback(Key::A, [&](ServiceProvider&, Key, bool, bool, bool) { ++userKeyCount; return InputCallbackResult::Continue; });
+        userCallbacks.registerKeyCallback(Key::B, [&](ServiceProvider&, Key, bool, bool, bool) { ++userKeyCount; return InputCallbackResult::Continue; });
+        userCallbacks.registerMouseButtonCallback(MouseButton::Left, [&](ServiceProvider&, MousePosition const&, MouseButton, bool, bool, bool) { ++userButtonCount; return InputCallbackResult::Continue; });
+
+        backend.tapKey(Key::A);
+        backend.tapKey(Key::B);
+        backend.pressMouseButton(MouseButton::Left);
+        input.poll();
+        input.triggerCallbacks(*services, collections);
+
+        REQUIRE(engineCount == 3u);
+        REQUIRE(userKeyCount == 1u);            // Only A, as the first collection consumed B
+        REQUIRE(userButtonCount == 0u);
+    }
+    LITL_END_TEST_CASE
 }

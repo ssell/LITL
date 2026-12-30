@@ -720,6 +720,34 @@ namespace litl::tests
         };
     }
 
+    namespace EditModeTest
+    {
+        struct GameplaySystem
+        {
+            void setup(ServiceProvider& services) {}
+            void prepare() {}
+            void update(SystemData const& data, Entity entity, Foo& foo) {}
+        };
+
+        struct EditorSystem : public GameplaySystem
+        {
+            static constexpr bool RunsInEditMode = true;
+            void update(SystemData const& data, Entity entity, Foo& foo) {}
+        };
+    }
+
+    LITL_TEST_CASE("System Edit Mode", "[ecs::system]")
+    {
+        World world;
+        world.getSystemCollection().addSystem<EditModeTest::GameplaySystem>(SystemGroup::Update);
+        world.getSystemCollection().addSystem<EditModeTest::EditorSystem>(SystemGroup::Update);
+
+        REQUIRE(!SystemRegistry::getSystem<EditModeTest::GameplaySystem>()->runsInEditMode());
+        REQUIRE(SystemRegistry::getSystem<EditModeTest::EditorSystem>()->runsInEditMode());
+
+        world.destroySystems();
+    } LITL_END_TEST_CASE
+
     LITL_TEST_CASE("Destroy Systems", "[ecs::system]")
     {
         using namespace DestroySystemsTest;

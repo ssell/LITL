@@ -101,7 +101,8 @@ add_executable(litl-tests
 	"src/litl-engine/render/cameraTargets_tests.cpp"
 	"src/litl-engine/render/gbufferShader_tests.cpp"
 	"src/litl-engine/render/postProcessSettings_tests.cpp"
-	"src/litl-engine/render/taa_tests.cpp")
+	"src/litl-engine/render/taa_tests.cpp"
+	"src/litl-engine/gameModule_tests.cpp")
 
 target_link_libraries(litl-tests
 	PRIVATE
@@ -180,3 +181,11 @@ endforeach()
 # ------------------------------------------------------------------------------------------
 
 catch_discover_tests(litl-tests)
+
+# ------------------------------------------------------------------------------------------
+# game modules
+# ------------------------------------------------------------------------------------------
+
+if (LITL_BUILD_SHARED_ENGINE)
+	add_subdirectory(module)
+endif()

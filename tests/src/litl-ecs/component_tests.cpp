@@ -6,6 +6,16 @@
 #include "litl-ecs/component/componentData.hpp"
 #include "litl-ecs/component/componentRegistry.hpp"
 
+namespace litl::tests::RegisterComponentsTest
+{
+    // Not used by anything else, as using a component also registers it.
+    struct First { uint32_t a{ 0u }; };
+    struct Second { uint32_t b{ 0u }; };
+}
+
+LITL_REGISTER_TYPE_NAME(litl::tests::RegisterComponentsTest::First)
+LITL_REGISTER_TYPE_NAME(litl::tests::RegisterComponentsTest::Second)
+
 namespace litl::tests
 {
     LITL_TEST_CASE("Component Descriptor", "[ecs::component]")
@@ -101,6 +111,20 @@ namespace litl::tests
         REQUIRE(ComponentRegistry::findByStableId(fooDescriptor->stableId) == fooDescriptor);
         REQUIRE(fooDescriptor->size == sizeof(Foo));
         REQUIRE(fooDescriptor->alignment == alignof(Foo));
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Register components", "[ecs::component]")
+    {
+        const auto firstId = ComponentDescriptor::getStableId<RegisterComponentsTest::First>();
+        const auto secondId = ComponentDescriptor::getStableId<RegisterComponentsTest::Second>();
+
+        REQUIRE(ComponentRegistry::findByStableId(firstId) == nullptr);
+        REQUIRE(ComponentRegistry::findByStableId(secondId) == nullptr);
+
+        registerComponents<RegisterComponentsTest::First, RegisterComponentsTest::Second>();
+
+        REQUIRE(ComponentRegistry::findByStableId(firstId) != nullptr);
+        REQUIRE(ComponentRegistry::findByStableId(secondId) != nullptr);
     } LITL_END_TEST_CASE
 
     LITL_TEST_CASE("ComponentRegistry find unknown", "[ecs::component]")

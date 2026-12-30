@@ -136,7 +136,8 @@ namespace litl::tests
         void frame()
         {
             input.poll();
-            input.triggerCallbacks(*services, callbacks);
+            InputCallbacks* const collections[]{ &callbacks };
+            input.triggerCallbacks(*services, collections);
         }
 
         [[nodiscard]] ActionMapState action(StringId map, StringId binding)

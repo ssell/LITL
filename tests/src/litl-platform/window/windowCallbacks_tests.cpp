@@ -737,4 +737,47 @@ namespace litl::tests
         }
     }
     LITL_END_TEST_CASE
+
+    // -------------------------------------------------------------------------------------
+    // Multiple Collections (engine and user)
+    // -------------------------------------------------------------------------------------
+
+    LITL_TEST_CASE_METHOD(WindowCallbacksFixture, "window events reach each collection until consumed", "[platform::windowCallbacks]")
+    {
+        constexpr WindowOps ops{
+            .destroy = [](WindowContext*) {},
+            .isMinimized = [](WindowContext*) { return false; },
+            .onResize = [](WindowContext*, uint32_t, uint32_t) {}
+        };
+
+        int context = 0;
+        Window resizedWindow{};
+        REQUIRE(resizedWindow.setup(&ops, reinterpret_cast<WindowContext*>(&context)));
+
+        WindowCallbacks userCallbacks{};
+        WindowCallbacks* const collections[]{ &callbacks, &userCallbacks };
+        std::vector<uint32_t> log;
+
+        const auto trigger = [&]()
+            {
+                callbacks.processDeferredCommands();
+                userCallbacks.processDeferredCommands();
+                resizedWindow.onResize(100u, 100u);
+                resizedWindow.triggerCallbacks(*services, collections);
+            };
+
+        // The order of the collections comes before the priority of the callbacks.
+        callbacks.registerWindowResizedCallback(orderedCallback(log, 1u), WindowCallbackPriority::Low);
+        userCallbacks.registerWindowResizedCallback(orderedCallback(log, 2u), WindowCallbackPriority::High);
+
+        trigger();
+        REQUIRE(log == std::vector<uint32_t>{ 1u, 2u });
+
+        log.clear();
+        callbacks.registerWindowResizedCallback(orderedCallback(log, 3u, WindowCallbackResult::Consume), WindowCallbackPriority::Low);
+
+        trigger();
+        REQUIRE(log == std::vector<uint32_t>{ 1u, 3u });
+    }
+    LITL_END_TEST_CASE
 }
