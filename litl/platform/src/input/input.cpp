@@ -1,5 +1,6 @@
 #include "litl-core/assert.hpp"
 #include "litl-core/logging/logging.hpp"
+#include "litl-core/thread.hpp"
 #include "litl-platform/input/input.hpp"
 #include "litl-platform/input/inputConfiguration.hpp"
 #include "litl-platform/input/inputActions.hpp"
@@ -66,6 +67,11 @@ namespace litl
         m_pOps->poll(m_pContext);
         m_lastFrameState = m_currFrameState;
         m_currFrameState = m_pOps->getAccumulatedState(m_pContext, true);
+
+        if (m_currFrameState.text.droppedCount > 0u)
+        {
+            logWarning("Dropped ", m_currFrameState.text.droppedCount, " typed character(s), as only ", TextState::MaxCharacters, " are kept per frame.");
+        }
 
         // We can get a mouse jump from two causes:
         // 1. Entering the window either the first time or from a different position that we left it
@@ -147,6 +153,33 @@ namespace litl
     {
         LITL_FATAL_ASSERT((m_pOps != nullptr) && (m_pContext != nullptr));
         m_pOps->setCursorMode(m_pContext, mode);
+    }
+
+    void Input::setCursorShape(CursorShape shape) const noexcept
+    {
+        LITL_FATAL_ASSERT((m_pOps != nullptr) && (m_pContext != nullptr));
+        LITL_ASSERT_MSG(ThreadInfo::isMainThread(), "The cursor shape can only be set from the main thread.", );
+        LITL_ASSERT_MSG(shape < CursorShape::Count, "Not a valid cursor shape.", );
+        m_pOps->setCursorShape(m_pContext, shape);
+    }
+
+    std::string Input::getClipboardText() const noexcept
+    {
+        LITL_FATAL_ASSERT((m_pOps != nullptr) && (m_pContext != nullptr));
+        LITL_ASSERT_MSG(ThreadInfo::isMainThread(), "The clipboard can only be used from the main thread.", {});
+        return m_pOps->getClipboardText(m_pContext);
+    }
+
+    void Input::setClipboardText(std::string_view text) const noexcept
+    {
+        LITL_FATAL_ASSERT((m_pOps != nullptr) && (m_pContext != nullptr));
+        LITL_ASSERT_MSG(ThreadInfo::isMainThread(), "The clipboard can only be used from the main thread.", );
+        m_pOps->setClipboardText(m_pContext, std::string{ text });
+    }
+
+    std::u32string_view Input::getTypedText() const noexcept
+    {
+        return m_currFrameState.text.view();
     }
 
     bool Input::getKeyPressed(Key key) const noexcept

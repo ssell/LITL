@@ -18,6 +18,25 @@ namespace litl
     };
 
     /// <summary>
+    /// What the cursor looks like. Only seen if the cursor mode is one where the cursor is visible.
+    /// </summary>
+    enum class CursorShape : uint8_t
+    {
+        Arrow                   = 0u,
+        Text                    = 1u,
+        Crosshair               = 2u,
+        Hand                    = 3u,
+        ResizeHorizontal        = 4u,
+        ResizeVertical          = 5u,
+        ResizeDiagonalDown      = 6u,       // From the top left to the bottom right.
+        ResizeDiagonalUp        = 7u,       // From the bottom left to the top right.
+        ResizeAll               = 8u,
+        NotAllowed              = 9u,
+        // Number of shapes. Not a valid shape.
+        Count
+    };
+
+    /// <summary>
     /// Common mouse buttons.
     /// </summary>
     enum class MouseButton : uint8_t

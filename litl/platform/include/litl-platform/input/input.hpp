@@ -1,6 +1,9 @@
 #ifndef LITL_PLATFORM_INPUT_H__
 #define LITL_PLATFORM_INPUT_H__
 
+#include <string>
+#include <string_view>
+
 #include "litl-core/api.hpp"
 #include "litl-core/authority.hpp"
 #include "litl-core/stringId.hpp"
@@ -30,6 +33,9 @@ namespace litl
         void (*poll)(InputContext*);
         InputState (*getAccumulatedState)(InputContext*, bool);
         void (*setCursorMode)(InputContext*, CursorMode);
+        void (*setCursorShape)(InputContext*, CursorShape);
+        std::string (*getClipboardText)(InputContext*);
+        void (*setClipboardText)(InputContext*, std::string const&);
     };
 
     class Input final
@@ -77,6 +83,30 @@ namespace litl
         /// 
         /// </summary>
         LITL_API void setCursorMode(CursorMode mode) const noexcept;
+
+        /// <summary>
+        /// Sets what the cursor looks like, until it is set again. If the system does not have the shape then the arrow is used.
+        /// Must be called from the main thread, so not from within a system.
+        /// </summary>
+        LITL_API void setCursorShape(CursorShape shape) const noexcept;
+
+        /// <summary>
+        /// Returns the text (UTF-8) on the clipboard of the system. Empty if there is none, such as when it holds an image.
+        /// Must be called from the main thread, so not from within a system.
+        /// </summary>
+        [[nodiscard]] LITL_API std::string getClipboardText() const noexcept;
+
+        /// <summary>
+        /// Replaces what is on the clipboard of the system with the text (UTF-8).
+        /// Must be called from the main thread, so not from within a system.
+        /// </summary>
+        LITL_API void setClipboardText(std::string_view text) const noexcept;
+
+        /// <summary>
+        /// Returns the characters typed since the last poll, in order. Each is a full Unicode code point.
+        /// Use this for text and not the keys, as it depends on the keyboard layout which key types what. Valid until the next poll.
+        /// </summary>
+        [[nodiscard]] LITL_API std::u32string_view getTypedText() const noexcept;
 
         /// <summary>
         /// Returns true if the key was pressed down since the last poll (typically the last frame).

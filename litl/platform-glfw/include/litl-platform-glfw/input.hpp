@@ -16,9 +16,13 @@ namespace litl
         void poll(InputContext* context) noexcept;
         [[nodiscard]] InputState getAccumulatedState(InputContext* context, bool reset) noexcept;
         void setCursorMode(InputContext* context, CursorMode mode) noexcept;
+        void setCursorShape(InputContext* context, CursorShape shape) noexcept;
+        [[nodiscard]] std::string getClipboardText(InputContext* context) noexcept;
+        void setClipboardText(InputContext* context, std::string const& text) noexcept;
 
         // Internal input events routed from Window
         void onGlfwKeyEvent(InputContext* context, int key, int action) noexcept;
+        void onGlfwCharacterEvent(InputContext* context, uint32_t codepoint) noexcept;
         void onGlfwMouseButtonEvent(InputContext* context, int button, int action) noexcept;
         void onGlfwCursorPositionEvent(InputContext* context, double xpos, double ypos) noexcept;
         void onGlfwCursorEnterEvent(InputContext* context, int entered) noexcept;
@@ -30,7 +34,10 @@ namespace litl
         .setActiveWindow = &glfw::setActiveWindow,
         .poll = &glfw::poll,
         .getAccumulatedState = &glfw::getAccumulatedState,
-        .setCursorMode = &glfw::setCursorMode
+        .setCursorMode = &glfw::setCursorMode,
+        .setCursorShape = &glfw::setCursorShape,
+        .getClipboardText = &glfw::getClipboardText,
+        .setClipboardText = &glfw::setClipboardText
     };
 }
 

@@ -1,3 +1,7 @@
+#include <string>
+#include <thread>
+
+#include "litl-core/thread.hpp"
 #include "litl-platform/tests-input.hpp"
 #include "litl-platform/input/processedInputTracker.hpp"
 
@@ -299,6 +303,95 @@ namespace litl::tests
             REQUIRE_FALSE(tracker.isProcessed(key));
             REQUIRE_FALSE(tracker.isProcessed(delta));
         }
+    }
+    LITL_END_TEST_CASE
+
+    // -------------------------------------------------------------------------------------
+    // Text, clipboard, and cursor shape
+    // -------------------------------------------------------------------------------------
+
+    LITL_TEST_CASE_METHOD(InputFixture, "typed text is in order and only there for one frame", "[platform::input]")
+    {
+        start();
+        REQUIRE(input.getTypedText().empty());
+
+        backend.type(U"h\u00E9");
+        backend.type(U"\U0001F600!");
+        frame();
+        REQUIRE(input.getTypedText() == U"h\u00E9\U0001F600!");
+
+        backend.type(U"a");
+        frame();
+        REQUIRE(input.getTypedText() == U"a");
+
+        frame();
+        REQUIRE(input.getTypedText().empty());
+    }
+    LITL_END_TEST_CASE
+
+    LITL_TEST_CASE_METHOD(InputFixture, "typed text that does not fit is dropped", "[platform::input]")
+    {
+        start();
+        const std::u32string full(TextState::MaxCharacters, U'a');
+
+        backend.type(full);
+        REQUIRE(backend.next.text.droppedCount == 0u);
+        backend.type(U"bc");
+        REQUIRE(backend.next.text.droppedCount == 2u);
+        frame();
+        REQUIRE(input.getTypedText() == full);
+
+        backend.type(U"d");
+        REQUIRE(backend.next.text.droppedCount == 0u);
+        frame();
+        REQUIRE(input.getTypedText() == U"d");
+    }
+    LITL_END_TEST_CASE
+
+    LITL_TEST_CASE_METHOD(InputFixture, "typing does not press keys", "[platform::input]")
+    {
+        start();
+
+        backend.type(U"a");
+        frame();
+        REQUIRE_FALSE(input.getKeyPressed(Key::A));
+
+        backend.tapKey(Key::A);
+        frame();
+        REQUIRE(input.getKeyPressed(Key::A));
+        REQUIRE(input.getTypedText().empty());
+    }
+    LITL_END_TEST_CASE
+
+    LITL_TEST_CASE_METHOD(InputFixture, "clipboard and cursor shape only work on the main thread", "[platform::input]")
+    {
+        ThreadInfo::setMainThread();
+        start();
+
+        input.setClipboardText(std::string_view{ "not this" }.substr(4u));
+        REQUIRE(backend.clipboard == "this");
+        REQUIRE(input.getClipboardText() == "this");
+        input.setCursorShape(CursorShape::Hand);
+        REQUIRE(backend.cursorShape == CursorShape::Hand);
+
+        const auto onOtherThread = [](auto&& func) { std::thread thread{ func }; thread.join(); };
+
+        LITL_START_ASSERT_CAPTURE
+        onOtherThread([&]() { input.setClipboardText("other"); });
+        LITL_END_ASSERT_CAPTURE
+
+        LITL_START_ASSERT_CAPTURE
+        onOtherThread([&]() { input.setCursorShape(CursorShape::Text); });
+        LITL_END_ASSERT_CAPTURE
+
+        std::string text{ "before" };
+        LITL_START_ASSERT_CAPTURE
+        onOtherThread([&]() { text = input.getClipboardText(); });
+        LITL_END_ASSERT_CAPTURE
+
+        REQUIRE(text.empty());
+        REQUIRE(backend.clipboard == "this");
+        REQUIRE(backend.cursorShape == CursorShape::Hand);
     }
     LITL_END_TEST_CASE
 

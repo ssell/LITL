@@ -1,8 +1,10 @@
 #ifndef LITL_PLATFORM_INPUT_STATE_H__
 #define LITL_PLATFORM_INPUT_STATE_H__
 
+#include <array>
 #include <bitset>
 #include <cstdint>
+#include <string_view>
 
 #include "litl-core/math/types/vec2.hpp"
 #include "litl-platform/input/inputEnums.hpp"
@@ -34,6 +36,53 @@ namespace litl
         {
             pressed.reset();
             released.reset();
+        }
+    };
+
+    /// <summary>
+    /// The text typed this frame. Unlike the keys, this takes the keyboard layout, shift, accents, etc. into account, and includes the repeats of a held key.
+    /// 
+    /// The order of the characters is kept, but not their order relative to the pressed keys.
+    /// </summary>
+    struct TextState
+    {
+        /// <summary>
+        /// More than can be typed in a frame. Pasted text does not go through here, but is read from the clipboard.
+        /// </summary>
+        static constexpr uint32_t MaxCharacters = 32u;
+
+        /// <summary>
+        /// Each is a full Unicode code point.
+        /// </summary>
+        std::array<char32_t, MaxCharacters> characters{};
+        uint32_t count{ 0u };
+
+        /// <summary>
+        /// The number of characters that no longer fit.
+        /// </summary>
+        uint32_t droppedCount{ 0u };
+
+        void add(char32_t character) noexcept
+        {
+            if (count < MaxCharacters)
+            {
+                characters[count++] = character;
+            }
+            else
+            {
+                ++droppedCount;
+            }
+        }
+
+        [[nodiscard]] std::u32string_view view() const noexcept
+        {
+            return std::u32string_view{ characters.data(), count };
+        }
+
+        void reset() noexcept
+        {
+            count = 0u;
+            droppedCount = 0u;
         }
     };
 
@@ -154,12 +203,14 @@ namespace litl
     struct InputState
     {
         KeyboardState keyboard{};
+        TextState text{};
         MouseState mouse{};
         GamepadState gamepad{};
 
         void reset() noexcept
         {
             keyboard.reset();
+            text.reset();
             mouse.reset();
             gamepad.reset();
         }

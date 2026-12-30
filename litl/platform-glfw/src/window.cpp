@@ -145,6 +145,13 @@ namespace litl::glfw
             onGlfwKeyEvent(platform->getInput()->getContext(), key, action);
         });
 
+        glfwSetCharCallback(context->glfwWindow, [](GLFWwindow* window, unsigned int codepoint)
+        {
+            Platform* platform = static_cast<Platform*>(glfwGetWindowUserPointer(window));
+            LITL_ASSERT((platform != nullptr) && (platform->getInput() != nullptr), );
+            onGlfwCharacterEvent(platform->getInput()->getContext(), codepoint);
+        });
+
         glfwSetMouseButtonCallback(context->glfwWindow, [](GLFWwindow* window, int button, int action, int mods)
         {
             Platform* platform = static_cast<Platform*>(glfwGetWindowUserPointer(window));

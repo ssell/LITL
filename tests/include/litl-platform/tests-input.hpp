@@ -3,6 +3,8 @@
 
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 
 #include "tests.hpp"
 #include "litl-core/services/serviceCollection.hpp"
@@ -15,13 +17,23 @@ namespace litl::tests
     /// <summary>
     /// Headless input backend. Tests write events into `next`, which the following Input::poll() consumes.
     /// Mirrors the GLFW accumulator: pressed/released/enter/exit/scroll are cleared after each poll, while
-    /// down state, cursor position, and cursor mode persist.
+    /// down state, cursor position, and cursor mode persist. Typed text is cleared as well.
     /// </summary>
     struct FakeInputBackend
     {
         InputState next{};
         CursorMode cursorMode{ CursorMode::Normal };
         uint32_t setCursorModeCalls{ 0u };
+        CursorShape cursorShape{ CursorShape::Arrow };
+        std::string clipboard{};
+
+        void type(std::u32string_view text) noexcept
+        {
+            for (const char32_t character : text)
+            {
+                next.text.add(character);
+            }
+        }
 
         void pressKey(Key key) noexcept
         {
@@ -106,6 +118,21 @@ namespace litl::tests
             backend.next.mouse.mode = mode;
             ++backend.setCursorModeCalls;
         }
+
+        inline void setCursorShape(InputContext* context, CursorShape shape) noexcept
+        {
+            FakeInputBackend::from(context).cursorShape = shape;
+        }
+
+        inline std::string getClipboardText(InputContext* context) noexcept
+        {
+            return FakeInputBackend::from(context).clipboard;
+        }
+
+        inline void setClipboardText(InputContext* context, std::string const& text) noexcept
+        {
+            FakeInputBackend::from(context).clipboard = text;
+        }
     }
 
     inline constexpr InputOps FakeInputOps{
@@ -113,7 +140,10 @@ namespace litl::tests
         .setActiveWindow = &fakeInput::setActiveWindow,
         .poll = &fakeInput::poll,
         .getAccumulatedState = &fakeInput::getAccumulatedState,
-        .setCursorMode = &fakeInput::setCursorMode
+        .setCursorMode = &fakeInput::setCursorMode,
+        .setCursorShape = &fakeInput::setCursorShape,
+        .getClipboardText = &fakeInput::getClipboardText,
+        .setClipboardText = &fakeInput::setClipboardText
     };
 
     struct InputFixture
