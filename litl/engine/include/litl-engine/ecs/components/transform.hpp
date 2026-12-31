@@ -201,6 +201,6 @@ namespace litl
 LITL_DESCRIBE_COMPONENT(litl::Transform,
     LITL_PROPERTY("position", getPosition, setPosition, { .unit = "m" }),
     LITL_PROPERTY("rotation", getRotation, setRotation),
-    LITL_PROPERTY("uniformScale", getUniformScale, setUniformScale));
+    LITL_PROPERTY("uniformScale", getUniformScale, setUniformScale, { .min = 0.001f }));        // 0 would hide it, and negative values turn it inside out
 
 #endif

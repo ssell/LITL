@@ -9,6 +9,7 @@
 #include "editorCamera.hpp"
 #include "entityTreePanel.hpp"
 #include "gpuTimingsPanel.hpp"
+#include "inspectorPanel.hpp"
 #include "scenePanel.hpp"
 #include "uiInput.hpp"
 #include "uiRenderer.hpp"
@@ -70,12 +71,14 @@ namespace litl::editor
         EditorCamera m_editorCamera{};
         ScenePanel m_scenePanel{};
         EntityTreePanel m_entityTreePanel{};
+        InspectorPanel m_inspectorPanel{};
         GpuTimingsPanel m_gpuTimingsPanel{};
         Entity m_selectedEntity{ Entity::null() };
         std::string m_layoutFile;               // ImGui expects a pointer that stays valid
         bool m_resetLayout{ false };
         bool m_isGameRunning{ false };
         bool m_showEntities{ true };
+        bool m_showInspector{ true };
         bool m_showGpuTimings{ true };
         bool m_showImGuiDemo{ false };
         std::chrono::steady_clock::time_point m_lastFrameTime{};

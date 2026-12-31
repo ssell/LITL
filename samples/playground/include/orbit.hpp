@@ -3,7 +3,7 @@
 
 #include <cmath>
 
-#include "litl-ecs/register.hpp"
+#include "litl-ecs/describeComponent.hpp"
 #include "litl-engine/ecs/common.hpp"
 
 namespace litl::samples
@@ -42,6 +42,10 @@ namespace litl::samples
     };
 }
 
-LITL_REGISTER_COMPONENT(litl::samples::Orbit);
+LITL_DESCRIBE_COMPONENT(litl::samples::Orbit,
+    LITL_FIELD(center, { .unit = "m" }),
+    LITL_FIELD(radius, { .min = 0.0f, .unit = "m" }),
+    LITL_FIELD(speed, { .unit = "rad/s" }),
+    LITL_FIELD(angle, { .unit = "rad" }));
 
 #endif

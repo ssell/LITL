@@ -39,6 +39,7 @@ namespace litl::editor
         m_uiRenderer.setup(services, renderManager, objectPool);
         m_scenePanel.setup(renderManager, objectPool, m_pWindow->getFrameBufferWidth(), m_pWindow->getFrameBufferHeight());
         m_entityTreePanel.setup(services, objectPool);
+        m_inspectorPanel.setup(services);
         m_editorCamera.setup(services, objectPool);
         setGameRunning(false);
 
@@ -106,6 +107,12 @@ namespace litl::editor
             m_gpuTimingsPanel.draw(m_showGpuTimings);
         }
 
+        // After the timings, as the last one that opens is the tab that is in front.
+        if (m_showInspector)
+        {
+            m_inspectorPanel.draw(m_showInspector, m_selectedEntity, m_selectedEntity.isNull() ? std::string{} : m_entityTreePanel.getLabel(m_selectedEntity));
+        }
+
         if (m_showImGuiDemo)
         {
             ImGui::ShowDemoWindow(&m_showImGuiDemo);
@@ -166,7 +173,8 @@ namespace litl::editor
 
             ImGui::DockBuilderDockWindow(ScenePanel::Name, sceneNode);
             ImGui::DockBuilderDockWindow(EntityTreePanel::Name, leftNode);
-            ImGui::DockBuilderDockWindow(GpuTimingsPanel::Name, rightNode);
+            ImGui::DockBuilderDockWindow(InspectorPanel::Name, rightNode);
+            ImGui::DockBuilderDockWindow(GpuTimingsPanel::Name, rightNode);        // A second tab
             ImGui::DockBuilderFinish(dockSpaceId);
         }
 
@@ -194,6 +202,7 @@ namespace litl::editor
         if (ImGui::BeginMenu("View"))
         {
             ImGui::MenuItem(EntityTreePanel::Name, nullptr, &m_showEntities);
+            ImGui::MenuItem(InspectorPanel::Name, nullptr, &m_showInspector);
             ImGui::MenuItem(GpuTimingsPanel::Name, nullptr, &m_showGpuTimings);
             ImGui::Separator();
             ImGui::MenuItem("ImGui Demo", nullptr, &m_showImGuiDemo);
@@ -202,6 +211,7 @@ namespace litl::editor
             if (ImGui::MenuItem("Reset Layout"))
             {
                 m_showEntities = true;
+                m_showInspector = true;
                 m_showGpuTimings = true;
                 m_resetLayout = true;
             }

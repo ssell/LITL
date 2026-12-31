@@ -34,6 +34,11 @@ namespace litl::editor
         /// <param name="selected">The selected entity, or Entity::null(). Changed if another one is clicked on.</param>
         void draw(bool& isOpen, Entity& selected) noexcept;
 
+        /// <summary>
+        /// The name of the entity. If it has none, then what it is and its index.
+        /// </summary>
+        [[nodiscard]] std::string getLabel(Entity entity) const noexcept;
+
     private:
 
         struct Row
@@ -50,11 +55,6 @@ namespace litl::editor
 
         [[nodiscard]] bool isListed(Entity entity) const noexcept;
         [[nodiscard]] bool hasListedChildren(Entity entity) noexcept;
-
-        /// <summary>
-        /// The name of the entity. If it has none, then what it is and its index.
-        /// </summary>
-        [[nodiscard]] std::string getLabel(Entity entity) const noexcept;
 
         World* m_pWorld{ nullptr };
         SceneView* m_pSceneView{ nullptr };

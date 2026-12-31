@@ -16,6 +16,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_executable(litl-tests
+	"src/litl-editor/inspector_tests.cpp"
 	"src/litl-core/containers/concurrentQueue_tests.cpp"
 	"src/litl-core/containers/concurrentSingleQueue_tests.cpp" 
 	"src/litl-core/logging/logging_tests.cpp" 
@@ -130,7 +131,8 @@ endif()
 
 target_include_directories(litl-tests
 	PRIVATE 
-		"${CMAKE_CURRENT_SOURCE_DIR}/include")
+		"${CMAKE_CURRENT_SOURCE_DIR}/include"
+		"${CMAKE_SOURCE_DIR}/litl/editor/src")		# Only for the parts of the editor that are just a header
 
 # ------------------------------------------------------------------------------------------
 # data copy
