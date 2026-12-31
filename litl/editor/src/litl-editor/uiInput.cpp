@@ -1,10 +1,8 @@
-#include "uiInput.hpp"
-
 #include <cfloat>
-
 #include <imgui.h>
 
-#include "outputPanel.hpp"
+#include "litl-editor/uiInput.hpp"
+#include "litl-editor/outputPanel.hpp"
 
 namespace litl::editor
 {

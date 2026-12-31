@@ -96,8 +96,15 @@ add_executable(litl-tests
 	"src/litl-platform/input/inputActions_tests.cpp" 
 	"src/litl-core/math/projection_tests.cpp" 
 	"src/litl-platform/window/windowCallbacks_tests.cpp" 
-	"src/litl-core/job/perJobVector_tests.cpp"
- "src/litl-core/layerRangeAllocator_tests.cpp" "src/litl-engine/lights/shadowAllocator_tests.cpp" "src/litl-engine/lights/pointShadows_tests.cpp" "src/litl-engine/lights/directionalLight_tests.cpp" "src/litl-engine/lights/pointLight_tests.cpp" "src/litl-engine/lights/lightClusters_tests.cpp" "src/litl-core/math/shadowsMath_tests.cpp" "src/litl-engine/render/resourceStateTracker_tests.cpp"
+	"src/litl-core/job/perJobVector_tests.cpp" 
+	"src/litl-core/layerRangeAllocator_tests.cpp" 
+	"src/litl-engine/lights/shadowAllocator_tests.cpp" 
+	"src/litl-engine/lights/pointShadows_tests.cpp" 
+	"src/litl-engine/lights/directionalLight_tests.cpp" 
+	"src/litl-engine/lights/pointLight_tests.cpp" 
+	"src/litl-engine/lights/lightClusters_tests.cpp" 
+	"src/litl-core/math/shadowsMath_tests.cpp" 
+	"src/litl-engine/render/resourceStateTracker_tests.cpp"
 	"src/litl-renderer/frameBufferedSlotWrites_tests.cpp"
 	"src/litl-renderer/gpuTimestampScopes_tests.cpp"
 	"src/litl-renderer/gpuTimingAverager_tests.cpp"
@@ -133,7 +140,7 @@ endif()
 target_include_directories(litl-tests
 	PRIVATE 
 		"${CMAKE_CURRENT_SOURCE_DIR}/include"
-		"${CMAKE_SOURCE_DIR}/litl/editor/src")		# Only for the parts of the editor that are just a header
+		"${CMAKE_SOURCE_DIR}/litl/editor/include")		# Only for the parts of the editor that are just a header
 
 # ------------------------------------------------------------------------------------------
 # data copy

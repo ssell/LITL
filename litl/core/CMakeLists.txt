@@ -36,7 +36,9 @@ add_library(litl-core STATIC
 	"src/litl-core/math/geometry/tools/triangulate.cpp" 
 	"src/litl-core/formats/srgb.cpp"  
 	"src/litl-core/string.cpp" 
-	"src/litl-core/math/projection.cpp" "src/litl-core/layerRangeAllocator.cpp" "src/litl-core/math/shadows.cpp")
+	"src/litl-core/math/projection.cpp" 
+	"src/litl-core/layerRangeAllocator.cpp" 
+	"src/litl-core/math/shadows.cpp")
 		
 target_include_directories(litl-core 
 	PUBLIC 
@@ -46,8 +48,7 @@ target_include_directories(litl-core
 )
 
 # Texture and model import dominates load times in Debug
-litl_optimize_in_debug(
-	"src/litl-core/formats/srgb.cpp")
+litl_optimize_in_debug("src/litl-core/formats/srgb.cpp")
 
 target_compile_features(litl-core PUBLIC cxx_std_23)
 

@@ -1,12 +1,10 @@
-#include "outputPanel.hpp"
-
 #include <imgui.h>
 
+#include "litl-editor/outputPanel.hpp"
+#include "litl-editor/uiRenderer.hpp"
 #include "litl-engine/objects/objectPool.hpp"
 #include "litl-engine/render/renderManager.hpp"
 #include "litl-renderer/renderer.hpp"
-
-#include "uiRenderer.hpp"
 
 namespace litl::editor
 {

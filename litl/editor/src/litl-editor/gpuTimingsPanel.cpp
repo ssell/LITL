@@ -1,6 +1,6 @@
-#include "gpuTimingsPanel.hpp"
-
 #include <imgui.h>
+
+#include "litl-editor/gpuTimingsPanel.hpp"
 
 namespace litl::editor
 {

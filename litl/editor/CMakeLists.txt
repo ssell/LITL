@@ -25,17 +25,18 @@ target_include_directories(imgui SYSTEM PUBLIC "${imgui_SOURCE_DIR}")
 target_compile_definitions(imgui PUBLIC IMGUI_USE_WCHAR32)
 
 add_executable(litl-editor
-	"src/editorCamera.cpp"
-	"src/editorUi.cpp"
-	"src/entityTreePanel.cpp"
-	"src/gpuTimingsPanel.cpp"
-	"src/inspectorPanel.cpp"
-	"src/main.cpp"
-	"src/outputPanel.cpp"
-	"src/uiInput.cpp"
-	"src/uiRenderer.cpp"
+	"src/litl-editor/editorCamera.cpp"
+	"src/litl-editor/editorUi.cpp"
+	"src/litl-editor/entityTreePanel.cpp"
+	"src/litl-editor/gpuTimingsPanel.cpp"
+	"src/litl-editor/inspectorPanel.cpp"
+	"src/litl-editor/main.cpp"
+	"src/litl-editor/outputPanel.cpp"
+	"src/litl-editor/uiInput.cpp"
+	"src/litl-editor/uiRenderer.cpp"
 )
 
+target_include_directories(litl-editor PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(litl-editor PRIVATE litl-engine-shared imgui)
 
 # Next to the engine DLL and the game modules.

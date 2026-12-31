@@ -2,8 +2,8 @@
 #include <cmath>
 
 #include "tests.hpp"
-#include "displayColor.hpp"
-#include "rotationAngles.hpp"
+#include "litl-editor/displayColor.hpp"
+#include "litl-editor/rotationAngles.hpp"
 
 using namespace litl;
 using namespace litl::editor;

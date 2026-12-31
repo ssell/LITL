@@ -7,8 +7,7 @@
 #include <vector>
 
 #include "litl-ecs/entity/entity.hpp"
-
-#include "rotationAngles.hpp"
+#include "litl-editor/rotationAngles.hpp"
 
 namespace litl
 {

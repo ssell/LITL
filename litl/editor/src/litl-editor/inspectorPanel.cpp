@@ -1,5 +1,3 @@
-#include "inspectorPanel.hpp"
-
 #include <algorithm>
 #include <array>
 #include <cfloat>
@@ -8,9 +6,10 @@
 #include <format>
 #include <limits>
 #include <string_view>
-
 #include <imgui.h>
 
+#include "litl-editor/inspectorPanel.hpp"
+#include "litl-editor/displayColor.hpp"
 #include "litl-core/math/types.hpp"
 #include "litl-core/reflection.hpp"
 #include "litl-core/services/serviceProvider.hpp"
@@ -22,8 +21,6 @@
 #include "litl-engine/ecs/components/modelPart.hpp"
 #include "litl-engine/ecs/components/name.hpp"
 #include "litl-engine/ecs/components/transform.hpp"
-
-#include "displayColor.hpp"
 
 namespace litl::editor
 {

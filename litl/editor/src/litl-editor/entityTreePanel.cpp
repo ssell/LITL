@@ -1,11 +1,9 @@
-#include "entityTreePanel.hpp"
-
 #include <algorithm>
 #include <format>
 #include <string_view>
-
 #include <imgui.h>
 
+#include "litl-editor/entityTreePanel.hpp"
 #include "litl-core/services/serviceProvider.hpp"
 #include "litl-ecs/world.hpp"
 #include "litl-engine/assets/assetManager.hpp"

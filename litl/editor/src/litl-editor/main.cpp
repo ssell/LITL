@@ -7,8 +7,7 @@
 #include "litl-engine/gameModule.hpp"
 #include "litl-engine/project.hpp"
 #include "litl-engine/render/renderManager.hpp"
-
-#include "editorUi.hpp"
+#include "litl-editor/editorUi.hpp"
 
 // Last, as it defines near and far as macros
 #define WIN32_LEAN_AND_MEAN
