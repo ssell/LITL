@@ -12,57 +12,23 @@ namespace litl::editor
     /// <summary>
     /// Returns pitch, yaw, and roll in degrees, for use with quat::fromEuler.
     ///
-    /// Any rotation can be written as (at least) two sets of angles, such as (0, 120, 0) and (180, 60, 180). This returns the one with the least pitch and roll.
-    ///
-    /// At a yaw of 90 or -90 degrees the pitch and roll turn around the same axis, so only their sum or difference is known. All of it is then returned as pitch.
-    /// quat::toEuler does not handle that, and is several degrees off close to it.
+    /// Any rotation can be written as (at least) two sets of angles, such as (0, 120, 0) and (180, 60, 180).
+    /// This returns the one with the least pitch and roll, whereas quat::toEuler returns the one with the least yaw.
     /// </summary>
     [[nodiscard]] inline vec3 toEditableAngles(quat const& rotation) noexcept
     {
-        const float x = rotation.x();
-        const float y = rotation.y();
-        const float z = rotation.z();
-        const float w = rotation.w();
+        const auto turnAround = [](float angle) { return (angle > 0.0f) ? (angle - 180.0f) : (angle + 180.0f); };
 
-        // The rotation matrix (row, column) is roll * yaw * pitch.
-        const float m00 = 1.0f - (2.0f * ((y * y) + (z * z)));
-        const float m10 = 2.0f * ((x * y) + (w * z));
-        const float m20 = 2.0f * ((x * z) - (w * y));
-        const float cosYaw = std::hypot(m00, m10);
+        const vec3 angles = rotation.toEuler();
+        const vec3 other{ turnAround(angles.x()), ((angles.y() < 0.0f) ? -180.0f : 180.0f) - angles.y(), turnAround(angles.z()) };
 
-        float pitch = 0.0f;
-        float yaw = std::atan2(-m20, cosYaw);
-        float roll = 0.0f;
-
-        if (cosYaw > 0.0003f)
-        {
-            pitch = std::atan2(2.0f * ((y * z) + (w * x)), 1.0f - (2.0f * ((x * x) + (y * y))));
-            roll = std::atan2(m10, m00);
-
-            const auto turnAround = [](float angle) { return (angle > 0.0f) ? (angle - constants::pi) : (angle + constants::pi); };
-            const float otherPitch = turnAround(pitch);
-            const float otherRoll = turnAround(roll);
-
-            if ((std::abs(otherPitch) + std::abs(otherRoll) + 0.001f) < (std::abs(pitch) + std::abs(roll)))
-            {
-                pitch = otherPitch;
-                yaw = ((yaw < 0.0f) ? -constants::pi : constants::pi) - yaw;
-                roll = otherRoll;
-            }
-        }
-        else
-        {
-            pitch = std::atan2(-2.0f * ((y * z) - (w * x)), 1.0f - (2.0f * ((x * x) + (z * z))));
-        }
+        const auto getPitchAndRoll = [](vec3 const& v) { return std::abs(v.x()) + std::abs(v.z()); };
+        const vec3 result = ((getPitchAndRoll(other) + 0.05f) < getPitchAndRoll(angles)) ? other : angles;
 
         // So that rounding errors are not shown as -0
-        const auto toDegrees = [](float angle)
-            {
-                const float degrees = radiansToDegrees(angle);
-                return (std::abs(degrees) < 0.0005f) ? 0.0f : degrees;
-            };
+        const auto clean = [](float angle) { return (std::abs(angle) < 0.0005f) ? 0.0f : angle; };
 
-        return vec3{ toDegrees(pitch), toDegrees(yaw), toDegrees(roll) };
+        return vec3{ clean(result.x()), clean(result.y()), clean(result.z()) };
     }
 
     /// <summary>

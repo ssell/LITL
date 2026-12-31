@@ -1,3 +1,6 @@
+#include <algorithm>
+#include <cmath>
+
 #include "tests.hpp"
 #include "litl-core/math/types.hpp"
 #include "litl-core/constants.hpp"
@@ -429,6 +432,79 @@ namespace litl::tests
         REQUIRE(fequals(q.yaw(), y));
         REQUIRE(fequals(q.pitch(), p));
         REQUIRE(fequals(q.roll(), r));
+    } LITL_END_TEST_CASE
+
+    namespace
+    {
+        /// <summary>
+        /// The angle between two rotations in degrees. Unlike quat::angleBetween this does not use acos, which is not precise for small angles.
+        /// </summary>
+        float getErrorInDegrees(quat const& a, quat const& b)
+        {
+            const glm::quat difference = (glm::dot(a.data(), b.data()) < 0.0f) ? (a.data() + b.data()) : (a.data() - b.data());
+            return radiansToDegrees(4.0f * std::asin((std::min)(glm::length(difference) * 0.5f, 1.0f)));
+        }
+    }
+
+    LITL_TEST_CASE("quat::toEuler describes the same rotation", "[math::quat]")
+    {
+        // Mostly close to 90 degrees, where the pitch and roll turn around the same axis.
+        for (const float yaw : { 0.0f, 30.0f, 89.0f, 89.9f, 89.98f, 89.99f, 90.0f, 90.01f, 91.0f, 120.0f, 180.0f, -45.0f, -89.0f, -89.99f, -90.0f, -90.01f, -150.0f })
+        {
+            float highestError = 0.0f;
+
+            for (float pitch = -180.0f; pitch <= 180.0f; pitch += 15.0f)
+            {
+                for (float roll = -180.0f; roll <= 180.0f; roll += 15.0f)
+                {
+                    const quat q = quat::fromEuler(pitch, yaw, roll);
+                    highestError = (std::max)(highestError, getErrorInDegrees(q, quat::fromEuler(q.toEuler())));
+                }
+            }
+
+            INFO("yaw " << yaw);
+            REQUIRE(highestError < 0.05f);
+        }
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("quat::toEuler at gimbal lock", "[math::quat]")
+    {
+        const auto requireAngles = [](quat const& q, float pitch, float yaw, float roll)
+            {
+                const vec3 euler = q.toEuler();
+                REQUIRE(std::abs(euler.x() - pitch) < 0.05f);
+                REQUIRE(std::abs(euler.y() - yaw) < 0.05f);
+                REQUIRE(std::abs(euler.z() - roll) < 0.05f);
+
+                REQUIRE(q.pitch() == euler.x());
+                REQUIRE(q.yaw() == euler.y());
+                REQUIRE(q.roll() == euler.z());
+            };
+
+        requireAngles(quat::fromEuler(0.0f, 90.0f, 0.0f), 0.0f, 90.0f, 0.0f);
+        requireAngles(quat::fromEuler(0.0f, -90.0f, 0.0f), 0.0f, -90.0f, 0.0f);
+
+        // All of the roll becomes pitch. It turns the other way at 90 than at -90.
+        requireAngles(quat::fromEuler(50.0f, 90.0f, 20.0f), 30.0f, 90.0f, 0.0f);
+        requireAngles(quat::fromEuler(50.0f, -90.0f, 20.0f), 70.0f, -90.0f, 0.0f);
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("quat::toEuler does not depend on the length", "[math::quat]")
+    {
+        for (const float yaw : { 40.0f, 90.0f })
+        {
+            const quat q = quat::fromEuler(25.0f, yaw, -10.0f);
+
+            for (const float length : { 0.01f, 100.0f })
+            {
+                const vec3 expected = q.toEuler();
+                const vec3 euler = quat{ q.data() * length }.toEuler();
+
+                REQUIRE(std::abs(euler.x() - expected.x()) < 0.05f);
+                REQUIRE(std::abs(euler.y() - expected.y()) < 0.05f);
+                REQUIRE(std::abs(euler.z() - expected.z()) < 0.05f);
+            }
+        }
     } LITL_END_TEST_CASE
 
     // -------------------------------------------------------------------------------------

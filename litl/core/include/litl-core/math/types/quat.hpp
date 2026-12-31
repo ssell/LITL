@@ -2,6 +2,7 @@
 #define LITL_MATH_QUAT_H__
 
 #include <cassert>
+#include <cmath>
 #include <format>
 #include <string>
 #include <type_traits>
@@ -291,34 +292,69 @@ namespace litl
 
         /// <summary>
         /// Returns the euler angle (pitch-yaw-roll) representation of this quaternion. Returned angles are in degrees.
+        /// Using them with fromEuler results in the same rotation, but they are not always the angles that the quaternion was created from.
+        /// 
+        /// The yaw is always on the range [-90, 90]. A yaw of 120 is returned as (180, 60, 180), which is the same rotation.
+        /// 
+        /// At a yaw of 90 or -90 the pitch and roll turn around the same axis (gimbal lock), so only their combined angle is known.
+        /// All of it is then returned as the pitch, and the roll is 0.
         /// </summary>
         [[nodiscard]] vec3 toEuler() const noexcept
         {
-            return vec3{ radiansToDegrees(glm::pitch(value)), radiansToDegrees(glm::yaw(value)), radiansToDegrees(glm::roll(value)) };
+            const float w = value.w;
+            const float x = value.x;
+            const float y = value.y;
+            const float z = value.z;
+
+            // Elements (row, column) of the rotation matrix, which is roll * yaw * pitch.
+            const float m00 = (w * w) + (x * x) - (y * y) - (z * z);
+            const float m10 = 2.0f * ((x * y) + (w * z));
+            const float m20 = 2.0f * ((x * z) - (w * y));
+
+            // Not from the asin of m20, as that is not precise close to 90 degrees.
+            const float cosYaw = std::hypot(m00, m10);
+            const float yaw = std::atan2(-m20, cosYaw);
+
+            // Close to gimbal lock, all that remains of the elements used for the pitch and roll are rounding errors.
+            // The matrix elements are scaled by the squared length, which is only 1 if the quaternion is normalized.
+            constexpr float gimbalLockThreshold = 0.0003f;
+
+            if (cosYaw <= (gimbalLockThreshold * glm::dot(value, value)))
+            {
+                const float m11 = (w * w) - (x * x) + (y * y) - (z * z);
+                const float m12 = 2.0f * ((y * z) - (w * x));
+
+                return vec3{ radiansToDegrees(std::atan2(-m12, m11)), radiansToDegrees(yaw), 0.0f };
+            }
+
+            const float m21 = 2.0f * ((y * z) + (w * x));
+            const float m22 = (w * w) - (x * x) - (y * y) + (z * z);
+
+            return vec3{ radiansToDegrees(std::atan2(m21, m22)), radiansToDegrees(yaw), radiansToDegrees(std::atan2(m10, m00)) };
         }
 
         /// <summary>
-        /// Returns the yaw euler angle of this quaternion, in degrees. Yaw is the rotation on the y-axis (left/right).
+        /// Returns the yaw euler angle of this quaternion, in degrees. Yaw is the rotation on the y-axis (left/right). See toEuler.
         /// </summary>
         [[nodiscard]] float yaw() const noexcept
         {
-            return radiansToDegrees(glm::yaw(value));
+            return toEuler().y();
         }
 
         /// <summary>
-        /// Returns the pitch euler angle of this quaternion, in degrees. Pitch is the rotation on the x-axis (up/down).
+        /// Returns the pitch euler angle of this quaternion, in degrees. Pitch is the rotation on the x-axis (up/down). See toEuler.
         /// </summary>
         [[nodiscard]] float pitch() const noexcept
         {
-            return radiansToDegrees(glm::pitch(value));
+            return toEuler().x();
         }
 
         /// <summary>
-        /// Returns the roll euler angle of this quaternion, in degrees. Roll is the rotation on the z-axis (tilt).
+        /// Returns the roll euler angle of this quaternion, in degrees. Roll is the rotation on the z-axis (tilt). See toEuler.
         /// </summary>
         [[nodiscard]] float roll() const noexcept
         {
-            return radiansToDegrees(glm::roll(value));
+            return toEuler().z();
         }
 
         std::string toString() const noexcept
