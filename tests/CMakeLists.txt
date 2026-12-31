@@ -108,6 +108,7 @@ add_executable(litl-tests
 	"src/litl-engine/gameModule_tests.cpp"
 	"src/litl-engine/project_tests.cpp"
 	"src/litl-core/reflection/reflection_tests.cpp"
+	"src/litl-core/shortText_tests.cpp"
 	"src/litl-engine/ecs/engineComponents_tests.cpp"
 	"src/litl-engine/descriptions_tests.cpp"
 	"src/litl-engine/serialization/describedJson_tests.cpp")

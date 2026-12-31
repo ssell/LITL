@@ -12,6 +12,7 @@
 #include "litl-core/math/types.hpp"
 #include "litl-core/reflection/describeEnum.hpp"
 #include "litl-core/reflection/field.hpp"
+#include "litl-core/shortText.hpp"
 
 namespace litl
 {
@@ -34,6 +35,7 @@ namespace litl
     template<> struct FieldKindOf<vec4>     { static constexpr FieldKind value = FieldKind::Vec4; };
     template<> struct FieldKindOf<quat>     { static constexpr FieldKind value = FieldKind::Quat; };
     template<> struct FieldKindOf<color>    { static constexpr FieldKind value = FieldKind::Color; };
+    template<> struct FieldKindOf<ShortText> { static constexpr FieldKind value = FieldKind::Text; };
 
     template<typename T>
     [[nodiscard]] consteval FieldType getFieldType() noexcept

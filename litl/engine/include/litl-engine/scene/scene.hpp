@@ -115,6 +115,12 @@ namespace litl
         LITL_API uint32_t getChildren(Entity entity, std::vector<Entity>& children, bool recursive = false) const noexcept;
 
         /// <summary>
+        /// Appends all entities that have no parent to the provided vector, in the order of their index. Returns the number of entities added.
+        /// </summary>
+        /// <param name="roots"></param>
+        LITL_API uint32_t getRoots(std::vector<Entity>& roots) const noexcept;
+
+        /// <summary>
         /// Returns the index into the GPU buffers which the entity occupies.
         /// </summary>
         /// <param name="entity"></param>

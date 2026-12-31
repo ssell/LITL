@@ -97,6 +97,11 @@ namespace litl
         return m_graph.getChildren(entity, children, recursive);
     }
 
+    uint32_t Scene::getRoots(std::vector<Entity>& roots) const noexcept
+    {
+        return m_graph.getRoots(roots);
+    }
+
     uint32_t Scene::getGpuBufferIndex(Entity entity) const noexcept
     {
         return m_graph.getGpuBufferIndex(entity);

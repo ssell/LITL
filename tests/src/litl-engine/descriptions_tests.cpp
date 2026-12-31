@@ -11,6 +11,7 @@
 #include "litl-ecs/component/component.hpp"
 #include "litl-ecs/frameCallbacks.hpp"
 #include "litl-ecs/world.hpp"
+#include "litl-engine/ecs/components/name.hpp"
 #include "litl-engine/ecs/components/transform.hpp"
 #include "litl-engine/lights/directional/directionalLight.hpp"
 #include "litl-engine/lights/point/pointLight.hpp"
@@ -150,6 +151,7 @@ namespace litl::tests
     {
         using Names = std::vector<std::string>;
 
+        REQUIRE(collectNames(StructTypeOf<Name>) == Names{ "value" });
         REQUIRE(collectNames(StructTypeOf<Transform>) == Names{ "position", "rotation", "uniformScale" });
         REQUIRE(collectNames(StructTypeOf<PointLight>) == Names{ "color", "intensity", "range", "castsShadows" });
         REQUIRE(collectNames(StructTypeOf<DirectionalLight>) == Names{
@@ -166,6 +168,7 @@ namespace litl::tests
 
     LITL_TEST_CASE("Described engine components", "[engine::descriptions]")
     {
+        REQUIRE(ComponentDescriptor::get<Name>()->structType == &StructTypeOf<Name>);
         REQUIRE(ComponentDescriptor::get<Transform>()->structType == &StructTypeOf<Transform>);
         REQUIRE(ComponentDescriptor::get<PointLight>()->structType == &StructTypeOf<PointLight>);
         REQUIRE(ComponentDescriptor::get<DirectionalLight>()->structType == &StructTypeOf<DirectionalLight>);

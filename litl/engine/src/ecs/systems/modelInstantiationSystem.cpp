@@ -5,6 +5,7 @@
 #include "litl-engine/assets/assetManager.hpp"
 #include "litl-engine/objects/objectPool.hpp"
 #include "litl-engine/objects/material/material.hpp"
+#include "litl-engine/ecs/components/modelPart.hpp"
 #include "litl-engine/ecs/systems/modelInstantiationSystem.hpp"
 #include "litl-import/model/intermediate/modelIntermediateData.hpp"
 
@@ -104,6 +105,7 @@ namespace litl
                 }
 
                 commands.addComponent<Transform>(nodeEntity, Transform::create(mat4(node.localTransform)));
+                commands.addComponent<ModelPart>(nodeEntity);
 
                 if (node.meshIndex < modelAsset->meshAssetHandles.size())
                 {

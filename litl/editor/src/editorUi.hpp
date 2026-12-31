@@ -7,6 +7,7 @@
 #include "litl-engine/render/passes/passBase.hpp"
 
 #include "editorCamera.hpp"
+#include "entityTreePanel.hpp"
 #include "gpuTimingsPanel.hpp"
 #include "scenePanel.hpp"
 #include "uiInput.hpp"
@@ -68,10 +69,13 @@ namespace litl::editor
         UiRenderer m_uiRenderer{};
         EditorCamera m_editorCamera{};
         ScenePanel m_scenePanel{};
+        EntityTreePanel m_entityTreePanel{};
         GpuTimingsPanel m_gpuTimingsPanel{};
+        Entity m_selectedEntity{ Entity::null() };
         std::string m_layoutFile;               // ImGui expects a pointer that stays valid
         bool m_resetLayout{ false };
         bool m_isGameRunning{ false };
+        bool m_showEntities{ true };
         bool m_showGpuTimings{ true };
         bool m_showImGuiDemo{ false };
         std::chrono::steady_clock::time_point m_lastFrameTime{};

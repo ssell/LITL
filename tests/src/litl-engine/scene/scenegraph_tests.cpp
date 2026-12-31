@@ -65,6 +65,47 @@ namespace litl::tests
         REQUIRE(sceneGraph.getParent(child) == parent);
     } LITL_END_TEST_CASE
 
+    LITL_TEST_CASE("get roots", "[engine::scenegraph]")
+    {
+        SceneGraph sceneGraph;
+
+        constexpr Entity a{ .index = 0, .version = 0 };
+        constexpr Entity b{ .index = 2, .version = 0 };
+        constexpr Entity c{ .index = 5, .version = 0 };
+
+        const auto getRoots = [&]()
+            {
+                std::vector<Entity> roots{};
+                const uint32_t count = sceneGraph.getRoots(roots);
+                REQUIRE(count == static_cast<uint32_t>(roots.size()));
+                return roots;
+            };
+
+        REQUIRE(getRoots().empty());
+
+        // By index, and not by when they were added
+        sceneGraph.add(c, Transform{});
+        sceneGraph.add(a, Transform{});
+        sceneGraph.add(b, Transform{});
+        REQUIRE(getRoots() == std::vector{ a, b, c });
+
+        sceneGraph.setParent(a, b);
+        sceneGraph.setParent(c, a);
+        REQUIRE(getRoots() == std::vector{ b });
+
+        sceneGraph.setParent(c, Entity::null());
+        REQUIRE(getRoots() == std::vector{ b, c });
+
+        // The children of a removed entity no longer have a parent.
+        sceneGraph.remove(b);
+        REQUIRE(getRoots() == std::vector{ a, c });
+
+        // Adds to what is already there
+        std::vector<Entity> roots{ b };
+        REQUIRE(sceneGraph.getRoots(roots) == 2u);
+        REQUIRE(roots == std::vector{ b, a, c });
+    } LITL_END_TEST_CASE
+
     LITL_TEST_CASE("set parent", "[engine::scenegraph]")
     {
         SceneGraph sceneGraph;

@@ -29,6 +29,7 @@ namespace litl
         Vec4,
         Quat,
         Color,
+        Text,           // A ShortText
         Enum,           // See FieldType::enumType
         Struct          // Has fields of its own. See FieldType::structType.
     };

@@ -7,6 +7,8 @@
 #include "litl-engine/ecs/components/meshInstance.hpp"
 #include "litl-engine/ecs/components/meshRef.hpp"
 #include "litl-engine/ecs/components/modelInstance.hpp"
+#include "litl-engine/ecs/components/modelPart.hpp"
+#include "litl-engine/ecs/components/name.hpp"
 #include "litl-engine/ecs/components/scale.hpp"
 #include "litl-engine/ecs/components/transform.hpp"
 #include "litl-engine/lights/directional/directionalLight.hpp"
@@ -27,6 +29,8 @@ namespace litl
             MaterialRef,
             MeshRef,
             ModelInstance,
+            ModelPart,
+            Name,
             NonUniformScale,
             PendingMeshInstance,
             PendingModelInstance,

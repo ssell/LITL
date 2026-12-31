@@ -6,6 +6,7 @@
 #include <optional>
 
 #include "litl-core/math/types.hpp"
+#include "litl-core/shortText.hpp"
 #include "litl-engine/serialization/describedJson.hpp"
 #include "jsonValue.hpp"
 
@@ -73,6 +74,18 @@ namespace litl
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Can the text be read again after it was written? Not if it is invalid UTF-8, in which case the whole file could no longer be read.
+        /// </summary>
+        [[nodiscard]] bool isValidText(std::string_view text) noexcept
+        {
+            JsonValue value{};
+            value = text;
+
+            std::string error{};
+            return jsonFromText(jsonToText(value), value, error);
         }
 
         /// <summary>
@@ -147,6 +160,20 @@ namespace litl
                 auto const& c = *static_cast<color const*>(value);
                 result = writeFloats(std::array{ c.r(), c.g(), c.b(), c.a() });
                 break;
+            }
+
+            case FieldKind::Text:
+            {
+                const auto text = static_cast<ShortText const*>(value)->view();
+
+                if (!isValidText(text))
+                {
+                    problems.push_back(std::format("'{}' was not written, as it is not valid UTF-8.", path));
+                    return std::nullopt;
+                }
+
+                result.emplace() = text;
+                return result;
             }
 
             case FieldKind::Struct:
@@ -327,6 +354,19 @@ namespace litl
                 return (name != nullptr) && type.enumType->fromName(*name, value);
             }
 
+            case FieldKind::Text:
+            {
+                auto const* text = json.get_if<std::string>();
+
+                if ((text == nullptr) || !ShortText::fits(*text))
+                {
+                    return false;
+                }
+
+                *static_cast<ShortText*>(value) = ShortText{ std::string_view{ *text } };
+                return true;
+            }
+
             case FieldKind::Struct:
                 return false;       // See describedFromJson
             }
@@ -350,6 +390,7 @@ namespace litl
             case FieldKind::Vec4:   return "4 numbers";
             case FieldKind::Quat:   return "4 numbers (x, y, z, w) that are not all 0";
             case FieldKind::Color:  return "4 numbers (red, green, blue, alpha)";
+            case FieldKind::Text:   return std::format("text of at most {} bytes", ShortText::MaxLength);
             case FieldKind::Struct: return "an object";
             case FieldKind::Enum:
             {

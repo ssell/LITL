@@ -38,6 +38,7 @@ namespace litl::editor
         m_uiInput.setup(*m_pInput);
         m_uiRenderer.setup(services, renderManager, objectPool);
         m_scenePanel.setup(renderManager, objectPool, m_pWindow->getFrameBufferWidth(), m_pWindow->getFrameBufferHeight());
+        m_entityTreePanel.setup(services, objectPool);
         m_editorCamera.setup(services, objectPool);
         setGameRunning(false);
 
@@ -89,6 +90,17 @@ namespace litl::editor
 
         m_scenePanel.draw(io.DeltaTime);
 
+        // Also if its index is already used by a new entity, as that one has another version.
+        if (!m_pWorld->isAlive(m_selectedEntity))
+        {
+            m_selectedEntity = Entity::null();
+        }
+
+        if (m_showEntities)
+        {
+            m_entityTreePanel.draw(m_showEntities, m_selectedEntity);
+        }
+
         if (m_showGpuTimings)
         {
             m_gpuTimingsPanel.draw(m_showGpuTimings);
@@ -137,7 +149,8 @@ namespace litl::editor
 
         if (m_resetLayout || (ImGui::DockBuilderGetNode(dockSpaceId) == nullptr))
         {
-            constexpr float sideWidth = 380.0f;
+            constexpr float leftWidth = 240.0f;
+            constexpr float rightWidth = 380.0f;
 
             m_resetLayout = false;
 
@@ -145,12 +158,15 @@ namespace litl::editor
             ImGui::DockBuilderAddNode(dockSpaceId, ImGuiDockNodeFlags_DockSpace);
             ImGui::DockBuilderSetNodeSize(dockSpaceId, viewport->WorkSize);
 
+            // Each split takes a part of what is left. The scene gets the rest.
+            const auto toRatio = [](float width, float available) { return std::clamp(width / (std::max)(available, 1.0f), 0.1f, 0.4f); };
             ImGuiID sceneNode{ 0u };
-            const float sideRatio = std::clamp(sideWidth / (std::max)(viewport->WorkSize.x, 1.0f), 0.1f, 0.5f);
-            const ImGuiID sideNode = ImGui::DockBuilderSplitNode(dockSpaceId, ImGuiDir_Right, sideRatio, nullptr, &sceneNode);
+            const ImGuiID rightNode = ImGui::DockBuilderSplitNode(dockSpaceId, ImGuiDir_Right, toRatio(rightWidth, viewport->WorkSize.x), nullptr, &sceneNode);
+            const ImGuiID leftNode = ImGui::DockBuilderSplitNode(sceneNode, ImGuiDir_Left, toRatio(leftWidth, viewport->WorkSize.x - rightWidth), nullptr, &sceneNode);
 
             ImGui::DockBuilderDockWindow(ScenePanel::Name, sceneNode);
-            ImGui::DockBuilderDockWindow(GpuTimingsPanel::Name, sideNode);
+            ImGui::DockBuilderDockWindow(EntityTreePanel::Name, leftNode);
+            ImGui::DockBuilderDockWindow(GpuTimingsPanel::Name, rightNode);
             ImGui::DockBuilderFinish(dockSpaceId);
         }
 
@@ -177,13 +193,15 @@ namespace litl::editor
 
         if (ImGui::BeginMenu("View"))
         {
-            ImGui::MenuItem("GPU Timings", nullptr, &m_showGpuTimings);
+            ImGui::MenuItem(EntityTreePanel::Name, nullptr, &m_showEntities);
+            ImGui::MenuItem(GpuTimingsPanel::Name, nullptr, &m_showGpuTimings);
             ImGui::Separator();
             ImGui::MenuItem("ImGui Demo", nullptr, &m_showImGuiDemo);
             ImGui::Separator();
 
             if (ImGui::MenuItem("Reset Layout"))
             {
+                m_showEntities = true;
                 m_showGpuTimings = true;
                 m_resetLayout = true;
             }

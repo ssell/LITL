@@ -10,6 +10,7 @@
 #include "litl-core/reflection.hpp"
 #include "litl-core/services/serviceCollection.hpp"
 #include "litl-core/services/serviceProvider.hpp"
+#include "litl-core/shortText.hpp"
 #include "litl-ecs/frameCallbacks.hpp"
 #include "litl-ecs/world.hpp"
 #include "litl-engine/ecs/components/transform.hpp"
@@ -50,6 +51,7 @@ namespace litl::tests::DescribedJsonTest
         quat rotation{ quat::identity() };
         color tint{ 0.0f, 0.0f, 0.0f, 0.0f };
         Shape shape{ Shape::Circle };
+        ShortText title{};
         Inner inner{};
         float hidden{ 7.0f };
 
@@ -78,6 +80,7 @@ LITL_DESCRIBE(litl::tests::DescribedJsonTest::Everything,
     LITL_FIELD(rotation),
     LITL_FIELD(tint),
     LITL_FIELD(shape),
+    LITL_FIELD(title),
     LITL_FIELD(inner),
     LITL_FIELD(hidden, { .notSaved = true }));
 
@@ -98,6 +101,7 @@ namespace litl::tests::DescribedJsonTest
                 .rotation = quat::fromEuler(10.0f, 20.0f, 30.0f),
                 .tint = color{ 0.1f, 0.2f, 0.3f, 0.4f },
                 .shape = Shape::Square,
+                .title = "A \"quoted\" \\ caf\xC3\xA9\n",
                 .inner = Inner{ 3.0f, 4.0f }
             };
         }
@@ -154,7 +158,7 @@ namespace litl::tests::DescribedJsonTest
         Problems problems{};
         const auto json = writeDescribedJson(Everything{
             .enabled = true, .offset = -5, .count = 6u, .intensity = 0.95f, .size = vec2{ 1.0f, 2.5f }, .position = vec3{ 1.0f, 2.0f, 3.0f },
-            .plane = vec4{ 1.0f, 2.0f, 3.0f, 4.0f }, .rotation = quat{ 1.0f, 0.0f, 0.0f, 0.0f }, .tint = color{ 0.1f, 0.2f, 0.3f, 1.0f }, .shape = Shape::Square }, problems);
+            .plane = vec4{ 1.0f, 2.0f, 3.0f, 4.0f }, .rotation = quat{ 1.0f, 0.0f, 0.0f, 0.0f }, .tint = color{ 0.1f, 0.2f, 0.3f, 1.0f }, .shape = Shape::Square, .title = "Red Cube" }, problems);
 
         REQUIRE(problems.empty());
         REQUIRE(json == R"({
@@ -168,6 +172,7 @@ namespace litl::tests::DescribedJsonTest
    "rotation": [0, 0, 0, 1],
    "tint": [0.1, 0.2, 0.3, 1],
    "shape": "Square",
+   "title": "Red Cube",
    "inner": {
       "start": 1,
       "end": 2
@@ -305,6 +310,11 @@ namespace litl::tests::DescribedJsonTest
         requireSkipped("\"Square\"", "\"square\"", "shape", [&](Everything& e) { e.shape = defaults.shape; });
         requireSkipped("\"Square\"", "1", "shape", [&](Everything& e) { e.shape = defaults.shape; });
 
+        // Text
+        const std::string longest(ShortText::MaxLength, 'x');
+        requireSkipped("\"title\": \"A", "\"title\": \"" + longest + "A", "title", [&](Everything& e) { e.title = defaults.title; });
+        requireSkipped("\"title\": \"A", "\"title\": \"\\u0000A", "title", [&](Everything& e) { e.title = defaults.title; });
+
         // Nested, where the other field still has to be read
         requireSkipped("\"end\": 4", "\"end\": \"4\"", "inner.end", [&](Everything& e) { e.inner.end = defaults.inner.end; });
 
@@ -369,23 +379,25 @@ namespace litl::tests::DescribedJsonTest
         object.position = vec3{ 1.0f, -infinity, 2.0f };
         object.inner.end = infinity;
         object.shape = static_cast<Shape>(99u);
+        object.title = "caf\xE9";       // Not UTF-8. The file could not be read again if this was written.
 
         Problems problems{};
         const auto json = writeDescribedJson(object, problems);
 
-        REQUIRE(problems.size() == 4u);
+        REQUIRE(problems.size() == 5u);
         REQUIRE(problems[0].starts_with("'intensity'"));
         REQUIRE(problems[1].starts_with("'position'"));
         REQUIRE(problems[2].starts_with("'shape'"));
-        REQUIRE(problems[3].starts_with("'inner.end'"));
+        REQUIRE(problems[3].starts_with("'title'"));
+        REQUIRE(problems[4].starts_with("'inner.end'"));
         REQUIRE(!json.contains("null"));
         REQUIRE(!json.contains("intensity"));
 
-        // The rest is still there, and those four are now missing.
+        // The rest is still there, and those five are now missing.
         Everything read{};
         problems.clear();
         REQUIRE(readDescribedJson(read, json, problems));
-        REQUIRE(problems.size() == 4u);
+        REQUIRE(problems.size() == 5u);
         REQUIRE(read.inner.start == 3.0f);
         REQUIRE(read.count == object.count);
     } LITL_END_TEST_CASE
@@ -411,7 +423,7 @@ namespace litl::tests::DescribedJsonTest
         // An empty object is valid, but everything is missing.
         problems.clear();
         REQUIRE(readDescribedJson(read, "{}", problems));
-        REQUIRE(problems.size() == 11u);
+        REQUIRE(problems.size() == 12u);
         REQUIRE(read == Everything{});
     } LITL_END_TEST_CASE
 }

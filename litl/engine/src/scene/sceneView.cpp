@@ -58,6 +58,18 @@ namespace litl
         return m_pActiveScene->getChildren(entity);
     }
 
+    uint32_t SceneView::getChildren(Entity entity, std::vector<Entity>& children) const noexcept
+    {
+        LITL_ASSERT_MSG((m_pActiveScene != nullptr), "Attempting to use SceneView::getChildren on a null scene.", 0u);
+        return m_pActiveScene->getChildren(entity, children);
+    }
+
+    uint32_t SceneView::getRoots(std::vector<Entity>& roots) const noexcept
+    {
+        LITL_ASSERT_MSG((m_pActiveScene != nullptr), "Attempting to use SceneView::getRoots on a null scene.", 0u);
+        return m_pActiveScene->getRoots(roots);
+    }
+
     uint32_t SceneView::getGpuBufferIndex(Entity entity) const noexcept
     {
         LITL_ASSERT_MSG((m_pActiveScene != nullptr), "Attempting to use SceneView::getGpuBufferIndex on a null scene.", constants::uint32_null_index);

@@ -217,6 +217,21 @@ namespace litl
         return static_cast<uint32_t>(children.size() - startCount);
     }
 
+    uint32_t SceneGraph::getRoots(std::vector<Entity>& roots) const noexcept
+    {
+        const size_t startCount = roots.size();
+
+        for (uint32_t i = 0u; i < storageSize(); ++i)
+        {
+            if ((m_nodeOccupied[i] == NodeState::Present) && (m_nodeParent[i] == constants::uint32_null_index))
+            {
+                roots.push_back(m_nodeToEntity[i]);
+            }
+        }
+
+        return static_cast<uint32_t>(roots.size() - startCount);
+    }
+
     uint32_t SceneGraph::getGpuBufferIndex(Entity entity) const noexcept
     {
         if (isPresent(entity))
