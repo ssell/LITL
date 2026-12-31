@@ -91,6 +91,11 @@ namespace litl::samples
             camera->lookAt(vec3{ 0.0f, 0.6f, 0.0f }, vec3::up());
             camera->enableFeature(CameraFeatureFlagBits::Bloom);            // No TAA, so that images of the same scene are identical and can be compared.
 
+
+            camera->enableFeature(CameraFeatureFlagBits::Deferred);
+            camera->enableFeature(CameraFeatureFlagBits::Taa);
+            camera->enableFeature(CameraFeatureFlagBits::Ssao);
+
             sceneView.setMainCamera(cameraHandle);
         }
 

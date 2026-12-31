@@ -1,0 +1,90 @@
+#include "scenePanel.hpp"
+
+#include <imgui.h>
+
+#include "litl-engine/objects/objectPool.hpp"
+#include "litl-engine/render/renderManager.hpp"
+#include "litl-renderer/renderer.hpp"
+
+#include "uiRenderer.hpp"
+
+namespace litl::editor
+{
+    namespace
+    {
+        // Resizing waits for the GPU and replaces every texture of the camera, which is too slow to do for each frame of a drag.
+        constexpr float ResizeDelaySeconds = 0.15f;
+    }
+
+    void ScenePanel::setup(RenderManager& renderManager, ObjectPool& objectPool, uint32_t width, uint32_t height) noexcept
+    {
+        m_pRenderManager = &renderManager;
+        m_pObjectPool = &objectPool;
+        m_pRenderManager->setSceneSize(width, height);
+    }
+
+    void ScenePanel::draw(float dt) noexcept
+    {
+        m_wasActive = m_isActive;
+        m_isActive = false;
+        m_isHovered = false;
+
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2{ 0.0f, 0.0f });
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);          // Would cover the edge of the image
+        const bool isVisible = ImGui::Begin(Name, nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoCollapse);
+        ImGui::PopStyleVar(2);
+
+        const ImVec2 available = ImGui::GetContentRegionAvail();
+        const RenderTexture* sceneTexture = m_pObjectPool->getRenderTexture(m_pRenderManager->getSceneTextureHandle());
+        const Texture* texture = (sceneTexture != nullptr) ? m_pObjectPool->getTexture(sceneTexture->getColorTextureHandle()) : nullptr;
+
+        if (isVisible && (texture != nullptr) && (available.x >= 1.0f) && (available.y >= 1.0f))
+        {
+            const uint32_t width = static_cast<uint32_t>(available.x);
+            const uint32_t height = static_cast<uint32_t>(available.y);
+
+            updateSceneSize(width, height, dt);
+
+            const ImVec2 position = ImGui::GetCursorScreenPos();
+            const ImVec2 size{ static_cast<float>(width), static_cast<float>(height) };
+            const SwapChainDimensions sceneSize = m_pRenderManager->getSceneSize();
+
+            m_mouseArea = InputMouseArea{
+                .offset = vec2{ position.x, position.y },
+                .size = vec2{ size.x, size.y },
+                .scale = vec2{ static_cast<float>(sceneSize.width) / size.x, static_cast<float>(sceneSize.height) / size.y }
+            };
+
+            ImGui::GetWindowDrawList()->AddImage(toImGuiTextureId(texture->getTextureTableIndex()), position, ImVec2{ position.x + size.x, position.y + size.y });
+
+            // A button and not only the image, so that dragging on it neither moves the panel nor reaches the other panels.
+            ImGui::InvisibleButton("Image", size, ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle);
+            m_isHovered = ImGui::IsItemHovered();
+            m_isActive = ImGui::IsItemActive();
+        }
+
+        ImGui::End();
+    }
+
+    void ScenePanel::updateSceneSize(uint32_t width, uint32_t height, float dt) noexcept
+    {
+        const bool isFirst = (m_width == 0u);
+
+        if ((width != m_width) || (height != m_height))
+        {
+            m_width = width;
+            m_height = height;
+            m_unchangedSeconds = 0.0f;
+        }
+        else
+        {
+            m_unchangedSeconds += dt;
+        }
+
+        // Until then the image is stretched. Does nothing if the scene already has this size.
+        if (isFirst || (m_unchangedSeconds >= ResizeDelaySeconds))
+        {
+            m_pRenderManager->setSceneSize(width, height);
+        }
+    }
+}

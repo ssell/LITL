@@ -394,6 +394,81 @@ namespace litl::tests
     }
     LITL_END_TEST_CASE
 
+    LITL_TEST_CASE_METHOD(InputCaptureFixture, "the mouse is relative to its area", "[platform::input]")
+    {
+        startCapture();
+
+        // Shown at half its size
+        capture.mouseArea = InputMouseArea{ .offset = vec2{ 40.0f, 60.0f }, .size = vec2{ 200.0f, 100.0f }, .scale = vec2{ 2.0f, 2.0f } };
+
+        // The mouse did not move, only the area did.
+        captureFrame();
+        REQUIRE(input.getMousePosition().xy == vec2{ 120.0f, 80.0f });
+        REQUIRE(input.getMousePosition().xyDelta == vec2{ 0.0f, 0.0f });
+        REQUIRE(enters == 0u);
+        REQUIRE(exits == 0u);
+
+        backend.moveMouseTo(105.0f, 99.0f);
+        captureFrame();
+        REQUIRE(seenByUi.mouse.position.xy == vec2{ 105.0f, 99.0f });
+        REQUIRE(input.getMousePosition().xy == vec2{ 130.0f, 78.0f });
+        REQUIRE(input.getMousePosition().xyDelta == vec2{ 10.0f, -2.0f });
+
+        // The panel is moved
+        capture.mouseArea->offset = vec2{ 0.0f, 0.0f };
+        captureFrame();
+        REQUIRE(input.getMousePosition().xy == vec2{ 210.0f, 198.0f });
+        REQUIRE(input.getMousePosition().xyDelta == vec2{ 0.0f, 0.0f });
+    }
+    LITL_END_TEST_CASE
+
+    LITL_TEST_CASE_METHOD(InputCaptureFixture, "a mouse outside of its area has left the window", "[platform::input]")
+    {
+        startCapture();
+        capture.mouseArea = InputMouseArea{ .offset = vec2{ 50.0f, 50.0f }, .size = vec2{ 100.0f, 100.0f } };
+        captureFrame();
+
+        // Dragged out of the area and released there
+        backend.pressMouseButton(MouseButton::Left);
+        captureFrame();
+        backend.moveMouseTo(200.0f, 100.0f);
+        captureFrame();
+        REQUIRE(input.getMouseButtonHeld(MouseButton::Left));
+        REQUIRE_FALSE(input.getMouseInWindow());
+        REQUIRE(exits == 1u);
+
+        backend.releaseMouseButton(MouseButton::Left);
+        captureFrame();
+        requireButtonCounts(1u, 1u);
+        REQUIRE(buttonReleasesInWindow == 0u);
+        REQUIRE(exits == 1u);
+
+        // The left edge belongs to the area, and the right edge does not.
+        backend.moveMouseTo(50.0f, 100.0f);
+        captureFrame();
+        REQUIRE(input.getMouseInWindow());
+        REQUIRE(input.getMousePosition().xyDelta == vec2{ 0.0f, 0.0f });
+        REQUIRE(enters == 1u);
+
+        backend.moveMouseTo(150.0f, 100.0f);
+        captureFrame();
+        REQUIRE_FALSE(input.getMouseInWindow());
+        REQUIRE(exits == 2u);
+
+        // Captured while it is outside, and back inside afterwards
+        capture.mouse = true;
+        captureFrame();
+        REQUIRE(exits == 2u);
+
+        capture.mouse = false;
+        backend.moveMouseTo(100.0f, 100.0f);
+        captureFrame();
+        REQUIRE(input.getMouseInWindow());
+        REQUIRE(enters == 2u);
+        REQUIRE(input.getMousePosition().xyDelta == vec2{ 0.0f, 0.0f });
+    }
+    LITL_END_TEST_CASE
+
     LITL_TEST_CASE("input filter changes nothing without a capture", "[platform::input]")
     {
         // Every combination of the three bits of two keys, for each pair of following frames.

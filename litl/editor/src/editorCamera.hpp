@@ -32,7 +32,7 @@ namespace litl::editor
         /// Call once per frame, before any systems run.
         /// </summary>
         /// <param name="input">All input, as the camera is not part of the game.</param>
-        /// <param name="isMouseFree">Can the mouse be used, or is it over a panel?</param>
+        /// <param name="isMouseFree">Is the mouse over the scene?</param>
         void update(InputState const& input, bool isMouseFree, float dt) noexcept;
 
         /// <summary>

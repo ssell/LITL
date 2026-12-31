@@ -27,6 +27,7 @@ namespace litl
 
     struct CullingBucket;
     struct RendererConfiguration;
+    struct SwapChainDimensions;
 
     class RenderManager
     {
@@ -52,6 +53,27 @@ namespace litl
         /// At that point the swapchain image can be drawn to, and has to be loaded (LoadOperationType::Load) to keep what is below the overlay.
         /// </summary>
         LITL_API void setOverlayPass(PassBase* pass) noexcept;
+
+        /// <summary>
+        /// Draws the finished image into a texture of this size instead of into the window, and changes its size if there already is one.
+        /// The window is then left empty for the overlay pass, which can show the texture. Used by the editor.
+        ///
+        /// Must be called before the first frame, and can not be undone. Later calls change the size, for which the GPU has to become idle.
+        /// Only call it from the main thread, and before the frame is rendered.
+        /// </summary>
+        LITL_API void setSceneSize(uint32_t width, uint32_t height) noexcept;
+
+        /// <summary>
+        /// The size in pixels of the finished image. This is what the main camera and everything that is relative to the swapchain follows.
+        /// The same as the size of the swapchain, unless setSceneSize is used.
+        /// </summary>
+        [[nodiscard]] LITL_API SwapChainDimensions getSceneSize() const noexcept;
+
+        /// <summary>
+        /// The texture with the finished image, or an invalid handle if it is drawn into the window. See setSceneSize.
+        /// Its values are sRGB, but its format is not. So a shader that samples it gets sRGB values. The overlay pass can sample it without a barrier.
+        /// </summary>
+        [[nodiscard]] LITL_API RenderTextureHandle getSceneTextureHandle() const noexcept;
 
         /// <summary>
         /// Blocks until the GPU is idle.

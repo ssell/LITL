@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <format>
+#include <type_traits>
 
 #include <imgui.h>
 
@@ -36,14 +37,6 @@ namespace litl::editor
         constexpr uint32_t InitialIndexCount = 8192u;
 
         /// <summary>
-        /// An ImTextureID is what a shader needs to sample the texture: its slot in the global texture table, and the sampler.
-        /// </summary>
-        [[nodiscard]] ImTextureID toImTextureID(uint32_t textureTableIndex) noexcept
-        {
-            return packTextureSlotSamplerIndex(textureTableIndex, static_cast<uint32_t>(SamplerPredefines::LinearClampNoMip));
-        }
-
-        /// <summary>
         /// The clip rectangle in whole pixels, limited to the window. Returns false if nothing is left.
         /// </summary>
         [[nodiscard]] bool createScissorCommand(ImVec4 const& clipRect, ImVec2 const& origin, SwapChainDimensions const& swapchain, SetScissorCommand& command) noexcept
@@ -67,6 +60,13 @@ namespace litl::editor
 
             return true;
         }
+    }
+
+    uint64_t toImGuiTextureId(uint32_t textureTableIndex) noexcept
+    {
+        // What the shader needs to sample the texture: its slot in the table, and the sampler.
+        static_assert(std::is_same_v<ImTextureID, ImU64>);
+        return packTextureSlotSamplerIndex(textureTableIndex, static_cast<uint32_t>(SamplerPredefines::LinearClampNoMip));
     }
 
     void UiRenderer::setup(ServiceProvider& services, RenderManager& renderManager, ObjectPool& objectPool) noexcept
@@ -175,12 +175,12 @@ namespace litl::editor
 
         if ((texture != nullptr) && texture->setPixelBytes(pixels) && texture->apply(std::nullopt))
         {
-            source.SetTexID(toImTextureID(texture->getTextureTableIndex()));
+            source.SetTexID(toImGuiTextureId(texture->getTextureTableIndex()));
         }
         else
         {
             logError("Failed to create a ", source.Width, "x", source.Height, " texture for the UI.");
-            source.SetTexID(toImTextureID(static_cast<uint32_t>(TextureTableReservedIndices::Pink)));
+            source.SetTexID(toImGuiTextureId(static_cast<uint32_t>(TextureTableReservedIndices::Pink)));
         }
 
         source.SetStatus(ImTextureStatus_OK);

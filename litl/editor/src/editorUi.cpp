@@ -1,8 +1,10 @@
 #include "editorUi.hpp"
 
 #include <algorithm>
+#include <utility>
 
 #include <imgui.h>
+#include <imgui_internal.h>         // For DockBuilder, which has no public version
 
 #include "litl-core/services/serviceProvider.hpp"
 #include "litl-ecs/world.hpp"
@@ -12,6 +14,12 @@
 
 namespace litl::editor
 {
+    EditorUi::EditorUi(std::string layoutFile) noexcept
+        : m_layoutFile(std::move(layoutFile))
+    {
+
+    }
+
     void EditorUi::setup(ServiceProvider& services, RenderManager& renderManager, ObjectPool& objectPool) noexcept
     {
         IMGUI_CHECKVERSION();
@@ -23,11 +31,13 @@ namespace litl::editor
         m_pImGuiContext = ImGui::CreateContext();
 
         ImGuiIO& io = ImGui::GetIO();
-        io.IniFilename = nullptr;           // Otherwise ImGui writes a file with the window positions to the working directory
+        io.IniFilename = m_layoutFile.c_str();          // Read before the first frame, and written after changes
+        io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
         io.DisplaySize = ImVec2{ 1.0f, 1.0f };
 
         m_uiInput.setup(*m_pInput);
         m_uiRenderer.setup(services, renderManager, objectPool);
+        m_scenePanel.setup(renderManager, objectPool, m_pWindow->getFrameBufferWidth(), m_pWindow->getFrameBufferHeight());
         m_editorCamera.setup(services, objectPool);
         setGameRunning(false);
 
@@ -75,6 +85,9 @@ namespace litl::editor
         ImGui::NewFrame();
 
         drawMenuBar();
+        updateLayout();
+
+        m_scenePanel.draw(io.DeltaTime);
 
         if (m_showGpuTimings)
         {
@@ -87,7 +100,7 @@ namespace litl::editor
         }
 
         const bool wasFlying = m_editorCamera.isFlying();
-        m_editorCamera.update(input, !io.WantCaptureMouse, io.DeltaTime);
+        m_editorCamera.update(input, m_scenePanel.hasMouse(), io.DeltaTime);
 
         if (m_editorCamera.isFlying() && !wasFlying)
         {
@@ -98,7 +111,7 @@ namespace litl::editor
 
         m_uiRenderer.updateTextures();
 
-        InputCapture capture = m_uiInput.finishFrame(input);
+        InputCapture capture = m_uiInput.finishFrame(input, m_scenePanel);
 
         // The game does not get any input while it is paused. This includes the last frame before that, so that it still sees the release
         // of every key that is held. When it continues, a key that is still held is ignored until it is pressed again.
@@ -115,6 +128,33 @@ namespace litl::editor
     {
         m_isGameRunning = isRunning;
         m_pWorld->setEditMode(!isRunning);
+    }
+
+    void EditorUi::updateLayout() noexcept
+    {
+        const ImGuiID dockSpaceId = ImHashStr("LITL_EDITOR_DockSpace");
+        const ImGuiViewport* viewport = ImGui::GetMainViewport();
+
+        if (m_resetLayout || (ImGui::DockBuilderGetNode(dockSpaceId) == nullptr))
+        {
+            constexpr float sideWidth = 380.0f;
+
+            m_resetLayout = false;
+
+            ImGui::DockBuilderRemoveNode(dockSpaceId);
+            ImGui::DockBuilderAddNode(dockSpaceId, ImGuiDockNodeFlags_DockSpace);
+            ImGui::DockBuilderSetNodeSize(dockSpaceId, viewport->WorkSize);
+
+            ImGuiID sceneNode{ 0u };
+            const float sideRatio = std::clamp(sideWidth / (std::max)(viewport->WorkSize.x, 1.0f), 0.1f, 0.5f);
+            const ImGuiID sideNode = ImGui::DockBuilderSplitNode(dockSpaceId, ImGuiDir_Right, sideRatio, nullptr, &sceneNode);
+
+            ImGui::DockBuilderDockWindow(ScenePanel::Name, sceneNode);
+            ImGui::DockBuilderDockWindow(GpuTimingsPanel::Name, sideNode);
+            ImGui::DockBuilderFinish(dockSpaceId);
+        }
+
+        ImGui::DockSpaceOverViewport(dockSpaceId, viewport);
     }
 
     void EditorUi::drawMenuBar() noexcept
@@ -140,6 +180,14 @@ namespace litl::editor
             ImGui::MenuItem("GPU Timings", nullptr, &m_showGpuTimings);
             ImGui::Separator();
             ImGui::MenuItem("ImGui Demo", nullptr, &m_showImGuiDemo);
+            ImGui::Separator();
+
+            if (ImGui::MenuItem("Reset Layout"))
+            {
+                m_showGpuTimings = true;
+                m_resetLayout = true;
+            }
+
             ImGui::EndMenu();
         }
 

@@ -18,7 +18,7 @@
 namespace litl
 {
     class SceneManager;
-    class Renderer;
+    class RenderManager;
     class ObjectPool;
     class World;
 
@@ -34,7 +34,7 @@ namespace litl
     {
     public:
 
-        LITL_API Scene(SceneConfiguration const& config, Renderer const* renderer, ObjectPool* objectPool, World* world);
+        LITL_API Scene(SceneConfiguration const& config, RenderManager const* renderManager, ObjectPool* objectPool, World* world);
         LITL_API ~Scene();
 
         Scene(Scene const&) = delete;
@@ -244,7 +244,7 @@ namespace litl
 
         static void sortPartitionResults(std::vector<PartitionQueryResult>& results) noexcept;
 
-        Renderer const* m_pRenderer{ nullptr };
+        RenderManager const* m_pRenderManager{ nullptr };
         World* m_pWorld{ nullptr };
         SceneTransforms m_transforms;
         SceneGraph m_graph;

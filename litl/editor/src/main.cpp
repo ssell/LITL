@@ -17,14 +17,20 @@
 namespace
 {
     /// <summary>
-    /// The game modules are next to the editor, as each build of the editor can only use modules from the same build.
+    /// The path of a file in the folder of the editor.
     /// </summary>
-    [[nodiscard]] std::filesystem::path getModulePath(std::string const& moduleName)
+    [[nodiscard]] std::filesystem::path getPathNextToEditor(std::string const& fileName)
     {
         std::wstring editorPath(32768u, L'\0');       // the longest path that Windows allows
         editorPath.resize(GetModuleFileNameW(nullptr, editorPath.data(), static_cast<DWORD>(editorPath.size())));
 
-        return std::filesystem::path{ editorPath }.replace_filename(moduleName + ".dll");
+        return std::filesystem::path{ editorPath }.replace_filename(fileName);
+    }
+
+    [[nodiscard]] std::string toUtf8(std::filesystem::path const& path)
+    {
+        const std::u8string text = path.u8string();
+        return std::string{ text.begin(), text.end() };
     }
 }
 
@@ -43,7 +49,8 @@ int main(int argc, char** argv)
     litl::GameModule gameModule{};
     std::string error{};
 
-    if (!litl::loadProject(argv[1], project, error) || !litl::loadGameModule(getModulePath(project.moduleName), gameModule, error))
+    // The game modules are next to the editor, as each build of the editor can only use modules from the same build.
+    if (!litl::loadProject(argv[1], project, error) || !litl::loadGameModule(getPathNextToEditor(project.moduleName + ".dll"), gameModule, error))
     {
         std::fprintf(stderr, "%s\n", error.c_str());
         return 1;
@@ -53,7 +60,7 @@ int main(int argc, char** argv)
     gameModule.config.assets.projectFolder = project.assetFolder;
 
     // Todo (v0.6 step 4e): stop calling the bootstrap function, once the entities come from a scene file.
-    litl::editor::EditorUi editorUi{};          // Before the engine, as it has to outlive it
+    litl::editor::EditorUi editorUi{ toUtf8(getPathNextToEditor("litl-editor.ini")) };          // Before the engine, as it has to outlive it
     litl::Engine engine{};
     engine.setup(gameModule);
     engine.getServices()->get<litl::RenderManager>()->setOverlayPass(&editorUi);

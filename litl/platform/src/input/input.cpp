@@ -75,15 +75,13 @@ namespace litl
         }
 
         // Hide what is used by the UI. This comes before anything else, so that nothing can see the input that was captured.
-        const bool wasMouseCaptured = m_filter.isMouseCaptured();
         m_filter.apply(m_currFrameState, m_captureFunc ? m_captureFunc(m_currFrameState) : InputCapture{});
-        const bool mouseReturned = wasMouseCaptured && !m_filter.isMouseCaptured();
 
         // We can get a mouse jump from three causes:
         // 1. Entering the window either the first time or from a different position that we left it
         // 2. Switching to a virtual cursor position when cursor mode is first set to CursorMode::Disabled. We filter out any cursor mode changes to be safe.
-        // 3. The mouse is no longer captured, and has moved since.
-        if (!mouseReturned && !m_currFrameState.mouse.position.enteredWindow && !(m_lastFrameState.mouse.mode != m_currFrameState.mouse.mode))
+        // 3. The mouse is no longer captured and has moved since, or the area of the game within the window has changed.
+        if (!m_filter.hasMouseJumped() && !m_currFrameState.mouse.position.enteredWindow && !(m_lastFrameState.mouse.mode != m_currFrameState.mouse.mode))
         {
             m_currFrameState.mouse.position.xyDelta = m_currFrameState.mouse.position.xy - m_lastFrameState.mouse.position.xy;
         }

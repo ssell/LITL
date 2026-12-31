@@ -38,7 +38,7 @@ namespace litl
             uint32_t bloomTextureIndex{ 0u };
             float bloomIntensity{ 0.0f };           // 0 = off, bloomTextureIndex is not used
 
-            [[nodiscard]] static CompositePushConstants create(RenderView const& renderView, Texture* color, Texture* depth, Texture const* bloom, bool convertSRGB, vec2 swapchainSize) noexcept
+            [[nodiscard]] static CompositePushConstants create(RenderView const& renderView, Texture* color, Texture* depth, Texture const* bloom, bool convertSRGB, vec2 sceneSize) noexcept
             {
                 CompositePushConstants pushConstants{};
 
@@ -67,7 +67,7 @@ namespace litl
                 if (renderView.debugView == DebugView::None)        // Debug views show plain values
                 {
                     // The aspect ratio of what is seen on screen, which is not that of the render texture if the camera has its own viewport.
-                    const vec2 screenSize{ swapchainSize.x() * renderView.view.viewport.extents.x(), swapchainSize.y() * renderView.view.viewport.extents.y() };
+                    const vec2 screenSize{ sceneSize.x() * renderView.view.viewport.extents.x(), sceneSize.y() * renderView.view.viewport.extents.y() };
 
                     pushConstants.tonemapper = static_cast<uint32_t>(renderView.toneMapper);
                     pushConstants.vignetteIntensity = renderView.vignette.intensity;
@@ -107,12 +107,6 @@ namespace litl
         if (!m_shaderAssetHandle.isValid())
         {
             logError("CompositePass could not find the shader asset 'litl/shaders/composite'. Nothing will be drawn to the window. Is the LITL assets directory copied next to the executable?");
-        }
-
-        if (!dataFormatIsSRGB(renderManager.getRenderer()->getSwapchainImageFormat()))
-        {
-            // Swapchain is not a _SRGB format, so we will need to manually convert in the shader.
-            m_requireManualSRGB = true;
         }
     }
 
@@ -154,14 +148,15 @@ namespace litl
         }
 
         // ---------------------------------------------------------------------------------
-        // Barrier on swapchain and then draw each view's source RT onto it
+        // Barrier on the swapchain (or scene texture) and then draw each view's source RT onto it
 
-        if (beginSwapchainRender(context))
+        if (beginOutputRender(context))
         {
             if (ensurePipelineExists())
             {
-                const auto swapchain = m_pRenderer->getSwapchainDimensions();
-                const vec2 swapchainSize{ static_cast<float>(swapchain.width), static_cast<float>(swapchain.height) };
+                const auto sceneDimensions = m_pRenderManager->getSceneSize();
+                const vec2 sceneSize{ static_cast<float>(sceneDimensions.width), static_cast<float>(sceneDimensions.height) };
+                const bool convertSRGB = !dataFormatIsSRGB(getOutputFormat());       // Otherwise writing to it already converts
 
                 for (uint32_t i = 0u; i < static_cast<uint32_t>(context.renderViews.size()); ++i)
                 {
@@ -178,8 +173,8 @@ namespace litl
                         renderViewSources.color,
                         renderViewSources.depth,
                         getBloomTexture(renderView, *m_pObjectPool),
-                        m_requireManualSRGB,
-                        swapchainSize);
+                        convertSRGB,
+                        sceneSize);
 
                     m_pRenderer->cmdSetViewportAndScissor(context.commandBufferHandle, createSetViewportAndScissorCommand(renderView, true));
                     m_pRenderer->cmdBindGraphicsPipeline(context.commandBufferHandle, m_graphicsPipelineHandle);
@@ -192,7 +187,14 @@ namespace litl
         }
     }
 
-    bool CompositePass::beginSwapchainRender(RenderPassContext const& context) noexcept
+    DataFormat CompositePass::getOutputFormat() const noexcept
+    {
+        const RenderTexture* sceneTexture = m_pObjectPool->getRenderTexture(m_pRenderManager->getSceneTextureHandle());
+
+        return (sceneTexture != nullptr) ? sceneTexture->getDescriptor().colorFormat : m_pRenderer->getSwapchainImageFormat();
+    }
+
+    bool CompositePass::beginOutputRender(RenderPassContext const& context) noexcept
     {
         constexpr RenderTargetOptions renderTargetOptions{
             .colorLoadOp = LoadOperationType::Clear,
@@ -201,15 +203,15 @@ namespace litl
             .hasDepthAttachment = false
         };
 
-        constexpr RenderView swapchainRenderView{
+        const RenderView outputRenderView{
             .view = ResolvedView {
                 .colorEnabled = true,
                 .depthEnabled = false
             },
-            .renderTexture = nullptr
+            .renderTexture = m_pObjectPool->getRenderTexture(m_pRenderManager->getSceneTextureHandle())        // Null for the swapchain
         };
 
-        return barrierAndBeginRender(context, swapchainRenderView, renderTargetOptions);
+        return barrierAndBeginRender(context, outputRenderView, renderTargetOptions);
     }
 
     bool CompositePass::ensurePipelineExists() noexcept
@@ -248,7 +250,7 @@ namespace litl
                 .entryPoint = "fragmentMain"
             },
             .renderTargets = RenderTargetFormats{
-                .colorAttachments = { m_pRenderer->getSwapchainImageFormat() },
+                .colorAttachments = { getOutputFormat() },
                 .colorAttachmentCount = 1u
             },                                          // no depth targets when drawing to the swapchain
             .vertexInput = {},                          // no vertex bindings or attributes for a full-screen triangle

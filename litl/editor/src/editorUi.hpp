@@ -2,11 +2,13 @@
 #define LITL_EDITOR_EDITOR_UI_H__
 
 #include <chrono>
+#include <string>
 
 #include "litl-engine/render/passes/passBase.hpp"
 
 #include "editorCamera.hpp"
 #include "gpuTimingsPanel.hpp"
+#include "scenePanel.hpp"
 #include "uiInput.hpp"
 #include "uiRenderer.hpp"
 
@@ -31,6 +33,9 @@ namespace litl::editor
     {
     public:
 
+        /// <param name="layoutFile">Where to keep the arrangement of the panels between runs. UTF-8.</param>
+        explicit EditorUi(std::string layoutFile) noexcept;
+
         void setup(ServiceProvider& services, RenderManager& renderManager, ObjectPool& objectPool) noexcept override;
         void destroy() noexcept override;
         void process(RenderPassContext const& context) noexcept override;
@@ -45,6 +50,11 @@ namespace litl::editor
         void drawMenuBar() noexcept;
 
         /// <summary>
+        /// Lets panels be attached to the sides of the window and to each other, and arranges them if there is no saved layout.
+        /// </summary>
+        void updateLayout() noexcept;
+
+        /// <summary>
         /// Starts or pauses the game, from the next frame on. Pausing does not undo what the game has changed.
         /// </summary>
         void setGameRunning(bool isRunning) noexcept;
@@ -57,7 +67,10 @@ namespace litl::editor
         UiInput m_uiInput{};
         UiRenderer m_uiRenderer{};
         EditorCamera m_editorCamera{};
+        ScenePanel m_scenePanel{};
         GpuTimingsPanel m_gpuTimingsPanel{};
+        std::string m_layoutFile;               // ImGui expects a pointer that stays valid
+        bool m_resetLayout{ false };
         bool m_isGameRunning{ false };
         bool m_showGpuTimings{ true };
         bool m_showImGuiDemo{ false };

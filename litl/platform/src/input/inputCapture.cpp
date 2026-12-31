@@ -28,7 +28,7 @@ namespace litl
         visibleDown = down;
     }
 
-    void InputFilter::apply(InputState& state, InputCapture capture) noexcept
+    void InputFilter::apply(InputState& state, InputCapture const& capture) noexcept
     {
         m_keys.apply(state.keyboard.pressed, state.keyboard.down, state.keyboard.released, capture.keyboard);
         m_mouseButtons.apply(state.mouse.pressed, state.mouse.down, state.mouse.released, capture.mouse);
@@ -39,6 +39,7 @@ namespace litl
         }
 
         MousePosition& position = state.mouse.position;
+        m_mouseJumped = !capture.mouse && (m_mouseCaptured || (capture.mouseArea != m_mouseArea));
 
         if (capture.mouse)
         {
@@ -48,6 +49,18 @@ namespace litl
             position.inWindow = false;
             state.mouse.scroll.setZero();
         }
+        else if (capture.mouseArea.has_value())
+        {
+            const vec2 areaPosition = position.xy - capture.mouseArea->offset;
+            const bool inArea =
+                (areaPosition.x() >= 0.0f) && (areaPosition.x() < capture.mouseArea->size.x()) &&
+                (areaPosition.y() >= 0.0f) && (areaPosition.y() < capture.mouseArea->size.y());
+
+            position.xy = vec2{ areaPosition.x() * capture.mouseArea->scale.x(), areaPosition.y() * capture.mouseArea->scale.y() };
+            position.inWindow = position.inWindow && inArea;
+            position.enteredWindow = position.inWindow && !m_visibleMouseInWindow;
+            position.exitedWindow = !position.inWindow && m_visibleMouseInWindow;
+        }
         else if (m_mouseCaptured)
         {
             // It already left the window when the capture started.
@@ -56,12 +69,13 @@ namespace litl
         }
 
         m_mouseCaptured = capture.mouse;
+        m_mouseArea = capture.mouseArea;
         m_visibleMousePosition = position.xy;
         m_visibleMouseInWindow = position.inWindow;
     }
 
-    bool InputFilter::isMouseCaptured() const noexcept
+    bool InputFilter::hasMouseJumped() const noexcept
     {
-        return m_mouseCaptured;
+        return m_mouseJumped;
     }
 }

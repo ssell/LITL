@@ -6,8 +6,9 @@
 # ------------------------------------------------------------------------------------------
 
 # Dear ImGui. Only the editor uses it, and neither the engine nor the games do.
+# From the docking branch, which gets the same releases. Without it, panels can not be attached to each other.
 # It has no CMake files of its own. Its backends are not used, as the editor draws and handles input through the engine.
-FetchContent_Declare(imgui GIT_REPOSITORY https://github.com/ocornut/imgui.git GIT_TAG v1.93.1 GIT_SHALLOW TRUE)
+FetchContent_Declare(imgui GIT_REPOSITORY https://github.com/ocornut/imgui.git GIT_TAG v1.93.1-docking GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(imgui)
 
 add_library(imgui STATIC
@@ -28,6 +29,7 @@ add_executable(litl-editor
 	"src/editorUi.cpp"
 	"src/gpuTimingsPanel.cpp"
 	"src/main.cpp"
+	"src/scenePanel.cpp"
 	"src/uiInput.cpp"
 	"src/uiRenderer.cpp"
 )

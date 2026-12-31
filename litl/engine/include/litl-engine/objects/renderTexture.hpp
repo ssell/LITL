@@ -19,7 +19,7 @@ namespace litl
     enum class RenderTextureSizePolicy : uint8_t
     {
         Fixed = 0u,
-        SwapchainRelative = 1u
+        SwapchainRelative = 1u          // Relative to the scene texture instead, if there is one. See RenderManager::setSceneSize
     };
 
     struct RenderTextureResourceDescriptor

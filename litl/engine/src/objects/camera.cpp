@@ -154,6 +154,7 @@ namespace litl
         if (!isZero(viewport.y()))
         {
             m_descriptor.perspective.aspectRatio = (m_viewportSize.x() / m_viewportSize.y());
+            recalculateTanHalfFov();            // The horizontal one depends on the aspect ratio, and shadows are fitted to it
             rebuildProjectionMatrix();
         }
     }

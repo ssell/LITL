@@ -15,7 +15,7 @@ namespace litl::editor
         ImGui::SetNextWindowSize(ImVec2{ 380.0f, 340.0f }, ImGuiCond_FirstUseEver);
 
         // End is always called, also if Begin returns false because the panel is collapsed.
-        if (ImGui::Begin("GPU Timings", &isOpen))
+        if (ImGui::Begin(Name, &isOpen))
         {
             const auto averages = m_averager.getAverages();
 

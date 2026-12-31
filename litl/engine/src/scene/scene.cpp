@@ -7,11 +7,12 @@
 #include "litl-engine/ecs/components/bounds.hpp"
 #include "litl-engine/objects/objectPool.hpp"
 #include "litl-engine/objects/camera.hpp"
+#include "litl-engine/render/renderManager.hpp"
 #include "litl-renderer/renderer.hpp"
 
 namespace litl
 {
-    Scene::Scene(SceneConfiguration const& config, Renderer const* renderer, ObjectPool* objectPool, World* world)
+    Scene::Scene(SceneConfiguration const& config, RenderManager const* renderManager, ObjectPool* objectPool, World* world)
     {
         switch (config.partition)
         {
@@ -27,7 +28,7 @@ namespace litl
             LITL_ASSERT_MSG(false, "Unsupported Scene Partition strategy.", );
         }
 
-        m_pRenderer = renderer;
+        m_pRenderManager = renderManager;
         m_pWorld = world;
         m_transforms.reserve(1024u);
         m_cameras.setup(objectPool);
@@ -208,7 +209,7 @@ namespace litl
                 if (camera->isMainCamera())
                 {
                     // Set the aspect ratio to match the render target.
-                    const auto viewport = m_pRenderer->getSwapchainDimensions();
+                    const auto viewport = m_pRenderManager->getSceneSize();
                     camera->setViewportSize(vec2{ static_cast<float>(viewport.width), static_cast<float>(viewport.height) });
                 }
                 else

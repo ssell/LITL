@@ -23,13 +23,13 @@ namespace litl
 
     private:
 
-        [[nodiscard]] bool beginSwapchainRender(RenderPassContext const& context) noexcept;
+        [[nodiscard]] bool beginOutputRender(RenderPassContext const& context) noexcept;
+        [[nodiscard]] DataFormat getOutputFormat() const noexcept;
         [[nodiscard]] bool ensurePipelineExists() noexcept;
 
         AssetManager* m_pAssetManager{ nullptr };
         ShaderAssetHandle m_shaderAssetHandle{};
         GraphicsPipelineHandle m_graphicsPipelineHandle{};
-        bool m_requireManualSRGB{ false };
     };
 }
 

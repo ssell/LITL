@@ -163,6 +163,8 @@ namespace litl
         Renderer* renderer{ nullptr };
         std::array<std::unique_ptr<PassBase>, static_cast<uint32_t>(PassType::Count)> passes;
         PassBase* overlayPass{ nullptr };               // Not owned. See RenderManager::setOverlayPass
+        RenderTextureHandle sceneTexture{};             // Invalid if the finished image is drawn into the window. See RenderManager::setSceneSize
+        bool hasRendered{ false };
         FrameData frameData{};
         PassData passData{};
         InstanceData instanceData{};
@@ -170,6 +172,7 @@ namespace litl
         RenderPushConstants pushConstants{};
         RenderAttachmentFormats sceneAttachmentFormats{};
         ResourceStateTracker resourceStateTracker{};
+        std::vector<PipelineBarrierCommand> sceneBarrierScratch;
         CameraTargetRegistry cameraTargets{};
         GpuTimingLog gpuTimingLog{};
         PostProcessSettings defaultPostProcess{};       // For cameras without their own
@@ -377,6 +380,121 @@ namespace litl
             renderer->cmdEndGpuScope(context.commandBufferHandle);
         }
 
+        [[nodiscard]] SwapChainDimensions getSceneSize() const noexcept
+        {
+            const RenderTexture* texture = objectPool->getRenderTexture(sceneTexture);
+
+            return (texture != nullptr) ? SwapChainDimensions{ .width = texture->getWidth(), .height = texture->getHeight() } : renderer->getSwapchainDimensions();
+        }
+
+        void setSceneSize(uint32_t width, uint32_t height) noexcept
+        {
+            width = clamp(width, 1u, RenderTexture::MaxDimensions);
+            height = clamp(height, 1u, RenderTexture::MaxDimensions);
+
+            if (!sceneTexture.isValid())
+            {
+                LITL_ASSERT_MSG(!hasRendered, "The first call to setSceneSize has to be before the first frame.", );
+
+                sceneTexture = objectPool->createRenderTexture(RenderTextureDescriptor{
+                    .objectInfo = ObjectDescriptor{ .name = "LITL_INTERNAL_RenderTexture_Scene" },
+                    .sizePolicy = RenderTextureSizePolicy::Fixed,
+                    .fixedWidth = width,
+                    .fixedHeight = height,
+                    .colorFormat = DataFormat::RGBA8_UNorm
+                });
+
+                if (!sceneTexture.isValid())
+                {
+                    logError("Failed to create the scene texture. The scene is drawn into the window instead.");
+                }
+
+                return;
+            }
+
+            const SwapChainDimensions current = getSceneSize();
+
+            if ((width == current.width) && (height == current.height))
+            {
+                return;
+            }
+
+            halt();         // The previous frame may still use the textures that are replaced
+
+            if (!objectPool->getRenderTexture(sceneTexture)->resize(width, height))
+            {
+                logWarning("Failed to resize the scene texture to ", width, "x", height, ".");
+                return;
+            }
+
+            resizeSwapchainRelativeTextures(width, height);
+        }
+
+        void resizeSwapchainRelativeTextures(uint32_t width, uint32_t height) noexcept
+        {
+            std::vector<RenderTextureHandle> allRenderTextureHandles;
+            objectPool->getAllRenderTextureHandles(allRenderTextureHandles);
+
+            for (const auto& rtHandle : allRenderTextureHandles)
+            {
+                RenderTexture* rt = objectPool->getRenderTexture(rtHandle);
+
+                if ((rt != nullptr) && (rt->getSizePolicy() == RenderTextureSizePolicy::SwapchainRelative))
+                {
+                    if (!rt->resize({}, width, height))
+                    {
+                        logWarning("RenderManager failed to resize render texture '", rt->getDescriptor().objectInfo.name, "' to follow the size of the scene.");
+                    }
+                }
+            }
+        }
+
+        [[nodiscard]] TextureResourceHandle getSceneTextureResource() const noexcept
+        {
+            const RenderTexture* renderTexture = objectPool->getRenderTexture(sceneTexture);
+            const Texture* texture = (renderTexture != nullptr) ? objectPool->getTexture(renderTexture->getColorTextureHandle()) : nullptr;
+
+            return (texture != nullptr) ? texture->getTextureResourceHandle() : TextureResourceHandle{};
+        }
+
+        void requireSceneTexture(CommandBufferHandle commandBuffer, PassResourceAccess access, bool discard) noexcept
+        {
+            const PassResourceUse use{ .texture = getSceneTextureResource(), .access = access, .discard = discard };
+
+            sceneBarrierScratch.clear();
+            resourceStateTracker.require(PipelineBindType::Graphics, { &use, 1u }, sceneBarrierScratch);
+
+            if (!sceneBarrierScratch.empty())
+            {
+                renderer->cmdPipelineBarriers(commandBuffer, sceneBarrierScratch);
+            }
+        }
+
+        void clearSwapchain(CommandBufferHandle commandBuffer) noexcept
+        {
+            renderer->cmdPipelineBarrier(commandBuffer, PipelineBarrierUndefinedToColor);
+
+            if (renderer->cmdBeginRender(commandBuffer, BeginRenderCommand{ .colorAttachments = { ColorAttachmentDescriptor { .loadOp = LoadOperationType::Clear } } }))
+            {
+                renderer->cmdEndRender(commandBuffer);
+            }
+        }
+
+        void clearSceneTexture(CommandBufferHandle commandBuffer) noexcept
+        {
+            requireSceneTexture(commandBuffer, PassResourceAccess::ColorAttachment, true);
+
+            const BeginRenderCommand command{
+                .colorAttachmentType = RenderAttachmentType::Supplied,
+                .colorAttachments = { ColorAttachmentDescriptor{ .colorTexture = getSceneTextureResource(), .loadOp = LoadOperationType::Clear } }
+            };
+
+            if (renderer->cmdBeginRender(commandBuffer, command))
+            {
+                renderer->cmdEndRender(commandBuffer);
+            }
+        }
+
         /// <summary>
         /// Runs the overlay pass, if there is one. The swapchain image must be in the color layout.
         /// </summary>
@@ -474,6 +592,8 @@ namespace litl
                 return;
             }
 
+            hasRendered = true;
+
             const auto frameData = renderer->getFrameData();
             auto frameCommandBuffer = renderer->cmdBeginFrame();
 
@@ -516,12 +636,14 @@ namespace litl
             else
             {
                 // No active views. Just perform a screen clear.
-                renderer->cmdPipelineBarrier(frameCommandBuffer, PipelineBarrierUndefinedToColor);
-                
-                if (renderer->cmdBeginRender(frameCommandBuffer, BeginRenderCommand{ .colorAttachments = { ColorAttachmentDescriptor { .loadOp = LoadOperationType::Clear } } }))
-                {
-                    renderer->cmdEndRender(frameCommandBuffer);
-                }
+                sceneTexture.isValid() ? clearSceneTexture(frameCommandBuffer) : clearSwapchain(frameCommandBuffer);
+            }
+
+            if (sceneTexture.isValid())
+            {
+                // Nothing was drawn into the window yet. The overlay pass does that, and can sample the scene.
+                requireSceneTexture(frameCommandBuffer, PassResourceAccess::Sampled, false);
+                clearSwapchain(frameCommandBuffer);
             }
 
             processOverlayPass(frameCommandBuffer);
@@ -679,7 +801,8 @@ namespace litl
 
         WindowCallbackResult onWindowResized(ServiceProvider& services, Window const& window) noexcept
         {
-            if (window.isMinimized())
+            // With a scene texture, everything follows its size and not that of the window.
+            if (window.isMinimized() || sceneTexture.isValid())
             {
                 return WindowCallbackResult::Continue;
             }
@@ -687,22 +810,7 @@ namespace litl
             // The callback is invoked at a CPU sync point, but need to ensure the GPU is not working on any affected render textures.
             halt();
 
-            // Update ALL render textures whose size is tied to the swapchain.
-            std::vector<RenderTextureHandle> allRenderTextureHandles;
-            objectPool->getAllRenderTextureHandles(allRenderTextureHandles);
-
-            for (const auto& rtHandle : allRenderTextureHandles)
-            {
-                RenderTexture* rt = objectPool->getRenderTexture(rtHandle);
-
-                if ((rt != nullptr) && (rt->getSizePolicy() == RenderTextureSizePolicy::SwapchainRelative))
-                {
-                    if (!rt->resize({}, window.getFrameBufferWidth(), window.getFrameBufferHeight()))
-                    {
-                        logWarning("RenderManager failed to resize render texture '", rt->getDescriptor().objectInfo.name, "' following window resize.");
-                    }
-                }
-            }
+            resizeSwapchainRelativeTextures(window.getFrameBufferWidth(), window.getFrameBufferHeight());
 
             return WindowCallbackResult::Continue;
         }
@@ -1091,10 +1199,10 @@ namespace litl
         [[nodiscard]] vec2 resolveViewportSize(Camera const& camera) const noexcept
         {
             const RenderTexture* renderTexture = objectPool->getRenderTexture(camera.getRenderTextureHandle());
-            const auto swapchain = renderer->getSwapchainDimensions();
+            const auto sceneSize = getSceneSize();
 
-            const uint32_t width = (renderTexture != nullptr) ? renderTexture->getWidth() : swapchain.width;
-            const uint32_t height = (renderTexture != nullptr) ? renderTexture->getHeight() : swapchain.height;
+            const uint32_t width = (renderTexture != nullptr) ? renderTexture->getWidth() : sceneSize.width;
+            const uint32_t height = (renderTexture != nullptr) ? renderTexture->getHeight() : sceneSize.height;
 
             return vec2(static_cast<float>(max(width, 1u)), static_cast<float>(max(height, 1u)));
         }
@@ -1142,6 +1250,21 @@ namespace litl
         LITL_ASSERT_MSG(((pass == nullptr) || (m_pImpl->overlayPass == nullptr)), "There already is an overlay pass.", );
 
         m_pImpl->overlayPass = pass;
+    }
+
+    void RenderManager::setSceneSize(uint32_t width, uint32_t height) noexcept
+    {
+        m_pImpl->setSceneSize(width, height);
+    }
+
+    SwapChainDimensions RenderManager::getSceneSize() const noexcept
+    {
+        return m_pImpl->getSceneSize();
+    }
+
+    RenderTextureHandle RenderManager::getSceneTextureHandle() const noexcept
+    {
+        return m_pImpl->sceneTexture;
     }
 
     void RenderManager::halt() noexcept

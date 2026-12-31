@@ -25,6 +25,11 @@ namespace litl
 namespace litl::editor
 {
     /// <summary>
+    /// The ImTextureID of a texture in the global texture table. Its values are expected to be sRGB. See Texture::getTextureTableIndex.
+    /// </summary>
+    [[nodiscard]] uint64_t toImGuiTextureId(uint32_t textureTableIndex) noexcept;
+
+    /// <summary>
     /// Draws the output of ImGui onto the swapchain with the renderer of the engine.
     /// </summary>
     class UiRenderer final

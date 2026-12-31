@@ -26,7 +26,7 @@ Used for `.gltf` and `.glb` support.
 
 ## Dear ImGui
 
-Used for the UI of the editor. Neither the engine nor the games use it.
+Used for the UI of the editor. Neither the engine nor the games use it. The version is from its docking branch.
 
 * License: MIT
 * Source: https://github.com/ocornut/imgui

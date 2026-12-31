@@ -72,7 +72,7 @@ namespace litl
 
     void SceneManager::createScene(SceneConfiguration const& config) noexcept
     {
-        m_impl->scenes.push_back(std::make_shared<Scene>(config, m_impl->renderManager->getRenderer(), m_impl->objectPool.get(), m_impl->world.get()));
+        m_impl->scenes.push_back(std::make_shared<Scene>(config, m_impl->renderManager.get(), m_impl->objectPool.get(), m_impl->world.get()));
 
         // If this is the first scene, automatically set it as the active scene.
         if (m_impl->activeIndex == constants::uint32_null_index)

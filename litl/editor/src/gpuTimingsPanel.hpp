@@ -12,6 +12,8 @@ namespace litl::editor
     {
     public:
 
+        static constexpr const char* Name = "GPU Timings";
+
         /// <summary>
         /// Call once per frame, also while the panel is closed. It then has something to show as soon as it is opened.
         /// </summary>
