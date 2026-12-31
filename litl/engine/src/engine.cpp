@@ -16,6 +16,7 @@
 #include "litl-engine/assets/assetManager.hpp"
 #include "litl-engine/objects/objectPool.hpp"
 #include "litl-engine/objects/material/materialManager.hpp"
+#include "litl-engine/cameras/cameraManager.hpp"
 #include "litl-engine/scene/sceneManager.hpp"
 #include "litl-engine/tasks/taskManager.hpp"
 #include "litl-engine/engineCallbacks.hpp"
@@ -67,6 +68,7 @@ namespace litl
         std::shared_ptr<MaterialManager> pSharedMaterialManager{ nullptr };
         std::shared_ptr<AssetManager> pSharedAssetManager{ nullptr };
         std::shared_ptr<SceneManager> pSharedSceneManager{ nullptr };
+        std::shared_ptr<CameraManager> pSharedCameraManager{ nullptr };
         std::shared_ptr<LightManager> pSharedLightManager{ nullptr };
         std::shared_ptr<ShadowManager> pSharedShadowManager{ nullptr };
         
@@ -163,6 +165,7 @@ namespace litl
         m_pImpl->pSharedMaterialManager = m_pImpl->pServiceProvider->get<MaterialManager>();
         m_pImpl->pSharedAssetManager = m_pImpl->pServiceProvider->get<AssetManager>();
         m_pImpl->pSharedSceneManager = m_pImpl->pServiceProvider->get<SceneManager>();
+        m_pImpl->pSharedCameraManager = m_pImpl->pServiceProvider->get<CameraManager>();
         m_pImpl->pSharedRenderManager = m_pImpl->pServiceProvider->get<RenderManager>();
         m_pImpl->pSharedLightManager = m_pImpl->pServiceProvider->get<LightManager>();
         m_pImpl->pSharedShadowManager = m_pImpl->pServiceProvider->get<ShadowManager>();
@@ -175,6 +178,7 @@ namespace litl
         m_pImpl->pSharedMaterialManager->setup({}, *m_pImpl->pServiceProvider);
         m_pImpl->pSharedAssetManager->setup({}, *m_pImpl->pServiceProvider);
         m_pImpl->pSharedSceneManager->setup({}, (*m_pImpl->pServiceProvider));
+        m_pImpl->pSharedCameraManager->setup({}, (*m_pImpl->pServiceProvider));
         m_pImpl->pSharedLightManager->setup({}, (*m_pImpl->pServiceProvider));
         m_pImpl->pSharedShadowManager->setup({}, (*m_pImpl->pServiceProvider));
         m_pImpl->pSharedFrameLimiter->setTargetFps(static_cast<float>(m_pImpl->pSharedConfig->engine.framesPerSecond));

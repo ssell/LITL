@@ -277,6 +277,11 @@ namespace litl
             FrameData frame{};
 
             /// <summary>
+            /// Are we between beginRender and endRender of a frame?
+            /// </summary>
+            bool isRecording{ false };
+
+            /// <summary>
             /// Indexed by FrameInfo::frameInFlight
             /// </summary>
             std::vector<PerFrameSyncInfo> frameSyncInfo;
@@ -317,6 +322,12 @@ namespace litl
             [[nodiscard]] PerFrameSyncInfo& getCurrFrameSyncInfo() noexcept;
             [[nodiscard]] PerFrameSyncInfo& getPrevFrameSyncInfo() noexcept;
             [[nodiscard]] PerImageSyncInfo& getCurrImageSyncInfo() noexcept;
+
+            /// <summary>
+            /// The queue for resources that are no longer needed, but that the GPU can still be using.
+            /// It is processed after the last frame that can have used them is done.
+            /// </summary>
+            [[nodiscard]] DestructionQueue& getDestructionQueue() noexcept;
             [[nodiscard]] TextureResourceHandle getCurrFrameDepthTexture() noexcept;
             [[nodiscard]] TextureResourceHandle getPrevFrameDepthTexture() noexcept;
         };

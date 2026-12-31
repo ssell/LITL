@@ -3,6 +3,8 @@
 #include "litl-engine/engineCallbacks.hpp"
 #include "litl-engine/frameLimiter.hpp"
 #include "litl-engine/assets/assetManager.hpp"
+#include "litl-engine/cameras/cameraManager.hpp"
+#include "litl-engine/cameras/cameraSettingsSystem.hpp"
 #include "litl-engine/objects/objectPool.hpp"
 #include "litl-engine/objects/material/materialManager.hpp"
 #include "litl-engine/render/renderManager.hpp"
@@ -40,6 +42,7 @@ namespace litl::Internal
         services.addSingleton<AssetManager>();
         services.addSingleton<SceneManager>();
         services.addSingleton<SceneView>();
+        services.addSingleton<CameraManager>();
         services.addSingleton<EngineCallbacks>();
         services.addSingleton<LightManager>();
         services.addSingleton<ShadowManager>();
@@ -52,6 +55,7 @@ namespace litl::Internal
         systems.addSystem<ActiveMaterialSystem>(SystemGroup::PreRender);
         systems.addSystem<DirectionalLightSystem>(SystemGroup::LateUpdate);
         systems.addSystem<PointLightSystem>(SystemGroup::LateUpdate);
+        systems.addSystem<CameraSettingsSystem>(SystemGroup::LateUpdate);
         systems.addSystem<ActiveVariableMaterialSystem>(SystemGroup::PreRender);
         systems.addSystem<PendingModelMaterialSystem>(SystemGroup::PreRender);
         systems.addSystem<CullingSystem>(SystemGroup::PreRender);

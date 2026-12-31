@@ -270,7 +270,7 @@ namespace litl::vulkan
 
             if (resource->vkBuffer != VK_NULL_HANDLE)
             {
-                m_pContext->getCurrFrameSyncInfo().destructionQueue->enqueue(handle);
+                m_pContext->getDestructionQueue().enqueue(handle);
             }
         }
     }
@@ -1139,7 +1139,7 @@ namespace litl::vulkan
         }
 
         ShaderModuleResource reloadedResource{};
-        auto* destructionQueue = m_pContext->getCurrFrameSyncInfo().destructionQueue.get();
+        auto* destructionQueue = &m_pContext->getDestructionQueue();
 
         if (createShaderModuleResource(m_pContext, reloadedResource, descriptor))
         {
@@ -1604,7 +1604,7 @@ namespace litl::vulkan
             releaseTextureTableSlot(*resource, handle);
         }
 
-        m_pContext->getCurrFrameSyncInfo().destructionQueue->enqueue(handle);
+        m_pContext->getDestructionQueue().enqueue(handle);
     }
 
     void ResourceManager::releaseTextureTableSlot(TextureResource& resource, TextureResourceHandle handle) noexcept

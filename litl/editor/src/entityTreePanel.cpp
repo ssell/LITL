@@ -9,6 +9,7 @@
 #include "litl-core/services/serviceProvider.hpp"
 #include "litl-ecs/world.hpp"
 #include "litl-engine/assets/assetManager.hpp"
+#include "litl-engine/cameras/cameraSettings.hpp"
 #include "litl-engine/ecs/components/cameraRef.hpp"
 #include "litl-engine/ecs/components/editorOnly.hpp"
 #include "litl-engine/ecs/components/meshRef.hpp"
@@ -197,6 +198,10 @@ namespace litl::editor
                 return std::string{ camera->getDescriptor().objectInfo.name };
             }
 
+            kind = "Camera";
+        }
+        else if (m_pWorld->hasComponent<CameraSettings>(entity))
+        {
             kind = "Camera";
         }
         else if (m_pWorld->hasComponent<DirectionalLight>(entity))

@@ -20,6 +20,7 @@ namespace litl
     class Engine;
     class ServiceProvider;
     class AssetManager;
+    class CameraManager;
 
     class ObjectPool
     {
@@ -34,9 +35,22 @@ namespace litl
         void setup(Authority<Engine> auth, ServiceProvider& services) noexcept;
         void destroy(Authority<Engine> auth) noexcept;
 
+        /// <summary>
+        /// Creates a camera with an entity of its own. For one that can be edited and saved, add CameraSettings to an entity instead.
+        /// </summary>
         [[nodiscard]] LITL_API CameraHandle createCamera(CameraDescriptor const& descriptor) noexcept;
+
+        /// <summary>
+        /// Creates a camera that is attached to an existing entity, which must have a Transform.
+        /// </summary>
+        [[nodiscard]] CameraHandle createCamera(Authority<CameraManager> auth, CameraDescriptor const& descriptor, Entity entity) noexcept;
+
         [[nodiscard]] LITL_API Camera* getCamera(CameraHandle handle) noexcept;
         LITL_API void getAllCameraHandles(std::vector<CameraHandle>& handles) const noexcept;
+
+        /// <summary>
+        /// Destroys the camera, along with the entity and render texture that it created itself. Only call this on the main thread, while no systems are running.
+        /// </summary>
         LITL_API void destroyCamera(CameraHandle handle) noexcept;
 
         [[nodiscard]] LITL_API GpuBufferHandle createGpuBuffer(GpuBufferDescriptor const& descriptor) noexcept;

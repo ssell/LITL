@@ -29,7 +29,13 @@ namespace litl
         }
 
         std::sort(m_cameras.begin(), m_cameras.end(), [](Camera* a, Camera* b) -> bool { 
-            return (a->getCameraPriority() < b->getCameraPriority());
+            if (a->getCameraPriority() != b->getCameraPriority())
+            {
+                return a->getCameraPriority() < b->getCameraPriority();
+            }
+
+            // With the same priority the main camera is drawn over the others, and otherwise the order must at least not change between frames.
+            return (a->isMainCamera() != b->isMainCamera()) ? b->isMainCamera() : (a->getHandle().index < b->getHandle().index);
         });
     }
 

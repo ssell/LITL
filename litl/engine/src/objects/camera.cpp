@@ -13,25 +13,30 @@
 
 namespace litl
 {
-    void Camera::create(Authority<ObjectPool> auth, CameraDescriptor const& descriptor, ObjectPool& objectPool, World& world, SceneView& sceneView, CameraHandle handle) noexcept
+    void Camera::create(Authority<ObjectPool> auth, CameraDescriptor const& descriptor, ObjectPool& objectPool, World& world, SceneView& sceneView, CameraHandle handle, Entity entity) noexcept
     {
         m_descriptor = descriptor;
         setPostProcessSettings(descriptor.postProcess);
-        m_entity = world.createImmediate();
+        m_ownsEntity = entity.isNull();
+        m_entity = m_ownsEntity ? world.createImmediate() : entity;
         m_pWorld = &world;
+        m_pObjectPool = &objectPool;
         m_renderTextureHandle = m_descriptor.renderTexture;
         m_handle = handle;
 
         recalculateTanHalfFov();
         rebuildProjectionMatrix();
 
-        world.addComponentsImmediate<Transform, CameraRef>(
-            m_entity, 
-            Transform{},
-            CameraRef{ .handle = handle }
-        );
+        if (m_ownsEntity)
+        {
+            world.addComponentsImmediate<Transform, CameraRef>(
+                m_entity, 
+                Transform{},
+                CameraRef{ .handle = handle }
+            );
 
-        sceneView.track(m_entity, world.getComponent<Transform>(m_entity).value());
+            sceneView.track(m_entity, world.getComponent<Transform>(m_entity).value());
+        }
 
         if (!m_descriptor.renderTexture.isValid())
         {
@@ -66,6 +71,7 @@ namespace litl
             {
                 m_descriptor.renderTexture = rtHandle;
                 m_renderTextureHandle = rtHandle;
+                m_ownRenderTexture = rtHandle;
             }
             else
             {
@@ -76,7 +82,21 @@ namespace litl
 
     void Camera::destroy(Authority<ObjectPool> auth) noexcept
     {
-        // ... todo? ...
+        if (m_pObjectPool != nullptr)
+        {
+            m_pObjectPool->destroyRenderTexture(m_ownRenderTexture);        // Does nothing if there is none
+        }
+
+        if (m_ownsEntity && (m_pWorld != nullptr) && m_pWorld->isAlive(m_entity))
+        {
+            // At the next sync point, which also removes it from the scene.
+            m_pWorld->getCommandBuffer().destroyEntity(m_entity);
+        }
+
+        m_ownRenderTexture = {};
+        m_ownsEntity = false;
+        m_pObjectPool = nullptr;
+        m_pWorld = nullptr;
     }
 
     CameraHandle Camera::getHandle() const noexcept
@@ -145,6 +165,25 @@ namespace litl
     float Camera::getFieldOfView() const noexcept
     {
         return m_descriptor.perspective.fieldOfViewY;
+    }
+
+    void Camera::setProjection(CameraProjection projection) noexcept
+    {
+        m_descriptor.projection = projection;
+        rebuildProjectionMatrix();
+    }
+
+    void Camera::setClipPlanes(float zNear, float zFar) noexcept
+    {
+        LITL_ASSERT_MSG((zFar > zNear), "The far plane of a camera must be further away than the near plane.", );
+        m_descriptor.zNear = zNear;
+        m_descriptor.zFar = zFar;
+        rebuildProjectionMatrix();
+    }
+
+    void Camera::setViewport(ViewportDescriptor const& viewport) noexcept
+    {
+        m_descriptor.viewport = viewport;
     }
 
     void Camera::setViewportSize(vec2 viewport) noexcept
@@ -330,6 +369,11 @@ namespace litl
     void Camera::setShadowsEnabled(bool enabled) noexcept
     {
         m_descriptor.shadows.enabled = enabled;
+    }
+
+    void Camera::setShadowCascadeCount(uint32_t count) noexcept
+    {
+        m_descriptor.shadows.cascadeCount = count;
     }
 
     CameraProjection Camera::getProjection() const noexcept

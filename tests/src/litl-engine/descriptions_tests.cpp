@@ -11,6 +11,7 @@
 #include "litl-ecs/component/component.hpp"
 #include "litl-ecs/frameCallbacks.hpp"
 #include "litl-ecs/world.hpp"
+#include "litl-engine/cameras/cameraSettings.hpp"
 #include "litl-engine/ecs/components/name.hpp"
 #include "litl-engine/ecs/components/transform.hpp"
 #include "litl-engine/lights/directional/directionalLight.hpp"
@@ -66,6 +67,12 @@ namespace litl::tests
                     break;
                 case FieldKind::Float:
                     REQUIRE(field.set(object, *field.get<float>(object) + 0.25f));
+                    break;
+                case FieldKind::UInt32:
+                    REQUIRE(field.set(object, *field.get<uint32_t>(object) + 1u));
+                    break;
+                case FieldKind::Vec2:
+                    REQUIRE(field.set(object, *field.get<vec2>(object) + vec2{ 0.25f, 0.5f }));
                     break;
                 case FieldKind::Vec3:
                     REQUIRE(field.set(object, *field.get<vec3>(object) + vec3{ 1.0f, 2.0f, 3.0f }));
@@ -161,6 +168,17 @@ namespace litl::tests
             "toneMapper", "ev100", "ssao.radius", "ssao.intensity", "bloom.intensity", "bloom.radius",
             "vignette.intensity", "vignette.smoothness", "vignette.roundness", "debugView" });
 
+        REQUIRE(collectNames(StructTypeOf<CameraSettings>) == Names{
+            "enabled", "isMainCamera", "projection", "fieldOfView",
+            "orthographic.left", "orthographic.right", "orthographic.bottom", "orthographic.top",
+            "nearPlane", "farPlane", "viewport.offset", "viewport.extents", "clearColor", "priority",
+            "deferred", "ssao", "bloom", "taa", "shadows.enabled", "shadows.cascadeCount", "overridesPostProcess",
+            "postProcess.toneMapper", "postProcess.ev100", "postProcess.ssao.radius", "postProcess.ssao.intensity",
+            "postProcess.bloom.intensity", "postProcess.bloom.radius", "postProcess.vignette.intensity",
+            "postProcess.vignette.smoothness", "postProcess.vignette.roundness", "postProcess.debugView" });
+
+        REQUIRE(enumToName(CameraProjection::Perspective) == "Perspective");
+        REQUIRE(enumToName(CameraProjection::Orthographic) == "Orthographic");
         REQUIRE(enumToName(ToneMapper::None) == "None");
         REQUIRE(enumToName(ToneMapper::ACES) == "ACES");
         REQUIRE(enumToName(ToneMapper::KhronosNeutralPBR) == "KhronosNeutralPBR");
@@ -172,6 +190,7 @@ namespace litl::tests
         REQUIRE(ComponentDescriptor::get<Transform>()->structType == &StructTypeOf<Transform>);
         REQUIRE(ComponentDescriptor::get<PointLight>()->structType == &StructTypeOf<PointLight>);
         REQUIRE(ComponentDescriptor::get<DirectionalLight>()->structType == &StructTypeOf<DirectionalLight>);
+        REQUIRE(ComponentDescriptor::get<CameraSettings>()->structType == &StructTypeOf<CameraSettings>);
     } LITL_END_TEST_CASE
 
     LITL_TEST_CASE("Write Transform through its description", "[engine::descriptions]")
@@ -226,6 +245,22 @@ namespace litl::tests
 
         REQUIRE(StructTypeOf<PointLight>.findField("intensity")->hints.unit == "cd");
         REQUIRE(StructTypeOf<DirectionalLight>.findField("intensity")->hints.unit == "lux");
+    } LITL_END_TEST_CASE
+
+    LITL_TEST_CASE("Write CameraSettings through its description", "[engine::descriptions]")
+    {
+        CameraSettings settings{};
+        REQUIRE(changeAll(StructTypeOf<CameraSettings>, &settings) == 31u);
+        REQUIRE_FALSE(settings.enabled);
+        REQUIRE(settings.isMainCamera);
+        REQUIRE(settings.projection == CameraProjection::Orthographic);
+        REQUIRE(settings.fieldOfView == 60.25f);
+        REQUIRE(settings.orthographic.top == 10.25f);
+        REQUIRE(settings.viewport.offset == vec2{ 0.25f, 0.5f });
+        REQUIRE(settings.priority == 501u);
+        REQUIRE(settings.taa);
+        REQUIRE(settings.shadows.cascadeCount == 2u);
+        REQUIRE(settings.postProcess.toneMapper == ToneMapper::KhronosNeutralPBR);
     } LITL_END_TEST_CASE
 
     LITL_TEST_CASE("Write PostProcessSettings through its description", "[engine::descriptions]")

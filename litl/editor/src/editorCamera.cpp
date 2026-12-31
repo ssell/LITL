@@ -6,6 +6,7 @@
 #include "litl-core/logging/logging.hpp"
 #include "litl-core/services/serviceProvider.hpp"
 #include "litl-ecs/world.hpp"
+#include "litl-engine/cameras/cameraManager.hpp"
 #include "litl-engine/ecs/components/editorOnly.hpp"
 #include "litl-engine/objects/camera.hpp"
 #include "litl-engine/objects/objectPool.hpp"
@@ -29,6 +30,7 @@ namespace litl::editor
         m_pInput = services.get<Input>().get();
         m_pWorld = services.get<World>().get();
         m_pSceneView = services.get<SceneView>().get();
+        m_pCameraManager = services.get<CameraManager>().get();
         m_pObjectPool = &objectPool;
     }
 
@@ -49,6 +51,12 @@ namespace litl::editor
 
         if (camera != nullptr)
         {
+            // Which camera is the main one can be edited too.
+            if (const CameraHandle mainCamera = m_pCameraManager->getMainCamera(); mainCamera.isValid())
+            {
+                m_gameCamera = mainCamera;
+            }
+
             copySettings(*camera);
             fly(*camera, input, isMouseFree, dt);
         }
@@ -58,6 +66,7 @@ namespace litl::editor
     {
         m_isActive = true;
         m_gameCamera = m_pSceneView->getMainCameraHandle();
+        m_pausedCamera = m_gameCamera;
 
         Camera* gameCamera = m_pObjectPool->getCamera(m_gameCamera);
 
@@ -77,6 +86,7 @@ namespace litl::editor
         {
             camera->setActive(true);
             m_pSceneView->setMainCamera(m_camera);
+            m_pCameraManager->setOverrideCamera(m_camera);
         }
 
         // The game may have hidden or locked the cursor.
@@ -98,9 +108,11 @@ namespace litl::editor
             camera->setActive(false);
         }
 
-        if (Camera* gameCamera = m_pObjectPool->getCamera(m_gameCamera); gameCamera != nullptr)
+        m_pCameraManager->setOverrideCamera({});
+
+        if (Camera* pausedCamera = m_pObjectPool->getCamera(m_pausedCamera); pausedCamera != nullptr)
         {
-            gameCamera->setActive(m_wasGameCameraActive);
+            pausedCamera->setActive(m_wasGameCameraActive);
         }
 
         m_pSceneView->setMainCamera(m_gameCamera);
@@ -164,6 +176,12 @@ namespace litl::editor
         camera.setPostProcessSettings(gameCamera->getPostProcessSettings());
         camera.setClearColor(gameCamera->getClearColor());
         camera.setShadowsEnabled(gameCamera->getShadowsEnabled());
+        camera.setShadowCascadeCount(gameCamera->getDescriptor().shadows.cascadeCount);
+
+        if ((camera.getNear() != gameCamera->getNear()) || (camera.getFar() != gameCamera->getFar()))
+        {
+            camera.setClipPlanes(gameCamera->getNear(), gameCamera->getFar());
+        }
     }
 
     void EditorCamera::fly(Camera& camera, InputState const& input, bool isMouseFree, float dt) noexcept

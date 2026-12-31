@@ -10,7 +10,7 @@ namespace litl::tests
     {
         // By name only, as using the types here would also register them.
         constexpr std::array names{
-            "litl::CameraRef", "litl::DirectionalLight", "litl::EditorOnly", "litl::FailedMeshInstance", "litl::FailedModelInstance", "litl::LocalBounds",
+            "litl::CameraRef", "litl::CameraSettings", "litl::DirectionalLight", "litl::EditorOnly", "litl::FailedMeshInstance", "litl::FailedModelInstance", "litl::LocalBounds",
             "litl::MaterialRef", "litl::MeshRef", "litl::ModelInstance", "litl::ModelPart", "litl::Name", "litl::NonUniformScale", "litl::PendingMeshInstance",
             "litl::PendingModelInstance", "litl::PointLight", "litl::Transform", "litl::VariableMaterialsRef", "litl::WorldBounds" };
 

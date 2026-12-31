@@ -54,6 +54,7 @@ namespace litl::vulkan
 
         vulkanContext->swapChain.swapChainImageIndex = swapChainImageIndex;
         vkResetFences(vulkanContext->device.vkDevice, 1, &frameSync.renderFence);
+        vulkanContext->renderInfo.isRecording = true;
 
         return true;
     }
@@ -310,5 +311,6 @@ namespace litl::vulkan
         }
 
         vulkanContext->renderInfo.frame.incrementFrame();
+        vulkanContext->renderInfo.isRecording = false;
     }
 }

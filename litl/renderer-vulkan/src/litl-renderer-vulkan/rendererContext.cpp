@@ -47,6 +47,13 @@ namespace litl::vulkan
         return renderInfo.frameSyncInfo[prevFrameInFlightIndex];
     }
 
+    DestructionQueue& RendererContext::getDestructionQueue() noexcept
+    {
+        // Between two frames the last one to use a resource is the one that was submitted before. The queue of the
+        // current frame would be processed by the next beginRender, which does not wait for that one.
+        return *(renderInfo.isRecording ? getCurrFrameSyncInfo() : getPrevFrameSyncInfo()).destructionQueue;
+    }
+
     PerImageSyncInfo& RendererContext::getCurrImageSyncInfo() noexcept
     {
         return renderInfo.imageSyncInfo[swapChain.swapChainImageIndex];

@@ -7,7 +7,9 @@
 #include "litl-core/authority.hpp"
 #include "litl-core/math/types.hpp"
 #include "litl-core/math/bounds.hpp"
+#include "litl-core/reflection.hpp"
 #include "litl-ecs/entity/entity.hpp"
+#include "litl-engine/constants.hpp"
 #include "litl-engine/objects/objectDescriptor.hpp"
 #include "litl-engine/objects/objectHandles.hpp"
 #include "litl-engine/render/cameraTargets.hpp"
@@ -195,7 +197,8 @@ namespace litl
         /// <param name="descriptor"></param>
         /// <param name="world"></param>
         /// <param name="handle"></param>
-        void create(Authority<ObjectPool> auth, CameraDescriptor const& descriptor, ObjectPool& objectPool, World& world, SceneView& sceneView, CameraHandle handle) noexcept;
+        /// <param name="entity">The entity to attach the camera to, which must have a Transform. If null then the camera creates its own, and destroys it as well.</param>
+        void create(Authority<ObjectPool> auth, CameraDescriptor const& descriptor, ObjectPool& objectPool, World& world, SceneView& sceneView, CameraHandle handle, Entity entity) noexcept;
 
         /// <summary>
         /// 
@@ -238,6 +241,21 @@ namespace litl
         /// Only relevant for perspective projections.
         /// </summary>
         [[nodiscard]] LITL_API float getFieldOfView() const noexcept;
+
+        /// <summary>
+        /// Sets the type of projection used by the camera.
+        /// </summary>
+        LITL_API void setProjection(CameraProjection projection) noexcept;
+
+        /// <summary>
+        /// Sets the distances of the near and far clip planes, in world units. The far one must be further away than the near one.
+        /// </summary>
+        LITL_API void setClipPlanes(float zNear, float zFar) noexcept;
+
+        /// <summary>
+        /// Sets which part of the screen the camera draws to. Not the size in pixels, for that see setViewportSize.
+        /// </summary>
+        LITL_API void setViewport(ViewportDescriptor const& viewport) noexcept;
 
         /// <summary>
         /// Updates the viewport size and aspect ratio.
@@ -422,6 +440,11 @@ namespace litl
         LITL_API void setShadowsEnabled(bool enabled) noexcept;
 
         /// <summary>
+        /// Sets the number of cascades of the directional shadows, on the range [1, constants::MaxShadowCascades].
+        /// </summary>
+        LITL_API void setShadowCascadeCount(uint32_t count) noexcept;
+
+        /// <summary>
         /// Returns the type of projection used by the camera.
         /// </summary>
         [[nodiscard]] LITL_API CameraProjection getProjection() const noexcept;
@@ -538,6 +561,21 @@ namespace litl
         Entity m_entity{};
 
         /// <summary>
+        /// Did the camera create its entity itself?
+        /// </summary>
+        bool m_ownsEntity{ false };
+
+        /// <summary>
+        /// The render texture that the camera created itself, if it was not given one.
+        /// </summary>
+        RenderTextureHandle m_ownRenderTexture{};
+
+        /// <summary>
+        /// Only for destroying the above.
+        /// </summary>
+        ObjectPool* m_pObjectPool{ nullptr };
+
+        /// <summary>
         /// Handle that points to this camera instance.
         /// </summary>
         CameraHandle m_handle{};
@@ -575,5 +613,23 @@ namespace litl
         CameraFeatureFlag m_cameraFeatures{ CameraFeatureFlagBits::None };
     };
 }
+
+LITL_DESCRIBE_ENUM(litl::CameraProjection,
+    LITL_ENUM_VALUE(Perspective, "Perspective"),
+    LITL_ENUM_VALUE(Orthographic, "Orthographic"));
+
+LITL_DESCRIBE(litl::OrthographicDescriptor,
+    LITL_FIELD(left, { .unit = "m" }),
+    LITL_FIELD(right, { .unit = "m" }),
+    LITL_FIELD(bottom, { .unit = "m" }),
+    LITL_FIELD(top, { .unit = "m" }));
+
+LITL_DESCRIBE(litl::ViewportDescriptor,
+    LITL_FIELD(offset, { .min = 0.0f, .max = 1.0f }),
+    LITL_FIELD(extents, { .min = 0.0f, .max = 1.0f }));
+
+LITL_DESCRIBE(litl::CameraShadowSettings,
+    LITL_FIELD(enabled),
+    LITL_FIELD(cascadeCount, { .min = 1.0f, .max = static_cast<float>(litl::constants::MaxShadowCascades) }));
 
 #endif

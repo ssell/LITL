@@ -1,4 +1,5 @@
 #include "litl-ecs/component/component.hpp"
+#include "litl-engine/cameras/cameraSettings.hpp"
 #include "litl-engine/ecs/engineComponents.hpp"
 #include "litl-engine/ecs/components/bounds.hpp"
 #include "litl-engine/ecs/components/cameraRef.hpp"
@@ -21,6 +22,7 @@ namespace litl
         // Every LITL_REGISTER_COMPONENT in the engine must also be listed here.
         registerComponents<
             CameraRef,
+            CameraSettings,
             DirectionalLight,
             EditorOnly,
             FailedMeshInstance,

@@ -1,3 +1,4 @@
+#include "litl-engine/cameras/cameraSettings.hpp"
 #include "litl-engine/ecs/components/name.hpp"
 #include "litl-engine/gameModule.hpp"
 #include "litl-engine/lights/directional/directionalLight.hpp"
@@ -69,37 +70,28 @@ namespace litl::samples
             return entity;
         }
 
-        void createCamera(ObjectPool& objectPool, SceneView& sceneView) noexcept
+        void createCamera(EntityCommands& commands) noexcept
         {
+            constexpr vec3 position{ 0.0f, 3.5f, -8.0f };
+            constexpr vec3 target{ 0.0f, 0.6f, 0.0f };
+
             auto postProcess = DefaultPostProcessACES;
             postProcess.ev100 = DuskEV100;
 
-            const auto cameraHandle = objectPool.createCamera(CameraDescriptor{
-                .objectInfo = { .name = "MainCamera" },
-                .projection = CameraProjection::Perspective,
+            const auto entity = commands.createEntity();
+            commands.addComponent<Name>(entity, Name{ "Main Camera" });
+            commands.addComponent<Transform>(entity, Transform::create(position, quat::lookRotation((target - position).normalizedSafe(), vec3::up())));
+            commands.addComponent<CameraSettings>(entity, CameraSettings{
+                .isMainCamera = true,
                 .clearColor = DuskSkyColor,
+                .deferred = true,
+                .ssao = true,
+                .bloom = true,
+                .taa = true,
                 .shadows = { .enabled = true, .cascadeCount = 4u },
+                .overridesPostProcess = true,
                 .postProcess = postProcess
             });
-
-            auto* camera = objectPool.getCamera(cameraHandle);
-
-            if (camera == nullptr)
-            {
-                logError("Failed to create the playground camera.");
-                return;
-            }
-
-            camera->setWorldPosition(vec3{ 0.0f, 3.5f, -8.0f });
-            camera->lookAt(vec3{ 0.0f, 0.6f, 0.0f }, vec3::up());
-            camera->enableFeature(CameraFeatureFlagBits::Bloom);            // No TAA, so that images of the same scene are identical and can be compared.
-
-
-            camera->enableFeature(CameraFeatureFlagBits::Deferred);
-            camera->enableFeature(CameraFeatureFlagBits::Taa);
-            camera->enableFeature(CameraFeatureFlagBits::Ssao);
-
-            sceneView.setMainCamera(cameraHandle);
         }
 
         void configureSystems(SystemCollection& systems)
@@ -114,7 +106,7 @@ namespace litl::samples
         {
             auto assets = services.get<AssetManager>();
 
-            createCamera(*services.get<ObjectPool>(), *services.get<SceneView>());
+            createCamera(commands);
 
             // Lights
             services.get<LightManager>()->setAmbientColor(DuskAmbientColor);

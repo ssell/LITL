@@ -8,6 +8,7 @@
 namespace litl
 {
     class Camera;
+    class CameraManager;
     class ObjectPool;
     class SceneView;
     class ServiceProvider;
@@ -54,9 +55,11 @@ namespace litl::editor
         World* m_pWorld{ nullptr };
         SceneView* m_pSceneView{ nullptr };
         ObjectPool* m_pObjectPool{ nullptr };
+        CameraManager* m_pCameraManager{ nullptr };
 
         CameraHandle m_camera{};
         CameraHandle m_gameCamera{};
+        CameraHandle m_pausedCamera{};          // The main camera at the time that editing started. The game can have another one by now.
         CursorMode m_gameCursorMode{ CursorMode::Normal };
         bool m_wasGameCameraActive{ false };
         bool m_isActive{ false };

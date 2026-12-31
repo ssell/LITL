@@ -29,6 +29,16 @@ namespace litl
         HandlePool<Shader, ShaderHandleTag> shaderPool;
         HandlePool<Text, TextHandleTag> textPool;
         HandlePool<Texture, TextureHandleTag> texturePool;
+
+        [[nodiscard]] CameraHandle createCamera(ObjectPool& objectPool, CameraDescriptor const& descriptor, Entity entity) noexcept
+        {
+            Camera camera{};
+
+            const auto handle = cameraPool.create(camera);
+            cameraPool.get(handle)->create({}, descriptor, objectPool, *world, *sceneView, handle, entity);
+
+            return handle;
+        }
     };
 
     ObjectPool::ObjectPool()
@@ -173,14 +183,12 @@ namespace litl
 
     CameraHandle ObjectPool::createCamera(CameraDescriptor const& descriptor) noexcept
     {
-        Camera camera{};
+        return m_impl->createCamera(*this, descriptor, Entity::null());
+    }
 
-        auto handle = m_impl->cameraPool.create(camera);
-        auto* cameraRef = m_impl->cameraPool.get(handle);
-
-        cameraRef->create({}, descriptor, *this, *m_impl->world, *m_impl->sceneView, handle);
-
-        return handle;
+    CameraHandle ObjectPool::createCamera(Authority<CameraManager> auth, CameraDescriptor const& descriptor, Entity entity) noexcept
+    {
+        return m_impl->createCamera(*this, descriptor, entity);
     }
 
     Camera* ObjectPool::getCamera(CameraHandle handle) noexcept
