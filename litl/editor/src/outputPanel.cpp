@@ -1,4 +1,4 @@
-#include "scenePanel.hpp"
+#include "outputPanel.hpp"
 
 #include <imgui.h>
 
@@ -16,14 +16,14 @@ namespace litl::editor
         constexpr float ResizeDelaySeconds = 0.15f;
     }
 
-    void ScenePanel::setup(RenderManager& renderManager, ObjectPool& objectPool, uint32_t width, uint32_t height) noexcept
+    void OutputPanel::setup(RenderManager& renderManager, ObjectPool& objectPool, uint32_t width, uint32_t height) noexcept
     {
         m_pRenderManager = &renderManager;
         m_pObjectPool = &objectPool;
-        m_pRenderManager->setSceneSize(width, height);
+        m_pRenderManager->setOutputSize(m_output, width, height);
     }
 
-    void ScenePanel::draw(float dt) noexcept
+    void OutputPanel::draw(float dt) noexcept
     {
         m_wasActive = m_isActive;
         m_isActive = false;
@@ -31,28 +31,33 @@ namespace litl::editor
 
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2{ 0.0f, 0.0f });
         ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);          // Would cover the edge of the image
-        const bool isVisible = ImGui::Begin(Name, nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoCollapse);
+        const bool isVisible = ImGui::Begin(m_pName, nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoCollapse);
         ImGui::PopStyleVar(2);
 
         const ImVec2 available = ImGui::GetContentRegionAvail();
-        const RenderTexture* sceneTexture = m_pObjectPool->getRenderTexture(m_pRenderManager->getSceneTextureHandle());
-        const Texture* texture = (sceneTexture != nullptr) ? m_pObjectPool->getTexture(sceneTexture->getColorTextureHandle()) : nullptr;
+        const RenderTexture* outputTexture = m_pObjectPool->getRenderTexture(m_pRenderManager->getOutputTextureHandle(m_output));
+        const Texture* texture = (outputTexture != nullptr) ? m_pObjectPool->getTexture(outputTexture->getColorTextureHandle()) : nullptr;
 
-        if (isVisible && (texture != nullptr) && (available.x >= 1.0f) && (available.y >= 1.0f))
+        const bool isShown = isVisible && (texture != nullptr) && (available.x >= 1.0f) && (available.y >= 1.0f);
+
+        // Takes effect this frame, as it is rendered after the UI is built. So a tab that comes to the front is never empty.
+        m_pRenderManager->setOutputVisible(m_output, isShown);
+
+        if (isShown)
         {
             const uint32_t width = static_cast<uint32_t>(available.x);
             const uint32_t height = static_cast<uint32_t>(available.y);
 
-            updateSceneSize(width, height, dt);
+            updateOutputSize(width, height, dt);
 
             const ImVec2 position = ImGui::GetCursorScreenPos();
             const ImVec2 size{ static_cast<float>(width), static_cast<float>(height) };
-            const SwapChainDimensions sceneSize = m_pRenderManager->getSceneSize();
+            const SwapChainDimensions outputSize = m_pRenderManager->getOutputSize(m_output);
 
             m_mouseArea = InputMouseArea{
                 .offset = vec2{ position.x, position.y },
                 .size = vec2{ size.x, size.y },
-                .scale = vec2{ static_cast<float>(sceneSize.width) / size.x, static_cast<float>(sceneSize.height) / size.y }
+                .scale = vec2{ static_cast<float>(outputSize.width) / size.x, static_cast<float>(outputSize.height) / size.y }
             };
 
             ImGui::GetWindowDrawList()->AddImage(toImGuiTextureId(texture->getTextureTableIndex()), position, ImVec2{ position.x + size.x, position.y + size.y });
@@ -66,7 +71,7 @@ namespace litl::editor
         ImGui::End();
     }
 
-    void ScenePanel::updateSceneSize(uint32_t width, uint32_t height, float dt) noexcept
+    void OutputPanel::updateOutputSize(uint32_t width, uint32_t height, float dt) noexcept
     {
         const bool isFirst = (m_width == 0u);
 
@@ -81,10 +86,10 @@ namespace litl::editor
             m_unchangedSeconds += dt;
         }
 
-        // Until then the image is stretched. Does nothing if the scene already has this size.
+        // Until then the image is stretched. Does nothing if the output already has this size.
         if (isFirst || (m_unchangedSeconds >= ResizeDelaySeconds))
         {
-            m_pRenderManager->setSceneSize(width, height);
+            m_pRenderManager->setOutputSize(m_output, width, height);
         }
     }
 }

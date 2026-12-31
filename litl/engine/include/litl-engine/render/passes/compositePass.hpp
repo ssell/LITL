@@ -12,7 +12,7 @@ namespace litl
     class AssetManager;
 
     /// <summary>
-    /// The final pass. Draws the render texture of each camera onto the swapchain, with the post effects that are applied per pixel (bloom, tone mapping, vignette).
+    /// The final pass. Draws the render texture of each camera onto its output, with the post effects that are applied per pixel (bloom, tone mapping, vignette).
     /// </summary>
     class CompositePass : public RenderPass
     {
@@ -23,7 +23,8 @@ namespace litl
 
     private:
 
-        [[nodiscard]] bool beginOutputRender(RenderPassContext const& context) noexcept;
+        [[nodiscard]] bool beginOutputRender(RenderPassContext const& context, RenderOutput output) noexcept;
+        void processOutput(RenderPassContext const& context, RenderOutput output) noexcept;
         [[nodiscard]] DataFormat getOutputFormat() const noexcept;
         [[nodiscard]] bool ensurePipelineExists() noexcept;
 

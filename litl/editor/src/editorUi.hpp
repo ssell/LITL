@@ -3,6 +3,7 @@
 
 #include <chrono>
 #include <string>
+#include <vector>
 
 #include "litl-engine/render/passes/passBase.hpp"
 
@@ -10,7 +11,7 @@
 #include "entityTreePanel.hpp"
 #include "gpuTimingsPanel.hpp"
 #include "inspectorPanel.hpp"
-#include "scenePanel.hpp"
+#include "outputPanel.hpp"
 #include "uiInput.hpp"
 #include "uiRenderer.hpp"
 
@@ -61,6 +62,11 @@ namespace litl::editor
         /// </summary>
         void setGameRunning(bool isRunning) noexcept;
 
+        /// <summary>
+        /// Shows the cursor while the game is paused, as the game may have hidden or locked it. The game gets its own mode back when it continues.
+        /// </summary>
+        void updateGameCursor(InputState const& input) noexcept;
+
         ImGuiContext* m_pImGuiContext{ nullptr };
         Input* m_pInput{ nullptr };
         Window* m_pWindow{ nullptr };
@@ -69,12 +75,16 @@ namespace litl::editor
         UiInput m_uiInput{};
         UiRenderer m_uiRenderer{};
         EditorCamera m_editorCamera{};
-        ScenePanel m_scenePanel{};
+        OutputPanel m_scenePanel{ "Scene", RenderOutput::Editor };
+        OutputPanel m_gamePanel{ "Game", RenderOutput::Game };
         EntityTreePanel m_entityTreePanel{};
         InspectorPanel m_inspectorPanel{};
         GpuTimingsPanel m_gpuTimingsPanel{};
         Entity m_selectedEntity{ Entity::null() };
+        std::vector<char const*> m_panelsToFocus;       // Brings their tabs to the front, starting with the next frame
         std::string m_layoutFile;               // ImGui expects a pointer that stays valid
+        CursorMode m_gameCursorMode{ CursorMode::Normal };
+        bool m_isGameCursorPaused{ false };
         bool m_resetLayout{ false };
         bool m_isGameRunning{ false };
         bool m_showEntities{ true };

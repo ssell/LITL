@@ -14,6 +14,7 @@
 #include "litl-engine/objects/objectHandles.hpp"
 #include "litl-engine/render/cameraTargets.hpp"
 #include "litl-engine/render/postProcessSettings.hpp"
+#include "litl-engine/render/renderOutput.hpp"
 
 namespace litl
 {
@@ -120,6 +121,11 @@ namespace litl
     struct CameraDescriptor
     {
         ObjectDescriptor objectInfo{};
+
+        /// <summary>
+        /// Which image the camera is part of. Only the editor has more than one.
+        /// </summary>
+        RenderOutput output{ RenderOutput::Game };
 
         /// <summary>
         /// 
@@ -403,6 +409,21 @@ namespace litl
         [[nodiscard]] LITL_API bool getIsActive() const noexcept;
 
         /// <summary>
+        /// Returns which image the camera is part of.
+        /// </summary>
+        [[nodiscard]] LITL_API RenderOutput getOutput() const noexcept;
+
+        /// <summary>
+        /// Sets if anyone can see the output of the camera. Updated once per frame during PreRender.
+        /// </summary>
+        void setOutputVisible(Authority<Scene> auth, bool visible) noexcept;
+
+        /// <summary>
+        /// Is the camera drawn this frame? It has to be active, and its output has to be visible.
+        /// </summary>
+        [[nodiscard]] LITL_API bool isRendered() const noexcept;
+
+        /// <summary>
         /// Sets the camera priority level. Higher values are drawn last so that they are drawn over earlier/lower priority cameras.
         /// </summary>
         LITL_API void setCameraPriority(uint32_t priority) noexcept;
@@ -559,6 +580,8 @@ namespace litl
         /// The entity associated with this camera.
         /// </summary>
         Entity m_entity{};
+
+        bool m_isOutputVisible{ true };
 
         /// <summary>
         /// Did the camera create its entity itself?

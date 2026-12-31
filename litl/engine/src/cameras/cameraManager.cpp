@@ -70,9 +70,7 @@ namespace litl
         std::vector<ManagedCamera> cameras;         // Sorted by entity
         std::vector<MainCameraCandidate> candidates;
 
-        CameraHandle mainCamera{};
         CameraHandle appliedMainCamera{};           // The last one that was passed to the SceneView
-        CameraHandle overrideCamera{};
         bool hasSeveralMainCameras{ false };
 
         [[nodiscard]] ManagedCamera* find(Entity entity) noexcept
@@ -130,7 +128,7 @@ namespace litl
         void updateSettings() noexcept
         {
             const ComponentTypeId componentType = ComponentDescriptor::get<CameraSettings>()->id;
-            const auto sceneSize = renderManager->getSceneSize();
+            const auto gameSize = renderManager->getOutputSize(RenderOutput::Game);
 
             candidates.clear();
 
@@ -155,17 +153,12 @@ namespace litl
                 CameraSettings const& settings = managed.settings;
                 applyCameraSettings(settings, *camera);
 
-                if (overrideCamera.isValid())
-                {
-                    camera->setActive(false);
-                }
-
                 if (!camera->isMainCamera())
                 {
                     // The scene only does this for the main camera.
                     camera->setViewportSize(vec2{
-                        static_cast<float>(sceneSize.width) * settings.viewport.extents.x(),
-                        static_cast<float>(sceneSize.height) * settings.viewport.extents.y() });
+                        static_cast<float>(gameSize.width) * settings.viewport.extents.x(),
+                        static_cast<float>(gameSize.height) * settings.viewport.extents.y() });
                 }
 
                 if (settings.enabled && settings.isMainCamera)
@@ -177,7 +170,7 @@ namespace litl
 
         void updateMainCamera() noexcept
         {
-            mainCamera = chooseMainCamera(candidates);
+            const CameraHandle mainCamera = chooseMainCamera(candidates);
 
             if ((candidates.size() > 1ull) && !hasSeveralMainCameras)
             {
@@ -185,11 +178,6 @@ namespace litl
             }
 
             hasSeveralMainCameras = (candidates.size() > 1ull);
-
-            if (overrideCamera.isValid())
-            {
-                return;
-            }
 
             if (mainCamera.isValid())
             {
@@ -244,15 +232,5 @@ namespace litl
     {
         ManagedCamera const* managed = m_pImpl->find(entity);
         return (managed != nullptr) ? managed->camera : CameraHandle{};
-    }
-
-    CameraHandle CameraManager::getMainCamera() const noexcept
-    {
-        return m_pImpl->mainCamera;
-    }
-
-    void CameraManager::setOverrideCamera(CameraHandle camera) noexcept
-    {
-        m_pImpl->overrideCamera = camera;
     }
 }

@@ -37,10 +37,11 @@ namespace litl::editor
 
         m_uiInput.setup(*m_pInput);
         m_uiRenderer.setup(services, renderManager, objectPool);
+        m_gamePanel.setup(renderManager, objectPool, m_pWindow->getFrameBufferWidth(), m_pWindow->getFrameBufferHeight());         // First, see RenderManager::setOutputSize
         m_scenePanel.setup(renderManager, objectPool, m_pWindow->getFrameBufferWidth(), m_pWindow->getFrameBufferHeight());
         m_entityTreePanel.setup(services, objectPool);
         m_inspectorPanel.setup(services);
-        m_editorCamera.setup(services, objectPool);
+        m_editorCamera.setup(services, renderManager, objectPool);
         setGameRunning(false);
 
         m_lastFrameTime = std::chrono::steady_clock::now();
@@ -76,7 +77,10 @@ namespace litl::editor
         }
 
         m_uiInput.addEvents(input);
+        updateGameCursor(input);
         m_gpuTimingsPanel.update(m_pRenderer->getGpuTimings(), io.DeltaTime);
+
+        const bool wasFlying = m_editorCamera.isFlying();
 
         // Not an ImGui shortcut, as those do not work while the game has the keyboard. It is also the only way back if the game locks the cursor.
         if (input.keyboard.pressed[static_cast<uint32_t>(Key::F5)])
@@ -86,10 +90,18 @@ namespace litl::editor
 
         ImGui::NewFrame();
 
+        if (!m_panelsToFocus.empty())
+        {
+            // Only one per frame, as ImGui selects the tab of the window that has the focus at the end of it.
+            ImGui::SetWindowFocus(m_panelsToFocus.front());
+            m_panelsToFocus.erase(m_panelsToFocus.begin());
+        }
+
         drawMenuBar();
         updateLayout();
 
         m_scenePanel.draw(io.DeltaTime);
+        m_gamePanel.draw(io.DeltaTime);
 
         // Also if its index is already used by a new entity, as that one has another version.
         if (!m_pWorld->isAlive(m_selectedEntity))
@@ -107,7 +119,6 @@ namespace litl::editor
             m_gpuTimingsPanel.draw(m_showGpuTimings);
         }
 
-        // After the timings, as the last one that opens is the tab that is in front.
         if (m_showInspector)
         {
             m_inspectorPanel.draw(m_showInspector, m_selectedEntity, m_selectedEntity.isNull() ? std::string{} : m_entityTreePanel.getLabel(m_selectedEntity));
@@ -118,7 +129,6 @@ namespace litl::editor
             ImGui::ShowDemoWindow(&m_showImGuiDemo);
         }
 
-        const bool wasFlying = m_editorCamera.isFlying();
         m_editorCamera.update(input, m_scenePanel.hasMouse(), io.DeltaTime);
 
         if (m_editorCamera.isFlying() && !wasFlying)
@@ -130,11 +140,12 @@ namespace litl::editor
 
         m_uiRenderer.updateTextures();
 
-        InputCapture capture = m_uiInput.finishFrame(input, m_scenePanel);
+        InputCapture capture = m_uiInput.finishFrame(input, m_gamePanel);
 
         // The game does not get any input while it is paused. This includes the last frame before that, so that it still sees the release
         // of every key that is held. When it continues, a key that is still held is ignored until it is pressed again.
-        if (m_pWorld->isEditMode() || !m_isGameRunning)
+        // The same goes for a running game while the editor's camera is used, up to and including the frame in which that ends.
+        if (m_pWorld->isEditMode() || !m_isGameRunning || wasFlying || m_editorCamera.isFlying())
         {
             capture.mouse = true;
             capture.keyboard = true;
@@ -147,6 +158,30 @@ namespace litl::editor
     {
         m_isGameRunning = isRunning;
         m_pWorld->setEditMode(!isRunning);
+        m_editorCamera.stopFlying();            // The cursor is about to change hands
+
+        if (isRunning)
+        {
+            m_panelsToFocus.push_back(m_gamePanel.getName());
+        }
+    }
+
+    void EditorUi::updateGameCursor(InputState const& input) noexcept
+    {
+        // The game sets its cursor while it starts, which is not part of the input until the second frame.
+        if ((m_pWorld->getFrame() < 2u) || (m_pWorld->isEditMode() == m_isGameCursorPaused))
+        {
+            return;
+        }
+
+        m_isGameCursorPaused = m_pWorld->isEditMode();
+
+        if (m_isGameCursorPaused)
+        {
+            m_gameCursorMode = input.mouse.mode;
+        }
+
+        m_pInput->setCursorMode(m_isGameCursorPaused ? CursorMode::Normal : m_gameCursorMode);
     }
 
     void EditorUi::updateLayout() noexcept
@@ -165,17 +200,28 @@ namespace litl::editor
             ImGui::DockBuilderAddNode(dockSpaceId, ImGuiDockNodeFlags_DockSpace);
             ImGui::DockBuilderSetNodeSize(dockSpaceId, viewport->WorkSize);
 
-            // Each split takes a part of what is left. The scene gets the rest.
+            // Each split takes a part of what is left. The scene and the game get the rest.
             const auto toRatio = [](float width, float available) { return std::clamp(width / (std::max)(available, 1.0f), 0.1f, 0.4f); };
             ImGuiID sceneNode{ 0u };
             const ImGuiID rightNode = ImGui::DockBuilderSplitNode(dockSpaceId, ImGuiDir_Right, toRatio(rightWidth, viewport->WorkSize.x), nullptr, &sceneNode);
             const ImGuiID leftNode = ImGui::DockBuilderSplitNode(sceneNode, ImGuiDir_Left, toRatio(leftWidth, viewport->WorkSize.x - rightWidth), nullptr, &sceneNode);
 
-            ImGui::DockBuilderDockWindow(ScenePanel::Name, sceneNode);
+            ImGui::DockBuilderDockWindow(m_scenePanel.getName(), sceneNode);
+            ImGui::DockBuilderDockWindow(m_gamePanel.getName(), sceneNode);         // A second tab
             ImGui::DockBuilderDockWindow(EntityTreePanel::Name, leftNode);
             ImGui::DockBuilderDockWindow(InspectorPanel::Name, rightNode);
             ImGui::DockBuilderDockWindow(GpuTimingsPanel::Name, rightNode);        // A second tab
             ImGui::DockBuilderFinish(dockSpaceId);
+
+            m_panelsToFocus = { InspectorPanel::Name, m_scenePanel.getName() };
+        }
+        else if (ImGui::FindWindowSettingsByID(ImHashStr(m_gamePanel.getName())) == nullptr)
+        {
+            // The layout was saved before there was a panel for the game.
+            if (const ImGuiWindowSettings* scene = ImGui::FindWindowSettingsByID(ImHashStr(m_scenePanel.getName())); (scene != nullptr) && (scene->DockId != 0u))
+            {
+                ImGui::DockBuilderDockWindow(m_gamePanel.getName(), scene->DockId);
+            }
         }
 
         ImGui::DockSpaceOverViewport(dockSpaceId, viewport);

@@ -16,7 +16,7 @@ namespace litl
 
     bool isCameraCullable(Camera const& camera) noexcept
     {
-        return camera.getIsActive() && camera.getRenderTextureHandle().isValid();
+        return camera.isRendered() && camera.getRenderTextureHandle().isValid();
     }
 
     // -------------------------------------------------------------------------------------

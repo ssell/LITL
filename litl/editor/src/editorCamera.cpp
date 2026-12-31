@@ -6,10 +6,11 @@
 #include "litl-core/logging/logging.hpp"
 #include "litl-core/services/serviceProvider.hpp"
 #include "litl-ecs/world.hpp"
-#include "litl-engine/cameras/cameraManager.hpp"
+#include "litl-engine/constants.hpp"
 #include "litl-engine/ecs/components/editorOnly.hpp"
 #include "litl-engine/objects/camera.hpp"
 #include "litl-engine/objects/objectPool.hpp"
+#include "litl-engine/render/renderManager.hpp"
 #include "litl-engine/scene/sceneView.hpp"
 
 namespace litl::editor
@@ -25,12 +26,12 @@ namespace litl::editor
         constexpr float MaxDeltaTime = 0.1f;                        // So that a long frame does not turn into a long jump
     }
 
-    void EditorCamera::setup(ServiceProvider& services, ObjectPool& objectPool) noexcept
+    void EditorCamera::setup(ServiceProvider& services, RenderManager& renderManager, ObjectPool& objectPool) noexcept
     {
         m_pInput = services.get<Input>().get();
         m_pWorld = services.get<World>().get();
         m_pSceneView = services.get<SceneView>().get();
-        m_pCameraManager = services.get<CameraManager>().get();
+        m_pRenderManager = &renderManager;
         m_pObjectPool = &objectPool;
     }
 
@@ -42,102 +43,50 @@ namespace litl::editor
             return;
         }
 
-        if (m_pWorld->isEditMode() != m_isActive)
+        const Camera* gameCamera = m_pSceneView->getMainCamera();
+
+        if (!m_isCreated)
         {
-            m_isActive ? deactivate() : activate(input);
+            m_isCreated = true;
+            create(gameCamera);
         }
 
-        Camera* camera = m_isActive ? m_pObjectPool->getCamera(m_camera) : nullptr;
-
-        if (camera != nullptr)
+        if (Camera* camera = m_pObjectPool->getCamera(m_camera); camera != nullptr)
         {
-            // Which camera is the main one can be edited too.
-            if (const CameraHandle mainCamera = m_pCameraManager->getMainCamera(); mainCamera.isValid())
-            {
-                m_gameCamera = mainCamera;
-            }
-
-            copySettings(*camera);
+            copyExposure(*camera, gameCamera);
             fly(*camera, input, isMouseFree, dt);
         }
     }
 
-    void EditorCamera::activate(InputState const& input) noexcept
+    void EditorCamera::stopFlying() noexcept
     {
-        m_isActive = true;
-        m_gameCamera = m_pSceneView->getMainCameraHandle();
-        m_pausedCamera = m_gameCamera;
-
-        Camera* gameCamera = m_pObjectPool->getCamera(m_gameCamera);
-
-        if (!m_camera.isValid())
+        if (m_isFlying)
         {
-            create(gameCamera);
-        }
-
-        if (gameCamera != nullptr)
-        {
-            // Otherwise the scene would be drawn twice.
-            m_wasGameCameraActive = gameCamera->getIsActive();
-            gameCamera->setActive(false);
-        }
-
-        if (Camera* camera = m_pObjectPool->getCamera(m_camera); camera != nullptr)
-        {
-            camera->setActive(true);
-            m_pSceneView->setMainCamera(m_camera);
-            m_pCameraManager->setOverrideCamera(m_camera);
-        }
-
-        // The game may have hidden or locked the cursor.
-        m_gameCursorMode = input.mouse.mode;
-
-        if (m_gameCursorMode != CursorMode::Normal)
-        {
+            m_isFlying = false;
             m_pInput->setCursorMode(CursorMode::Normal);
         }
     }
 
-    void EditorCamera::deactivate() noexcept
-    {
-        m_isActive = false;
-        m_isFlying = false;
-
-        if (Camera* camera = m_pObjectPool->getCamera(m_camera); camera != nullptr)
-        {
-            camera->setActive(false);
-        }
-
-        m_pCameraManager->setOverrideCamera({});
-
-        if (Camera* pausedCamera = m_pObjectPool->getCamera(m_pausedCamera); pausedCamera != nullptr)
-        {
-            pausedCamera->setActive(m_wasGameCameraActive);
-        }
-
-        m_pSceneView->setMainCamera(m_gameCamera);
-        m_pInput->setCursorMode(m_gameCursorMode);
-    }
-
     void EditorCamera::create(Camera const* gameCamera) noexcept
     {
-        CameraDescriptor descriptor{};
+        CameraDescriptor descriptor{
+            .objectInfo = ObjectDescriptor{ .name = "LITL_EDITOR_Camera" },
+            .output = RenderOutput::Editor,
+            .clearColor = color{ 0.05f, 0.05f, 0.05f, 1.0f },
+            .zNear = 0.1f,
+            .zFar = 10000.0f,
+            .priority = 0u,                     // Only matters if there are more than constants::MaxSceneCameras, as the last ones are then not drawn
+            .shadows = CameraShadowSettings{ .enabled = true, .cascadeCount = constants::MaxShadowCascades }
+        };
 
         if (gameCamera != nullptr)
         {
-            descriptor = gameCamera->getDescriptor();
-
             // Start where the camera of the game is.
             const vec3 forward = gameCamera->getForward();
             m_position = gameCamera->getWorldPosition();
             m_yaw = std::atan2(forward.x(), forward.z());
             m_pitch = std::clamp(std::asin(std::clamp(forward.y(), -1.0f, 1.0f)), -MaxPitch, MaxPitch);
         }
-
-        descriptor.objectInfo.name = "LITL_EDITOR_Camera";
-        descriptor.type = CameraType::Standard;
-        descriptor.projection = CameraProjection::Perspective;
-        descriptor.renderTexture = {};          // Creates its own
 
         m_camera = m_pObjectPool->createCamera(descriptor);
         Camera* camera = m_pObjectPool->getCamera(m_camera);
@@ -148,40 +97,21 @@ namespace litl::editor
             return;
         }
 
+        camera->enableFeature(CameraFeatureFlagBits::Deferred);
         m_pWorld->addComponentImmediate(camera->getEntity(), EditorOnly{});
         applyPose(*camera);
     }
 
-    void EditorCamera::copySettings(Camera& camera) const noexcept
+    void EditorCamera::copyExposure(Camera& camera, Camera const* gameCamera) const noexcept
     {
-        Camera const* gameCamera = m_pObjectPool->getCamera(m_gameCamera);
+        PostProcessSettings settings{ .toneMapper = ToneMapper::ACES };
 
-        if (gameCamera == nullptr)
+        if (gameCamera != nullptr)
         {
-            return;
+            settings.ev100 = m_pRenderManager->getPostProcessSettings(*gameCamera).ev100;       // Every frame, as it can be edited
         }
 
-        // Every frame, as they can be edited.
-        if (camera.getFeatures() != gameCamera->getFeatures())
-        {
-            camera.disableFeature(camera.getFeatures());
-            camera.enableFeature(gameCamera->getFeatures());
-        }
-
-        if ((gameCamera->getProjection() == CameraProjection::Perspective) && (camera.getFieldOfView() != gameCamera->getFieldOfView()))
-        {
-            camera.setFieldOfView(gameCamera->getFieldOfView());
-        }
-
-        camera.setPostProcessSettings(gameCamera->getPostProcessSettings());
-        camera.setClearColor(gameCamera->getClearColor());
-        camera.setShadowsEnabled(gameCamera->getShadowsEnabled());
-        camera.setShadowCascadeCount(gameCamera->getDescriptor().shadows.cascadeCount);
-
-        if ((camera.getNear() != gameCamera->getNear()) || (camera.getFar() != gameCamera->getFar()))
-        {
-            camera.setClipPlanes(gameCamera->getNear(), gameCamera->getFar());
-        }
+        camera.setPostProcessSettings(settings);
     }
 
     void EditorCamera::fly(Camera& camera, InputState const& input, bool isMouseFree, float dt) noexcept
@@ -202,8 +132,7 @@ namespace litl::editor
 
         if (!input.mouse.down[rightButton])
         {
-            m_isFlying = false;
-            m_pInput->setCursorMode(CursorMode::Normal);
+            stopFlying();
             return;
         }
 

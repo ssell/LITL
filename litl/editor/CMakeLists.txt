@@ -31,7 +31,7 @@ add_executable(litl-editor
 	"src/gpuTimingsPanel.cpp"
 	"src/inspectorPanel.cpp"
 	"src/main.cpp"
-	"src/scenePanel.cpp"
+	"src/outputPanel.cpp"
 	"src/uiInput.cpp"
 	"src/uiRenderer.cpp"
 )

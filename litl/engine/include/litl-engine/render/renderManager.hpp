@@ -11,6 +11,7 @@
 #include "litl-engine/render/renderAttachmentFormats.hpp"
 #include "litl-engine/objects/objectHandles.hpp"
 #include "litl-engine/render/postProcessSettings.hpp"
+#include "litl-engine/render/renderOutput.hpp"
 
 namespace litl
 {
@@ -55,25 +56,37 @@ namespace litl
         LITL_API void setOverlayPass(PassBase* pass) noexcept;
 
         /// <summary>
-        /// Draws the finished image into a texture of this size instead of into the window, and changes its size if there already is one.
-        /// The window is then left empty for the overlay pass, which can show the texture. Used by the editor.
+        /// Draws an output into a texture of this size, and changes its size if there already is one. The Game output is otherwise drawn into
+        /// the window. With a texture the window is left empty for the overlay pass, which can show it. Used by the editor.
         ///
-        /// Must be called before the first frame, and can not be undone. Later calls change the size, for which the GPU has to become idle.
-        /// Only call it from the main thread, and before the frame is rendered.
+        /// The first call for each output must be before the first frame, starting with the Game output, and can not be undone.
+        /// Later calls change the size, for which the GPU has to become idle. Only call it from the main thread, and before the frame is rendered.
         /// </summary>
-        LITL_API void setSceneSize(uint32_t width, uint32_t height) noexcept;
+        LITL_API void setOutputSize(RenderOutput output, uint32_t width, uint32_t height) noexcept;
 
         /// <summary>
-        /// The size in pixels of the finished image. This is what the main camera and everything that is relative to the swapchain follows.
-        /// The same as the size of the swapchain, unless setSceneSize is used.
+        /// The size in pixels of an output. This is what its main camera and everything that is relative to the swapchain follows.
+        /// The same as the size of the swapchain, unless setOutputSize is used.
         /// </summary>
-        [[nodiscard]] LITL_API SwapChainDimensions getSceneSize() const noexcept;
+        [[nodiscard]] LITL_API SwapChainDimensions getOutputSize(RenderOutput output) const noexcept;
 
         /// <summary>
-        /// The texture with the finished image, or an invalid handle if it is drawn into the window. See setSceneSize.
-        /// Its values are sRGB, but its format is not. So a shader that samples it gets sRGB values. The overlay pass can sample it without a barrier.
+        /// The texture with the finished image, or an invalid handle if it is drawn into the window. See setOutputSize.
+        /// Its values are sRGB, but its format is not. So a shader that samples it gets sRGB values. The overlay pass can sample it without
+        /// a barrier, but only while the output is visible.
         /// </summary>
-        [[nodiscard]] LITL_API RenderTextureHandle getSceneTextureHandle() const noexcept;
+        [[nodiscard]] LITL_API RenderTextureHandle getOutputTextureHandle(RenderOutput output) const noexcept;
+
+        /// <summary>
+        /// The cameras of an output that is not visible are not drawn. For a panel that is closed or behind another one.
+        /// Has no effect on an output that is drawn into the window. Only call it from the main thread, and before the frame is rendered.
+        /// </summary>
+        LITL_API void setOutputVisible(RenderOutput output, bool visible) noexcept;
+
+        /// <summary>
+        /// Always false for the Editor output if it was never given a size.
+        /// </summary>
+        [[nodiscard]] LITL_API bool isOutputVisible(RenderOutput output) const noexcept;
 
         /// <summary>
         /// Blocks until the GPU is idle.

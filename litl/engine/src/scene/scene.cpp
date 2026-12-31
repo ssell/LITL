@@ -206,15 +206,17 @@ namespace litl
 
         for (auto* camera : cameras)
         {
+            camera->setOutputVisible({}, m_pRenderManager->isOutputVisible(camera->getOutput()));
+
             auto entity = camera->getEntity();
             auto gpuIndex = m_graph.getGpuBufferIndex(entity);
 
             if (gpuIndex != constants::uint32_null_index)
             {
-                if (camera->isMainCamera())
+                if (camera->isMainCamera() || (camera->getOutput() == RenderOutput::Editor))
                 {
                     // Set the aspect ratio to match the render target.
-                    const auto viewport = m_pRenderManager->getSceneSize();
+                    const auto viewport = m_pRenderManager->getOutputSize(camera->getOutput());
                     camera->setViewportSize(vec2{ static_cast<float>(viewport.width), static_cast<float>(viewport.height) });
                 }
                 else

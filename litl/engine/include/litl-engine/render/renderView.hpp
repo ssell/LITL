@@ -8,6 +8,7 @@
 #include "litl-core/math/types.hpp"
 #include "litl-core/math/bounds.hpp"
 #include "litl-engine/render/postProcessSettings.hpp"
+#include "litl-engine/render/renderOutput.hpp"
 #include "litl-engine/render/renderableEntity.hpp"
 #include "litl-engine/objects/renderTexture.hpp"
 #include "litl-engine/lights/shadows/shadowView.hpp"
@@ -93,6 +94,11 @@ namespace litl
         RenderViewType type{ RenderViewType::Camera };
         ShadowBiasSettings shadowBias{};
         uint32_t priority{ 0u };
+
+        /// <summary>
+        /// The image that the view is part of. Not used by shadow views.
+        /// </summary>
+        RenderOutput output{ RenderOutput::Game };
 
         /// <summary>
         /// The exposure that scene color is written with. Same value as RenderPerPassData::exposure.

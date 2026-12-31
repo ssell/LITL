@@ -61,18 +61,6 @@ namespace litl
         /// </summary>
         [[nodiscard]] LITL_API CameraHandle getCamera(Entity entity) const noexcept;
 
-        /// <summary>
-        /// The camera that is chosen by CameraSettings::isMainCamera, or an invalid handle if there is none.
-        /// Not affected by setOverrideCamera.
-        /// </summary>
-        [[nodiscard]] LITL_API CameraHandle getMainCamera() const noexcept;
-
-        /// <summary>
-        /// For looking at the scene with a camera of your own, such as that of an editor. As long as it is set none of the cameras with
-        /// CameraSettings draw, and SceneView::getMainCamera is left alone. Pass an invalid handle to stop.
-        /// </summary>
-        LITL_API void setOverrideCamera(CameraHandle camera) noexcept;
-
     private:
 
         struct Impl;

@@ -4,7 +4,7 @@
 
 #include <imgui.h>
 
-#include "scenePanel.hpp"
+#include "outputPanel.hpp"
 
 namespace litl::editor
 {
@@ -238,20 +238,20 @@ namespace litl::editor
         }
     }
 
-    InputCapture UiInput::finishFrame(InputState const& state, ScenePanel const& scenePanel) noexcept
+    InputCapture UiInput::finishFrame(InputState const& state, OutputPanel const& gamePanel) noexcept
     {
         const ImGuiIO& io = ImGui::GetIO();
 
         const bool isLocked = isCursorLocked(state);
 
         InputCapture capture{
-            .mouse = !scenePanel.hasMouse() && !isLocked,
-            .keyboard = io.WantCaptureKeyboard && !scenePanel.isActive()       // ImGui also wants it while any mouse button is held
+            .mouse = !gamePanel.hasMouse() && !isLocked,
+            .keyboard = io.WantCaptureKeyboard && !gamePanel.isActive()       // ImGui also wants it while any mouse button is held
         };
 
         if (!isLocked)          // A locked cursor has no position within the window
         {
-            capture.mouseArea = scenePanel.getMouseArea();
+            capture.mouseArea = gamePanel.getMouseArea();
         }
 
         // The shape is only the UI's while it uses the mouse. Otherwise it would overwrite what the game sets.

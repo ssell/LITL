@@ -47,7 +47,7 @@ namespace litl
             return false;
         }
 
-        const auto sceneSize = renderManager.getSceneSize();         // That of the swapchain, unless the scene is drawn into a texture
+        const auto outputSize = renderManager.getOutputSize(m_descriptor.output);
         const auto renderFormats = renderManager.getSceneRenderFormats();
         const auto rtId = s_rtCount.fetch_add(1u);
 
@@ -58,7 +58,7 @@ namespace litl
             break;
 
         case RenderTextureSizePolicy::SwapchainRelative:
-            setDimensions(ceil(m_descriptor.relativeWidth * static_cast<float>(sceneSize.width)), ceil(m_descriptor.relativeHeight * static_cast<float>(sceneSize.height)));
+            setDimensions(ceil(m_descriptor.relativeWidth * static_cast<float>(outputSize.width)), ceil(m_descriptor.relativeHeight * static_cast<float>(outputSize.height)));
             break;
 
         default:

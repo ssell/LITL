@@ -46,6 +46,7 @@ namespace litl
                     .name = std::format("{}_RT", m_descriptor.objectInfo.name)
                 },
                 .sizePolicy = RenderTextureSizePolicy::SwapchainRelative,
+                .output = m_descriptor.output
             };
 
             if (m_descriptor.type == CameraType::Standard)
@@ -115,7 +116,7 @@ namespace litl
         m_frustum = bounds::Frustum::fromViewProjection(
             m_viewProjMatrix, 
             bounds::FrustumExtractionOptions{
-                .useInfiniteFar = m_isMain
+                .useInfiniteFar = m_isMain || (m_descriptor.output == RenderOutput::Editor)
             });
     }
 
@@ -334,6 +335,21 @@ namespace litl
     bool Camera::getIsActive() const noexcept
     {
         return m_isActive;
+    }
+
+    RenderOutput Camera::getOutput() const noexcept
+    {
+        return m_descriptor.output;
+    }
+
+    void Camera::setOutputVisible(Authority<Scene> auth, bool visible) noexcept
+    {
+        m_isOutputVisible = visible;
+    }
+
+    bool Camera::isRendered() const noexcept
+    {
+        return m_isActive && m_isOutputVisible;
     }
 
     void Camera::setCameraPriority(uint32_t priority) noexcept

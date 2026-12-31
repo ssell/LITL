@@ -38,7 +38,7 @@ namespace litl
             uint32_t bloomTextureIndex{ 0u };
             float bloomIntensity{ 0.0f };           // 0 = off, bloomTextureIndex is not used
 
-            [[nodiscard]] static CompositePushConstants create(RenderView const& renderView, Texture* color, Texture* depth, Texture const* bloom, bool convertSRGB, vec2 sceneSize) noexcept
+            [[nodiscard]] static CompositePushConstants create(RenderView const& renderView, Texture* color, Texture* depth, Texture const* bloom, bool convertSRGB, vec2 outputSize) noexcept
             {
                 CompositePushConstants pushConstants{};
 
@@ -67,7 +67,7 @@ namespace litl
                 if (renderView.debugView == DebugView::None)        // Debug views show plain values
                 {
                     // The aspect ratio of what is seen on screen, which is not that of the render texture if the camera has its own viewport.
-                    const vec2 screenSize{ sceneSize.x() * renderView.view.viewport.extents.x(), sceneSize.y() * renderView.view.viewport.extents.y() };
+                    const vec2 screenSize{ outputSize.x() * renderView.view.viewport.extents.x(), outputSize.y() * renderView.view.viewport.extents.y() };
 
                     pushConstants.tonemapper = static_cast<uint32_t>(renderView.toneMapper);
                     pushConstants.vignetteIntensity = renderView.vignette.intensity;
@@ -147,15 +147,27 @@ namespace litl
             m_pRenderer->cmdPipelineBarriers(context.commandBufferHandle, m_barrierScratch);
         }
 
-        // ---------------------------------------------------------------------------------
-        // Barrier on the swapchain (or scene texture) and then draw each view's source RT onto it
+        for (uint32_t i = 0u; i < static_cast<uint32_t>(RenderOutput::Count); ++i)
+        {
+            const auto output = static_cast<RenderOutput>(i);
 
-        if (beginOutputRender(context))
+            if (m_pRenderManager->isOutputVisible(output))
+            {
+                processOutput(context, output);
+            }
+        }
+    }
+
+    void CompositePass::processOutput(RenderPassContext const& context, RenderOutput output) noexcept
+    {
+        // Barrier on the output and then draw the source RT of each of its views onto it. Also clears it if there are none.
+
+        if (beginOutputRender(context, output))
         {
             if (ensurePipelineExists())
             {
-                const auto sceneDimensions = m_pRenderManager->getSceneSize();
-                const vec2 sceneSize{ static_cast<float>(sceneDimensions.width), static_cast<float>(sceneDimensions.height) };
+                const auto outputDimensions = m_pRenderManager->getOutputSize(output);
+                const vec2 outputSize{ static_cast<float>(outputDimensions.width), static_cast<float>(outputDimensions.height) };
                 const bool convertSRGB = !dataFormatIsSRGB(getOutputFormat());       // Otherwise writing to it already converts
 
                 for (uint32_t i = 0u; i < static_cast<uint32_t>(context.renderViews.size()); ++i)
@@ -163,7 +175,7 @@ namespace litl
                     const RenderView& renderView = context.renderViews[i];
                     const RenderViewSources& renderViewSources = m_renderViewSourcesScratch[i];
 
-                    if ((renderViewSources.color == nullptr) && (renderViewSources.depth == nullptr))
+                    if ((renderView.output != output) || ((renderViewSources.color == nullptr) && (renderViewSources.depth == nullptr)))
                     {
                         continue;
                     }
@@ -174,7 +186,7 @@ namespace litl
                         renderViewSources.depth,
                         getBloomTexture(renderView, *m_pObjectPool),
                         convertSRGB,
-                        sceneSize);
+                        outputSize);
 
                     m_pRenderer->cmdSetViewportAndScissor(context.commandBufferHandle, createSetViewportAndScissorCommand(renderView, true));
                     m_pRenderer->cmdBindGraphicsPipeline(context.commandBufferHandle, m_graphicsPipelineHandle);
@@ -189,12 +201,13 @@ namespace litl
 
     DataFormat CompositePass::getOutputFormat() const noexcept
     {
-        const RenderTexture* sceneTexture = m_pObjectPool->getRenderTexture(m_pRenderManager->getSceneTextureHandle());
+        // The same for all outputs: either all of them are textures, or there only is the swapchain.
+        const RenderTexture* outputTexture = m_pObjectPool->getRenderTexture(m_pRenderManager->getOutputTextureHandle(RenderOutput::Game));
 
-        return (sceneTexture != nullptr) ? sceneTexture->getDescriptor().colorFormat : m_pRenderer->getSwapchainImageFormat();
+        return (outputTexture != nullptr) ? outputTexture->getDescriptor().colorFormat : m_pRenderer->getSwapchainImageFormat();
     }
 
-    bool CompositePass::beginOutputRender(RenderPassContext const& context) noexcept
+    bool CompositePass::beginOutputRender(RenderPassContext const& context, RenderOutput output) noexcept
     {
         constexpr RenderTargetOptions renderTargetOptions{
             .colorLoadOp = LoadOperationType::Clear,
@@ -208,7 +221,7 @@ namespace litl
                 .colorEnabled = true,
                 .depthEnabled = false
             },
-            .renderTexture = m_pObjectPool->getRenderTexture(m_pRenderManager->getSceneTextureHandle())        // Null for the swapchain
+            .renderTexture = m_pObjectPool->getRenderTexture(m_pRenderManager->getOutputTextureHandle(output))        // Null for the swapchain
         };
 
         return barrierAndBeginRender(context, outputRenderView, renderTargetOptions);

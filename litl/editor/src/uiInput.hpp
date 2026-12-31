@@ -7,7 +7,7 @@
 
 namespace litl::editor
 {
-    class ScenePanel;
+    class OutputPanel;
 
     /// <summary>
     /// Connects ImGui to the input of the engine: keys, text, the mouse, the clipboard, and the shape of the cursor.
@@ -28,9 +28,9 @@ namespace litl::editor
 
         /// <summary>
         /// Updates the shape of the cursor, and returns which input the UI uses. Call once the UI of the frame is built.
-        /// Input on the image of the scene is not used by the UI, although that is one of its panels.
+        /// Input on the image of the game is not used by the UI, although that is one of its panels.
         /// </summary>
-        [[nodiscard]] InputCapture finishFrame(InputState const& state, ScenePanel const& scenePanel) noexcept;
+        [[nodiscard]] InputCapture finishFrame(InputState const& state, OutputPanel const& gamePanel) noexcept;
 
     private:
 

@@ -8,8 +8,8 @@
 namespace litl
 {
     class Camera;
-    class CameraManager;
     class ObjectPool;
+    class RenderManager;
     class SceneView;
     class ServiceProvider;
     class World;
@@ -18,7 +18,8 @@ namespace litl
 namespace litl::editor
 {
     /// <summary>
-    /// The camera that is used while the scene is being edited. The main camera of the game is paused meanwhile, and is never moved.
+    /// The camera of the Scene panel. It is not part of the game, and works the same whether that is running or not.
+    /// It has none of the effects of the game's main camera, but follows its exposure. The scene could otherwise be black or white.
     ///
     /// Hold the right mouse button to look around, and then use WASD to move, Q and E to move down and up, Shift to move faster,
     /// and the scroll wheel to change the speed.
@@ -27,7 +28,7 @@ namespace litl::editor
     {
     public:
 
-        void setup(ServiceProvider& services, ObjectPool& objectPool) noexcept;
+        void setup(ServiceProvider& services, RenderManager& renderManager, ObjectPool& objectPool) noexcept;
 
         /// <summary>
         /// Call once per frame, before any systems run.
@@ -41,12 +42,15 @@ namespace litl::editor
         /// </summary>
         [[nodiscard]] bool isFlying() const noexcept { return m_isFlying; }
 
+        /// <summary>
+        /// Unlocks the cursor. Has no effect if the camera is not flying.
+        /// </summary>
+        void stopFlying() noexcept;
+
     private:
 
-        void activate(InputState const& input) noexcept;
-        void deactivate() noexcept;
         void create(Camera const* gameCamera) noexcept;
-        void copySettings(Camera& camera) const noexcept;
+        void copyExposure(Camera& camera, Camera const* gameCamera) const noexcept;
         void fly(Camera& camera, InputState const& input, bool isMouseFree, float dt) noexcept;
         void applyPose(Camera& camera) const noexcept;
         [[nodiscard]] vec3 getForward() const noexcept;
@@ -54,15 +58,11 @@ namespace litl::editor
         Input* m_pInput{ nullptr };
         World* m_pWorld{ nullptr };
         SceneView* m_pSceneView{ nullptr };
+        RenderManager* m_pRenderManager{ nullptr };
         ObjectPool* m_pObjectPool{ nullptr };
-        CameraManager* m_pCameraManager{ nullptr };
 
         CameraHandle m_camera{};
-        CameraHandle m_gameCamera{};
-        CameraHandle m_pausedCamera{};          // The main camera at the time that editing started. The game can have another one by now.
-        CursorMode m_gameCursorMode{ CursorMode::Normal };
-        bool m_wasGameCameraActive{ false };
-        bool m_isActive{ false };
+        bool m_isCreated{ false };              // Or at least tried to
 
         vec3 m_position{ 0.0f, 2.0f, -10.0f };
         float m_yaw{ 0.0f };                    // Radians

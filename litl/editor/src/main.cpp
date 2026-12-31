@@ -2,6 +2,7 @@
 #include <filesystem>
 #include <string>
 
+#include "litl-engine/constants.hpp"
 #include "litl-engine/engine.hpp"
 #include "litl-engine/gameModule.hpp"
 #include "litl-engine/project.hpp"
@@ -58,6 +59,9 @@ int main(int argc, char** argv)
 
     gameModule.config.assets.engineFolder = LITL_ENGINE_ASSETS_FOLDER;
     gameModule.config.assets.projectFolder = project.assetFolder;
+
+    // The camera of the editor has shadows as well, and must not take them from the cameras of the game.
+    gameModule.config.shadow.directionalLayers += litl::constants::MaxShadowCascades;
 
     // Todo (v0.6 step 4e): stop calling the bootstrap function, once the entities come from a scene file.
     litl::editor::EditorUi editorUi{ toUtf8(getPathNextToEditor("litl-editor.ini")) };          // Before the engine, as it has to outlive it

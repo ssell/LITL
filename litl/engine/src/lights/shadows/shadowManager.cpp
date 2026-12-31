@@ -527,7 +527,7 @@ namespace litl
     bool ShadowManager::cameraValidForShadows(Camera const* camera) noexcept
     {
         return (camera != nullptr) &&
-            camera->getIsActive() &&
+            camera->isRendered() &&
             (camera->getCameraType() == CameraType::Standard) &&
             camera->getShadowsEnabled();
     }

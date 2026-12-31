@@ -10,6 +10,7 @@
 #include "litl-engine/objects/objectDescriptor.hpp"
 #include "litl-engine/objects/objectHandles.hpp"
 #include "litl-engine/objects/texture.hpp"
+#include "litl-engine/render/renderOutput.hpp"
 
 namespace litl
 {
@@ -19,7 +20,7 @@ namespace litl
     enum class RenderTextureSizePolicy : uint8_t
     {
         Fixed = 0u,
-        SwapchainRelative = 1u          // Relative to the scene texture instead, if there is one. See RenderManager::setSceneSize
+        SwapchainRelative = 1u          // Or to RenderTextureDescriptor::output, if that is not drawn into the window. See RenderManager::setOutputSize
     };
 
     struct RenderTextureResourceDescriptor
@@ -35,6 +36,11 @@ namespace litl
         /// Is the size of the render texture fixed/manually updated, or does it size automatically alongside the swapchain?
         /// </summary>
         RenderTextureSizePolicy sizePolicy{ RenderTextureSizePolicy::Fixed };
+
+        /// <summary>
+        /// If sizePolicy is SwapchainRelative, this is the output that the texture is relative to.
+        /// </summary>
+        RenderOutput output{ RenderOutput::Game };
 
         /// <summary>
         /// If sizePolicy is Fixed, this is the width of the texture.
