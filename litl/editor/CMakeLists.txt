@@ -27,11 +27,11 @@ target_compile_definitions(imgui PUBLIC IMGUI_USE_WCHAR32)
 add_executable(litl-editor
 	"src/litl-editor/editorCamera.cpp"
 	"src/litl-editor/editorUi.cpp"
-	"src/litl-editor/entityTreePanel.cpp"
-	"src/litl-editor/gpuTimingsPanel.cpp"
-	"src/litl-editor/inspectorPanel.cpp"
+	"src/litl-editor/panels/entityTreePanel.cpp"
+	"src/litl-editor/panels/gpuTimingsPanel.cpp"
+	"src/litl-editor/panels/inspectorPanel.cpp"
 	"src/litl-editor/main.cpp"
-	"src/litl-editor/outputPanel.cpp"
+	"src/litl-editor/panels/outputPanel.cpp"
 	"src/litl-editor/uiInput.cpp"
 	"src/litl-editor/uiRenderer.cpp"
 )

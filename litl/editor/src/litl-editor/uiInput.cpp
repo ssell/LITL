@@ -2,7 +2,7 @@
 #include <imgui.h>
 
 #include "litl-editor/uiInput.hpp"
-#include "litl-editor/outputPanel.hpp"
+#include "litl-editor/panels/outputPanel.hpp"
 
 namespace litl::editor
 {

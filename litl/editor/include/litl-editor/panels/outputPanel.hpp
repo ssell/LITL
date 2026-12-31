@@ -3,6 +3,7 @@
 
 #include <cstdint>
 
+#include "litl-editor/panels/editorPanel.hpp"
 #include "litl-core/math/types.hpp"
 #include "litl-engine/render/renderOutput.hpp"
 #include "litl-platform/input/inputCapture.hpp"
@@ -18,19 +19,17 @@ namespace litl::editor
     /// <summary>
     /// Shows the finished image of a RenderOutput, which is rendered in the size of this panel. Nothing is rendered while the panel can not be seen.
     /// </summary>
-    class OutputPanel final
+    class OutputPanel final : public EditorPanel
     {
     public:
 
         /// <param name="name">Must stay valid for as long as the panel exists.</param>
         OutputPanel(char const* name, RenderOutput output) noexcept : m_pName(name), m_output(output) {}
 
+        void setup(ServiceProvider& services) noexcept override;
+        void draw(EditorContext& context) noexcept override;
+
         [[nodiscard]] char const* getName() const noexcept { return m_pName; }
-
-        /// <param name="width">The size until the panel is first drawn.</param>
-        void setup(RenderManager& renderManager, ObjectPool& objectPool, uint32_t width, uint32_t height) noexcept;
-
-        void draw(float dt) noexcept;
 
         /// <summary>
         /// Is the mouse over the image with nothing on top, or was a button pressed there and is still held?

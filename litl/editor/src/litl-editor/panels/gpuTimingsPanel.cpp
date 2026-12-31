@@ -1,6 +1,6 @@
 #include <imgui.h>
 
-#include "litl-editor/gpuTimingsPanel.hpp"
+#include "litl-editor/panels/gpuTimingsPanel.hpp"
 
 namespace litl::editor
 {
@@ -9,13 +9,18 @@ namespace litl::editor
         m_averager.update(timings, dt);
     }
 
-    void GpuTimingsPanel::draw(bool& isOpen) const noexcept
+    void GpuTimingsPanel::setup(ServiceProvider& services) noexcept
+    {
+        
+    }
+
+    void GpuTimingsPanel::draw(EditorContext& context) noexcept
     {
         ImGui::SetNextWindowPos(ImVec2{ 10.0f, 30.0f }, ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize(ImVec2{ 380.0f, 340.0f }, ImGuiCond_FirstUseEver);
 
         // End is always called, also if Begin returns false because the panel is collapsed.
-        if (ImGui::Begin(Name, &isOpen))
+        if (ImGui::Begin(Name, m_pCloseFlag))
         {
             const auto averages = m_averager.getAverages();
 

@@ -6,6 +6,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include "litl-editor/panels/editorPanel.hpp"
 #include "litl-ecs/entity/entity.hpp"
 
 namespace litl
@@ -13,7 +14,6 @@ namespace litl
     class AssetManager;
     class ObjectPool;
     class SceneView;
-    class ServiceProvider;
     class World;
 }
 
@@ -23,21 +23,14 @@ namespace litl::editor
     /// Lists the entities of the scene below their parents, and lets one of them be selected.
     /// Entities without a Transform are not part of the scene, and so are not listed.
     /// </summary>
-    class EntityTreePanel final
+    class EntityTreePanel final : public EditorPanel
     {
     public:
 
         static constexpr char const* Name = "Entities";
 
-        void setup(ServiceProvider& services, ObjectPool& objectPool) noexcept;
-
-        /// <param name="selected">The selected entity, or Entity::null(). Changed if another one is clicked on.</param>
-        void draw(bool& isOpen, Entity& selected) noexcept;
-
-        /// <summary>
-        /// The name of the entity. If it has none, then what it is and its index.
-        /// </summary>
-        [[nodiscard]] std::string getLabel(Entity entity) const noexcept;
+        void setup(ServiceProvider& services) noexcept override;
+        void draw(EditorContext& context) noexcept override;
 
     private:
 
@@ -47,12 +40,9 @@ namespace litl::editor
             uint32_t depth{ 0u };
         };
 
-        /// <summary>
-        /// Adds a row for each of the entities, each followed by those of its children if it is open.
-        /// </summary>
         void addRows(std::vector<Entity> const& entities, uint32_t depth) noexcept;
-        void drawRow(Row const& row, Entity& selected) noexcept;
-
+        void drawRow(Row const& row, EditorContext& context) noexcept;
+        [[nodiscard]] std::string getLabel(Entity entity) const noexcept;
         [[nodiscard]] bool isListed(Entity entity) const noexcept;
         [[nodiscard]] bool hasListedChildren(Entity entity) noexcept;
 

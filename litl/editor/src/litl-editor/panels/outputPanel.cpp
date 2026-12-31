@@ -1,10 +1,12 @@
 #include <imgui.h>
 
-#include "litl-editor/outputPanel.hpp"
+#include "litl-editor/panels/outputPanel.hpp"
 #include "litl-editor/uiRenderer.hpp"
+#include "litl-core/services/serviceProvider.hpp"
 #include "litl-engine/objects/objectPool.hpp"
 #include "litl-engine/render/renderManager.hpp"
 #include "litl-renderer/renderer.hpp"
+#include "litl-platform/window/window.hpp"
 
 namespace litl::editor
 {
@@ -14,14 +16,16 @@ namespace litl::editor
         constexpr float ResizeDelaySeconds = 0.15f;
     }
 
-    void OutputPanel::setup(RenderManager& renderManager, ObjectPool& objectPool, uint32_t width, uint32_t height) noexcept
+    void OutputPanel::setup(ServiceProvider& services) noexcept
     {
-        m_pRenderManager = &renderManager;
-        m_pObjectPool = &objectPool;
-        m_pRenderManager->setOutputSize(m_output, width, height);
+        auto window = services.get<Window>();
+
+        m_pRenderManager = services.get<RenderManager>().get();
+        m_pObjectPool = services.get<ObjectPool>().get();
+        m_pRenderManager->setOutputSize(m_output, window->getFrameBufferWidth(), window->getFrameBufferHeight());
     }
 
-    void OutputPanel::draw(float dt) noexcept
+    void OutputPanel::draw(EditorContext& context) noexcept
     {
         m_wasActive = m_isActive;
         m_isActive = false;
@@ -46,7 +50,7 @@ namespace litl::editor
             const uint32_t width = static_cast<uint32_t>(available.x);
             const uint32_t height = static_cast<uint32_t>(available.y);
 
-            updateOutputSize(width, height, dt);
+            updateOutputSize(width, height, context.deltaTime);
 
             const ImVec2 position = ImGui::GetCursorScreenPos();
             const ImVec2 size{ static_cast<float>(width), static_cast<float>(height) };

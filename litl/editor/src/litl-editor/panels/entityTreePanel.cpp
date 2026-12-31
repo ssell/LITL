@@ -3,7 +3,8 @@
 #include <string_view>
 #include <imgui.h>
 
-#include "litl-editor/entityTreePanel.hpp"
+#include "litl-editor/panels/entityTreePanel.hpp"
+#include "litl-core/assert.hpp"
 #include "litl-core/services/serviceProvider.hpp"
 #include "litl-ecs/world.hpp"
 #include "litl-engine/assets/assetManager.hpp"
@@ -22,20 +23,20 @@
 
 namespace litl::editor
 {
-    void EntityTreePanel::setup(ServiceProvider& services, ObjectPool& objectPool) noexcept
+    void EntityTreePanel::setup(ServiceProvider& services) noexcept
     {
         m_pWorld = services.get<World>().get();
         m_pSceneView = services.get<SceneView>().get();
         m_pAssetManager = services.get<AssetManager>().get();
-        m_pObjectPool = &objectPool;
+        m_pObjectPool = services.get<ObjectPool>().get();
     }
 
-    void EntityTreePanel::draw(bool& isOpen, Entity& selected) noexcept
+    void EntityTreePanel::draw(EditorContext& context) noexcept
     {
         ImGui::SetNextWindowPos(ImVec2{ 10.0f, 30.0f }, ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize(ImVec2{ 260.0f, 500.0f }, ImGuiCond_FirstUseEver);
 
-        if (ImGui::Begin(Name, &isOpen))
+        if (ImGui::Begin(Name, m_pCloseFlag))
         {
             ImGui::Checkbox("Show model parts", &m_showModelParts);
             ImGui::SetItemTooltip("Also list the entities that are created for the nodes of a model.");
@@ -64,7 +65,7 @@ namespace litl::editor
                 {
                     for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
                     {
-                        drawRow(m_rows[static_cast<size_t>(i)], selected);
+                        drawRow(m_rows[static_cast<size_t>(i)], context);
                     }
                 }
 
@@ -72,7 +73,8 @@ namespace litl::editor
 
                 if (ImGui::IsWindowHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::IsAnyItemHovered())
                 {
-                    selected = Entity::null();
+                    context.selectedEntity = Entity::null();
+                    context.selectedEntityLabel = "";
                 }
             }
 
@@ -102,7 +104,7 @@ namespace litl::editor
         }
     }
 
-    void EntityTreePanel::drawRow(Row const& row, Entity& selected) noexcept
+    void EntityTreePanel::drawRow(Row const& row, EditorContext& context) noexcept
     {
         const bool hasChildren = hasListedChildren(row.entity);
         const bool wasOpen = hasChildren && m_openEntities.contains(row.entity);
@@ -117,7 +119,7 @@ namespace litl::editor
             flags |= ImGuiTreeNodeFlags_Leaf;
         }
 
-        if (row.entity == selected)
+        if (row.entity == context.selectedEntity)
         {
             flags |= ImGuiTreeNodeFlags_Selected;
         }
@@ -134,7 +136,8 @@ namespace litl::editor
 
         if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen())
         {
-            selected = row.entity;
+            context.selectedEntity = row.entity;
+            context.selectedEntityLabel = getLabel(context.selectedEntity);
         }
 
         if (indent > 0.0f)

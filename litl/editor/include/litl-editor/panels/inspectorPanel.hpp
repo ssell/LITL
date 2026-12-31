@@ -6,7 +6,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include "litl-ecs/entity/entity.hpp"
+#include "litl-editor/panels/editorPanel.hpp"
 #include "litl-editor/rotationAngles.hpp"
 
 namespace litl
@@ -26,17 +26,14 @@ namespace litl::editor
     /// This only uses the descriptions of the components (LITL_DESCRIBE_COMPONENT), and so works for those of the game as well.
     /// Values are changed right away. This is safe as the UI is built before any system runs, see EditorUi.
     /// </summary>
-    class InspectorPanel final
+    class InspectorPanel final : public EditorPanel
     {
     public:
 
         static constexpr char const* Name = "Inspector";
 
-        void setup(ServiceProvider& services) noexcept;
-
-        /// <param name="entity">The selected entity. Either alive or Entity::null().</param>
-        /// <param name="label">What to call the entity if it has no name.</param>
-        void draw(bool& isOpen, Entity entity, std::string const& label) noexcept;
+        void setup(ServiceProvider& services) noexcept override;
+        void draw(EditorContext& context) noexcept override;
 
     private:
 

@@ -35,11 +35,15 @@ namespace litl::editor
 
         m_uiInput.setup(*m_pInput);
         m_uiRenderer.setup(services, renderManager, objectPool);
-        m_gamePanel.setup(renderManager, objectPool, m_pWindow->getFrameBufferWidth(), m_pWindow->getFrameBufferHeight());         // First, see RenderManager::setOutputSize
-        m_scenePanel.setup(renderManager, objectPool, m_pWindow->getFrameBufferWidth(), m_pWindow->getFrameBufferHeight());
-        m_entityTreePanel.setup(services, objectPool);
+        m_gamePanel.setup(services);         // First, see RenderManager::setOutputSize
+        m_scenePanel.setup(services);
+        m_entityTreePanel.setup(services);
         m_inspectorPanel.setup(services);
         m_editorCamera.setup(services, renderManager, objectPool);
+
+        m_inspectorPanel.setCanClose(m_showInspector);
+        m_gpuTimingsPanel.setCanClose(m_showGpuTimings);
+
         setGameRunning(false);
 
         m_lastFrameTime = std::chrono::steady_clock::now();
@@ -66,6 +70,7 @@ namespace litl::editor
 
         const auto now = std::chrono::steady_clock::now();
         io.DeltaTime = (std::max)(std::chrono::duration<float>(now - m_lastFrameTime).count(), 0.0001f);       // ImGui does not allow 0
+        m_context.deltaTime = io.DeltaTime;
         m_lastFrameTime = now;
 
         // A minimized window has no size. ImGui would then move its windows, so keep the last size.
@@ -98,28 +103,29 @@ namespace litl::editor
         drawMenuBar();
         updateLayout();
 
-        m_scenePanel.draw(io.DeltaTime);
-        m_gamePanel.draw(io.DeltaTime);
+        m_scenePanel.draw(m_context);
+        m_gamePanel.draw(m_context);
 
         // Also if its index is already used by a new entity, as that one has another version.
-        if (!m_pWorld->isAlive(m_selectedEntity))
+        if (!m_pWorld->isAlive(m_context.selectedEntity))
         {
-            m_selectedEntity = Entity::null();
+            m_context.selectedEntity = Entity::null();
         }
 
         if (m_showEntities)
         {
-            m_entityTreePanel.draw(m_showEntities, m_selectedEntity);
+            m_entityTreePanel.draw(m_context);
         }
 
         if (m_showGpuTimings)
         {
-            m_gpuTimingsPanel.draw(m_showGpuTimings);
+            m_gpuTimingsPanel.draw(m_context);
         }
 
         if (m_showInspector)
         {
-            m_inspectorPanel.draw(m_showInspector, m_selectedEntity, m_selectedEntity.isNull() ? std::string{} : m_entityTreePanel.getLabel(m_selectedEntity));
+            // m_context.selectedEntity.isNull() ? std::string{} : m_entityTreePanel.getLabel(m_context.selectedEntity)
+            m_inspectorPanel.draw(m_context);
         }
 
         if (m_showImGuiDemo)

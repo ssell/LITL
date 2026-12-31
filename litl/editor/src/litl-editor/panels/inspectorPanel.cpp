@@ -8,7 +8,7 @@
 #include <string_view>
 #include <imgui.h>
 
-#include "litl-editor/inspectorPanel.hpp"
+#include "litl-editor/panels/inspectorPanel.hpp"
 #include "litl-editor/displayColor.hpp"
 #include "litl-core/math/types.hpp"
 #include "litl-core/reflection.hpp"
@@ -260,29 +260,31 @@ namespace litl::editor
         m_pWorld = services.get<World>().get();
     }
 
-    void InspectorPanel::draw(bool& isOpen, Entity entity, std::string const& label) noexcept
+    void InspectorPanel::draw(EditorContext& context) noexcept
     {
-        if (entity != m_entity)
+        if (context.selectedEntity != m_entity)
         {
-            m_entity = entity;
+            m_entity = context.selectedEntity;
             m_angles.clear();
         }
 
         ImGui::SetNextWindowPos(ImVec2{ 280.0f, 30.0f }, ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize(ImVec2{ 380.0f, 500.0f }, ImGuiCond_FirstUseEver);
 
-        if (ImGui::Begin(Name, &isOpen))
+        if (ImGui::Begin(Name, m_pCloseFlag))
         {
-            if (entity.isNull())
+            if (context.selectedEntity.isNull())
             {
                 ImGui::TextDisabled("Nothing is selected.");
             }
             else
             {
                 // Part of the id of each widget, so that text that is being typed can not end up in another entity.
-                ImGui::PushID(static_cast<int>(entity.index));
-                ImGui::PushID(static_cast<int>(entity.version));
-                drawEntity(entity, label);
+                ImGui::PushID(static_cast<int>(context.selectedEntity.index));
+                ImGui::PushID(static_cast<int>(context.selectedEntity.version));
+
+                drawEntity(context.selectedEntity, context.selectedEntityLabel);
+
                 ImGui::PopID();
                 ImGui::PopID();
             }

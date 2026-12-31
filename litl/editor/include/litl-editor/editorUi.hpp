@@ -7,13 +7,14 @@
 
 #include "litl-engine/render/passes/passBase.hpp"
 
-#include "editorCamera.hpp"
-#include "entityTreePanel.hpp"
-#include "gpuTimingsPanel.hpp"
-#include "inspectorPanel.hpp"
-#include "outputPanel.hpp"
-#include "uiInput.hpp"
-#include "uiRenderer.hpp"
+#include "litl-editor/editorContext.hpp"
+#include "litl-editor/editorCamera.hpp"
+#include "litl-editor/panels/entityTreePanel.hpp"
+#include "litl-editor/panels/gpuTimingsPanel.hpp"
+#include "litl-editor/panels/inspectorPanel.hpp"
+#include "litl-editor/panels/outputPanel.hpp"
+#include "litl-editor/uiInput.hpp"
+#include "litl-editor/uiRenderer.hpp"
 
 struct ImGuiContext;
 
@@ -80,7 +81,8 @@ namespace litl::editor
         EntityTreePanel m_entityTreePanel{};
         InspectorPanel m_inspectorPanel{};
         GpuTimingsPanel m_gpuTimingsPanel{};
-        Entity m_selectedEntity{ Entity::null() };
+        EditorContext m_context{};
+
         std::vector<char const*> m_panelsToFocus;       // Brings their tabs to the front, starting with the next frame
         std::string m_layoutFile;               // ImGui expects a pointer that stays valid
         CursorMode m_gameCursorMode{ CursorMode::Normal };
