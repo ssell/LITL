@@ -28,7 +28,13 @@ namespace litl::editor
 
         /// <summary>
         /// Updates the shape of the cursor, and returns which input the UI uses. Call once the UI of the frame is built.
-        /// Input on the image of the game is not used by the UI, although that is one of its panels.
+        /// Input on the image of the game is not used by the UI, although that is one of its panels:
+        ///
+        ///     - The mouse is the game's while it is over the image, or was pressed there and is still held.
+        ///     - The keyboard is the game's while its panel has the focus.
+        ///     - Both are the game's while it locks the cursor, as no other panel can be clicked then.
+        ///
+        /// A text box that is being edited always keeps the keyboard.
         /// </summary>
         [[nodiscard]] InputCapture finishFrame(InputState const& state, OutputPanel const& gamePanel) noexcept;
 

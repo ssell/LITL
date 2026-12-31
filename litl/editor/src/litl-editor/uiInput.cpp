@@ -242,9 +242,11 @@ namespace litl::editor
 
         const bool isLocked = isCursorLocked(state);
 
+        const bool isUsedByWidget = io.WantCaptureKeyboard && !gamePanel.isActive();       // ImGui also wants it while any mouse button is held
+
         InputCapture capture{
             .mouse = !gamePanel.hasMouse() && !isLocked,
-            .keyboard = io.WantCaptureKeyboard && !gamePanel.isActive()       // ImGui also wants it while any mouse button is held
+            .keyboard = isUsedByWidget || (!gamePanel.hasKeyboard() && !isLocked)
         };
 
         if (!isLocked)          // A locked cursor has no position within the window

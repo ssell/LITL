@@ -260,7 +260,7 @@ namespace litl::editor
         m_pWorld = services.get<World>().get();
     }
 
-    void InspectorPanel::draw(EditorContext& context) noexcept
+    void InspectorPanel::drawContent(EditorContext& context) noexcept
     {
         if (context.selectedEntity != m_entity)
         {
@@ -268,29 +268,21 @@ namespace litl::editor
             m_angles.clear();
         }
 
-        ImGui::SetNextWindowPos(ImVec2{ 280.0f, 30.0f }, ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize(ImVec2{ 380.0f, 500.0f }, ImGuiCond_FirstUseEver);
-
-        if (ImGui::Begin(Name, m_pCloseFlag))
+        if (context.selectedEntity.isNull())
         {
-            if (context.selectedEntity.isNull())
-            {
-                ImGui::TextDisabled("Nothing is selected.");
-            }
-            else
-            {
-                // Part of the id of each widget, so that text that is being typed can not end up in another entity.
-                ImGui::PushID(static_cast<int>(context.selectedEntity.index));
-                ImGui::PushID(static_cast<int>(context.selectedEntity.version));
-
-                drawEntity(context.selectedEntity, context.selectedEntityLabel);
-
-                ImGui::PopID();
-                ImGui::PopID();
-            }
+            ImGui::TextDisabled("Nothing is selected.");
         }
+        else
+        {
+            // Part of the id of each widget, so that text that is being typed can not end up in another entity.
+            ImGui::PushID(static_cast<int>(context.selectedEntity.index));
+            ImGui::PushID(static_cast<int>(context.selectedEntity.version));
 
-        ImGui::End();
+            drawEntity(context.selectedEntity, context.selectedEntityLabel);
+
+            ImGui::PopID();
+            ImGui::PopID();
+        }
     }
 
     void InspectorPanel::drawEntity(Entity entity, std::string const& label) noexcept

@@ -6,11 +6,13 @@ namespace litl::tests
 {
     LITL_TEST_CASE("Frame Limiter 60 FPS", "[engine::frame]")
     {
+        // Before the limiter, as that counts from when it is created. Otherwise the time between the two is missing from the measurement.
+        auto startTime = std::chrono::steady_clock::now();
+
         FrameLimiter frameLimiter;
         frameLimiter.setTargetFps(60.0f);
 
         uint32_t frameCount = 0;
-        auto startTime = std::chrono::steady_clock::now();
 
         while (frameCount++ < 60)
         {
@@ -29,11 +31,13 @@ namespace litl::tests
 
     LITL_TEST_CASE("Frame Limiter 30 FPS", "[engine::frame]")
     {
+        // Before the limiter, as that counts from when it is created. Otherwise the time between the two is missing from the measurement.
+        auto startTime = std::chrono::steady_clock::now();
+
         FrameLimiter frameLimiter;
         frameLimiter.setTargetFps(30.0f);
 
         uint32_t frameCount = 0;
-        auto startTime = std::chrono::steady_clock::now();
 
         while (frameCount < 60)
         {

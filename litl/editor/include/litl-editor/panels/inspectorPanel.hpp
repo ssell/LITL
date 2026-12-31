@@ -30,13 +30,13 @@ namespace litl::editor
     {
     public:
 
-        static constexpr char const* Name = "Inspector";
+        InspectorPanel() noexcept : EditorPanel({ .name = "Inspector", .position = vec2{ 280.0f, 30.0f } }) {}
 
         void setup(ServiceProvider& services) noexcept override;
-        void draw(EditorContext& context) noexcept override;
 
     private:
 
+        void drawContent(EditorContext& context) noexcept override;
         void drawEntity(Entity entity, std::string const& label) noexcept;
         void drawName(Entity entity, std::string const& label) noexcept;
         void drawComponent(Entity entity, ComponentDescriptor const& component) noexcept;

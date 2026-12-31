@@ -13,10 +13,9 @@ namespace litl::editor
     {
     public:
 
-        static constexpr const char* Name = "GPU Timings";
+        GpuTimingsPanel() noexcept : EditorPanel({ .name = "GPU Timings", .size = vec2{ 380.0f, 340.0f } }) {}
 
         void setup(ServiceProvider& services) noexcept override;
-        void draw(EditorContext& context) noexcept override;
 
         /// <summary>
         /// Call once per frame, also while the panel is closed. It then has something to show as soon as it is opened.
@@ -24,6 +23,8 @@ namespace litl::editor
         void update(GpuTimings const& timings, float dt) noexcept;
 
     private:
+
+        void drawContent(EditorContext& context) noexcept override;
 
         static constexpr float IntervalSeconds = 0.5f;
 

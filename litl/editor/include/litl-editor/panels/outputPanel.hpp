@@ -24,12 +24,9 @@ namespace litl::editor
     public:
 
         /// <param name="name">Must stay valid for as long as the panel exists.</param>
-        OutputPanel(char const* name, RenderOutput output) noexcept : m_pName(name), m_output(output) {}
+        OutputPanel(char const* name, RenderOutput output) noexcept : EditorPanel({ .name = name, .isFilled = true }), m_output(output) {}
 
         void setup(ServiceProvider& services) noexcept override;
-        void draw(EditorContext& context) noexcept override;
-
-        [[nodiscard]] char const* getName() const noexcept { return m_pName; }
 
         /// <summary>
         /// Is the mouse over the image with nothing on top, or was a button pressed there and is still held?
@@ -42,15 +39,26 @@ namespace litl::editor
         [[nodiscard]] bool isActive() const noexcept { return m_isActive || m_wasActive; }
 
         /// <summary>
+        /// Does the panel have the focus, and an image to go with it?
+        /// </summary>
+        [[nodiscard]] bool hasKeyboard() const noexcept { return hasFocus() && m_isImageShown; }
+
+        /// <summary>
         /// Where the image is within the window.
         /// </summary>
         [[nodiscard]] InputMouseArea const& getMouseArea() const noexcept { return m_mouseArea; }
 
     private:
 
+        void drawContent(EditorContext& context) noexcept override;
+        void onHidden() noexcept override;
+
+        /// <summary>
+        /// Also forgets what the mouse did on the image, for drawContent to find out again.
+        /// </summary>
+        void setImageShown(bool isShown) noexcept;
         void updateOutputSize(uint32_t width, uint32_t height, float dt) noexcept;
 
-        char const* m_pName{ nullptr };
         RenderOutput m_output{};
         RenderManager* m_pRenderManager{ nullptr };
         ObjectPool* m_pObjectPool{ nullptr };
@@ -58,6 +66,7 @@ namespace litl::editor
         uint32_t m_width{ 0u };             // Of the panel. The output follows once this no longer changes.
         uint32_t m_height{ 0u };
         float m_unchangedSeconds{ 0.0f };
+        bool m_isImageShown{ false };
         bool m_isHovered{ false };
         bool m_isActive{ false };
         bool m_wasActive{ false };

@@ -39,8 +39,10 @@ namespace litl::editor
         m_scenePanel.setup(services);
         m_entityTreePanel.setup(services);
         m_inspectorPanel.setup(services);
+        m_gpuTimingsPanel.setup(services);
         m_editorCamera.setup(services, renderManager, objectPool);
 
+        m_entityTreePanel.setCanClose(m_showEntities);
         m_inspectorPanel.setCanClose(m_showInspector);
         m_gpuTimingsPanel.setCanClose(m_showGpuTimings);
 
@@ -112,21 +114,9 @@ namespace litl::editor
             m_context.selectedEntity = Entity::null();
         }
 
-        if (m_showEntities)
-        {
-            m_entityTreePanel.draw(m_context);
-        }
-
-        if (m_showGpuTimings)
-        {
-            m_gpuTimingsPanel.draw(m_context);
-        }
-
-        if (m_showInspector)
-        {
-            // m_context.selectedEntity.isNull() ? std::string{} : m_entityTreePanel.getLabel(m_context.selectedEntity)
-            m_inspectorPanel.draw(m_context);
-        }
+        m_entityTreePanel.draw(m_context);
+        m_gpuTimingsPanel.draw(m_context);
+        m_inspectorPanel.draw(m_context);           // After the entities, so that a click there shows right away
 
         if (m_showImGuiDemo)
         {
@@ -212,12 +202,12 @@ namespace litl::editor
 
             ImGui::DockBuilderDockWindow(m_scenePanel.getName(), sceneNode);
             ImGui::DockBuilderDockWindow(m_gamePanel.getName(), sceneNode);         // A second tab
-            ImGui::DockBuilderDockWindow(EntityTreePanel::Name, leftNode);
-            ImGui::DockBuilderDockWindow(InspectorPanel::Name, rightNode);
-            ImGui::DockBuilderDockWindow(GpuTimingsPanel::Name, rightNode);        // A second tab
+            ImGui::DockBuilderDockWindow(m_entityTreePanel.getName(), leftNode);
+            ImGui::DockBuilderDockWindow(m_inspectorPanel.getName(), rightNode);
+            ImGui::DockBuilderDockWindow(m_gpuTimingsPanel.getName(), rightNode);        // A second tab
             ImGui::DockBuilderFinish(dockSpaceId);
 
-            m_panelsToFocus = { InspectorPanel::Name, m_scenePanel.getName() };
+            m_panelsToFocus = { m_inspectorPanel.getName(), m_scenePanel.getName() };
         }
         else if (ImGui::FindWindowSettingsByID(ImHashStr(m_gamePanel.getName())) == nullptr)
         {
@@ -251,9 +241,9 @@ namespace litl::editor
 
         if (ImGui::BeginMenu("View"))
         {
-            ImGui::MenuItem(EntityTreePanel::Name, nullptr, &m_showEntities);
-            ImGui::MenuItem(InspectorPanel::Name, nullptr, &m_showInspector);
-            ImGui::MenuItem(GpuTimingsPanel::Name, nullptr, &m_showGpuTimings);
+            ImGui::MenuItem(m_entityTreePanel.getName(), nullptr, &m_showEntities);
+            ImGui::MenuItem(m_inspectorPanel.getName(), nullptr, &m_showInspector);
+            ImGui::MenuItem(m_gpuTimingsPanel.getName(), nullptr, &m_showGpuTimings);
             ImGui::Separator();
             ImGui::MenuItem("ImGui Demo", nullptr, &m_showImGuiDemo);
             ImGui::Separator();

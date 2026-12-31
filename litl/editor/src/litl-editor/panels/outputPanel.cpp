@@ -25,27 +25,15 @@ namespace litl::editor
         m_pRenderManager->setOutputSize(m_output, window->getFrameBufferWidth(), window->getFrameBufferHeight());
     }
 
-    void OutputPanel::draw(EditorContext& context) noexcept
+    void OutputPanel::drawContent(EditorContext& context) noexcept
     {
-        m_wasActive = m_isActive;
-        m_isActive = false;
-        m_isHovered = false;
-
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2{ 0.0f, 0.0f });
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);          // Would cover the edge of the image
-        const bool isVisible = ImGui::Begin(m_pName, nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoCollapse);
-        ImGui::PopStyleVar(2);
-
         const ImVec2 available = ImGui::GetContentRegionAvail();
         const RenderTexture* outputTexture = m_pObjectPool->getRenderTexture(m_pRenderManager->getOutputTextureHandle(m_output));
         const Texture* texture = (outputTexture != nullptr) ? m_pObjectPool->getTexture(outputTexture->getColorTextureHandle()) : nullptr;
 
-        const bool isShown = isVisible && (texture != nullptr) && (available.x >= 1.0f) && (available.y >= 1.0f);
+        setImageShown((texture != nullptr) && (available.x >= 1.0f) && (available.y >= 1.0f));
 
-        // Takes effect this frame, as it is rendered after the UI is built. So a tab that comes to the front is never empty.
-        m_pRenderManager->setOutputVisible(m_output, isShown);
-
-        if (isShown)
+        if (m_isImageShown)
         {
             const uint32_t width = static_cast<uint32_t>(available.x);
             const uint32_t height = static_cast<uint32_t>(available.y);
@@ -69,8 +57,22 @@ namespace litl::editor
             m_isHovered = ImGui::IsItemHovered();
             m_isActive = ImGui::IsItemActive();
         }
+    }
 
-        ImGui::End();
+    void OutputPanel::onHidden() noexcept
+    {
+        setImageShown(false);
+    }
+
+    void OutputPanel::setImageShown(bool isShown) noexcept
+    {
+        m_wasActive = m_isActive;
+        m_isActive = false;
+        m_isHovered = false;
+        m_isImageShown = isShown;
+
+        // Takes effect this frame, as it is rendered after the UI is built. So a tab that comes to the front is never empty.
+        m_pRenderManager->setOutputVisible(m_output, isShown);
     }
 
     void OutputPanel::updateOutputSize(uint32_t width, uint32_t height, float dt) noexcept

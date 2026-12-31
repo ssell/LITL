@@ -27,10 +27,9 @@ namespace litl::editor
     {
     public:
 
-        static constexpr char const* Name = "Entities";
+        EntityTreePanel() noexcept : EditorPanel({ .name = "Entities", .size = vec2{ 260.0f, 500.0f } }) {}
 
         void setup(ServiceProvider& services) noexcept override;
-        void draw(EditorContext& context) noexcept override;
 
     private:
 
@@ -40,6 +39,7 @@ namespace litl::editor
             uint32_t depth{ 0u };
         };
 
+        void drawContent(EditorContext& context) noexcept override;
         void addRows(std::vector<Entity> const& entities, uint32_t depth) noexcept;
         void drawRow(Row const& row, EditorContext& context) noexcept;
         [[nodiscard]] std::string getLabel(Entity entity) const noexcept;

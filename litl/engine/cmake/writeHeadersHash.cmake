@@ -5,6 +5,7 @@
 # LITL_HASH_FILE    = the header to write
 
 file(GLOB_RECURSE LITL_HEADERS RELATIVE "${LITL_HEADERS_ROOT}" "${LITL_HEADERS_ROOT}/*/include/*")
+list(FILTER LITL_HEADERS EXCLUDE REGEX "^editor/")		# Not used by games, so a change to the editor does not make their modules outdated.
 list(SORT LITL_HEADERS)
 
 set(LITL_ALL_HASHES "")

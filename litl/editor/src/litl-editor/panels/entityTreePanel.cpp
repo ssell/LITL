@@ -31,57 +31,49 @@ namespace litl::editor
         m_pObjectPool = services.get<ObjectPool>().get();
     }
 
-    void EntityTreePanel::draw(EditorContext& context) noexcept
+    void EntityTreePanel::drawContent(EditorContext& context) noexcept
     {
-        ImGui::SetNextWindowPos(ImVec2{ 10.0f, 30.0f }, ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize(ImVec2{ 260.0f, 500.0f }, ImGuiCond_FirstUseEver);
+        ImGui::Checkbox("Show model parts", &m_showModelParts);
+        ImGui::SetItemTooltip("Also list the entities that are created for the nodes of a model.");
+        ImGui::Separator();
 
-        if (ImGui::Begin(Name, m_pCloseFlag))
+        // The list is made again for each frame, so there is nothing to keep up to date when entities change.
+        std::erase_if(m_openEntities, [this](Entity entity) { return !m_pWorld->isAlive(entity); });
+
+        m_rows.clear();
+        m_roots.clear();
+        m_pSceneView->getRoots(m_roots);
+        addRows(m_roots, 0u);
+
+        if (ImGui::BeginChild("List", ImVec2{ 0.0f, 0.0f }, ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar))
         {
-            ImGui::Checkbox("Show model parts", &m_showModelParts);
-            ImGui::SetItemTooltip("Also list the entities that are created for the nodes of a model.");
-            ImGui::Separator();
+            // Rows are padded instead of having a gap between them, as a click into a gap would clear the selection.
+            const ImGuiStyle& style = ImGui::GetStyle();
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2{ style.FramePadding.x, style.ItemSpacing.y * 0.5f });
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2{ style.ItemSpacing.x, 0.0f });
 
-            // The list is made again for each frame, so there is nothing to keep up to date when entities change.
-            std::erase_if(m_openEntities, [this](Entity entity) { return !m_pWorld->isAlive(entity); });
+            // Only the rows that can be seen are drawn, and only those need a label.
+            ImGuiListClipper clipper{};
+            clipper.Begin(static_cast<int>(m_rows.size()));
 
-            m_rows.clear();
-            m_roots.clear();
-            m_pSceneView->getRoots(m_roots);
-            addRows(m_roots, 0u);
-
-            if (ImGui::BeginChild("List", ImVec2{ 0.0f, 0.0f }, ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar))
+            while (clipper.Step())
             {
-                // Rows are padded instead of having a gap between them, as a click into a gap would clear the selection.
-                const ImGuiStyle& style = ImGui::GetStyle();
-                ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2{ style.FramePadding.x, style.ItemSpacing.y * 0.5f });
-                ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2{ style.ItemSpacing.x, 0.0f });
-
-                // Only the rows that can be seen are drawn, and only those need a label.
-                ImGuiListClipper clipper{};
-                clipper.Begin(static_cast<int>(m_rows.size()));
-
-                while (clipper.Step())
+                for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
                 {
-                    for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
-                    {
-                        drawRow(m_rows[static_cast<size_t>(i)], context);
-                    }
-                }
-
-                ImGui::PopStyleVar(2);
-
-                if (ImGui::IsWindowHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::IsAnyItemHovered())
-                {
-                    context.selectedEntity = Entity::null();
-                    context.selectedEntityLabel = "";
+                    drawRow(m_rows[static_cast<size_t>(i)], context);
                 }
             }
 
-            ImGui::EndChild();
+            ImGui::PopStyleVar(2);
+
+            if (ImGui::IsWindowHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::IsAnyItemHovered())
+            {
+                context.selectedEntity = Entity::null();
+                context.selectedEntityLabel = "";
+            }
         }
 
-        ImGui::End();
+        ImGui::EndChild();
     }
 
     void EntityTreePanel::addRows(std::vector<Entity> const& entities, uint32_t depth) noexcept

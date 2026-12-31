@@ -27,6 +27,7 @@ target_compile_definitions(imgui PUBLIC IMGUI_USE_WCHAR32)
 add_executable(litl-editor
 	"src/litl-editor/editorCamera.cpp"
 	"src/litl-editor/editorUi.cpp"
+	"src/litl-editor/panels/editorPanel.cpp"
 	"src/litl-editor/panels/entityTreePanel.cpp"
 	"src/litl-editor/panels/gpuTimingsPanel.cpp"
 	"src/litl-editor/panels/inspectorPanel.cpp"

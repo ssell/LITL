@@ -76,6 +76,7 @@ set(LITL_HASH_FILE "${LITL_GENERATED_DIR}/litl-engine/headersHash.hpp")
 set(LITL_HASH_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/cmake/writeHeadersHash.cmake")
 
 file(GLOB_RECURSE LITL_PUBLIC_HEADERS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/litl/*/include/*")
+list(FILTER LITL_PUBLIC_HEADERS EXCLUDE REGEX "/litl/editor/include/")		# Not used by games. Same as in the script.
 
 add_custom_command(
 	OUTPUT "${LITL_HASH_FILE}"
