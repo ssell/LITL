@@ -17,6 +17,7 @@
 #include "litl-engine/objects/objectPool.hpp"
 #include "litl-engine/objects/material/materialManager.hpp"
 #include "litl-engine/cameras/cameraManager.hpp"
+#include "litl-engine/models/materialOverridesManager.hpp"
 #include "litl-engine/models/modelManager.hpp"
 #include "litl-engine/scene/sceneManager.hpp"
 #include "litl-engine/tasks/taskManager.hpp"
@@ -71,6 +72,7 @@ namespace litl
         std::shared_ptr<SceneManager> pSharedSceneManager{ nullptr };
         std::shared_ptr<CameraManager> pSharedCameraManager{ nullptr };
         std::shared_ptr<ModelManager> pSharedModelManager{ nullptr };
+        std::shared_ptr<MaterialOverridesManager> pSharedMaterialOverridesManager{ nullptr };
         std::shared_ptr<LightManager> pSharedLightManager{ nullptr };
         std::shared_ptr<ShadowManager> pSharedShadowManager{ nullptr };
         
@@ -169,6 +171,7 @@ namespace litl
         m_pImpl->pSharedSceneManager = m_pImpl->pServiceProvider->get<SceneManager>();
         m_pImpl->pSharedCameraManager = m_pImpl->pServiceProvider->get<CameraManager>();
         m_pImpl->pSharedModelManager = m_pImpl->pServiceProvider->get<ModelManager>();
+        m_pImpl->pSharedMaterialOverridesManager = m_pImpl->pServiceProvider->get<MaterialOverridesManager>();
         m_pImpl->pSharedRenderManager = m_pImpl->pServiceProvider->get<RenderManager>();
         m_pImpl->pSharedLightManager = m_pImpl->pServiceProvider->get<LightManager>();
         m_pImpl->pSharedShadowManager = m_pImpl->pServiceProvider->get<ShadowManager>();
@@ -183,6 +186,7 @@ namespace litl
         m_pImpl->pSharedSceneManager->setup({}, (*m_pImpl->pServiceProvider));
         m_pImpl->pSharedCameraManager->setup({}, (*m_pImpl->pServiceProvider));
         m_pImpl->pSharedModelManager->setup({}, (*m_pImpl->pServiceProvider));
+        m_pImpl->pSharedMaterialOverridesManager->setup({}, (*m_pImpl->pServiceProvider));
         m_pImpl->pSharedLightManager->setup({}, (*m_pImpl->pServiceProvider));
         m_pImpl->pSharedShadowManager->setup({}, (*m_pImpl->pServiceProvider));
         m_pImpl->pSharedFrameLimiter->setTargetFps(static_cast<float>(m_pImpl->pSharedConfig->engine.framesPerSecond));

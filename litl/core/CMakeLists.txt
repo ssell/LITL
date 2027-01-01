@@ -36,6 +36,7 @@ add_library(litl-core STATIC
 	"src/litl-core/math/geometry/tools/triangulate.cpp" 
 	"src/litl-core/formats/srgb.cpp"  
 	"src/litl-core/string.cpp" 
+	"src/litl-core/stringIdNames.cpp"
 	"src/litl-core/math/projection.cpp" 
 	"src/litl-core/layerRangeAllocator.cpp" 
 	"src/litl-core/math/shadows.cpp")

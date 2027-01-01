@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <variant>
 #include <vector>
@@ -14,9 +15,11 @@
 #include "litl-renderer/reflection.hpp"
 #include "litl-engine/objects/objectHandles.hpp"
 #include "litl-engine/objects/material/materialPropertySlotId.hpp"
+#include "litl-engine/objects/material/materialValue.hpp"
 
 namespace litl
 {
+    class ObjectPool;
     class Texture;
 
     struct MaterialPropertySlot
@@ -367,6 +370,38 @@ namespace litl
 
         void setReady() noexcept;
 
+        /// <summary>
+        /// False while the material is loading. Values that are set until then are applied later.
+        /// </summary>
+        [[nodiscard]] bool isReady() const noexcept;
+
+        /// <summary>
+        /// The shader can not tell a color from a vector, or an unsigned integer from a texture. Must be called before setReady.
+        /// Unsigned integers that are not marked are seen as a texture, as changing the index of one by hand would show an unrelated texture.
+        /// </summary>
+        void markAsColor(StringId property) noexcept;
+        void markAsInteger(StringId property) noexcept;
+
+        /// <summary>
+        /// All properties that can be set with a MaterialValue, in the order of the shader. Empty until ready.
+        /// </summary>
+        [[nodiscard]] std::span<MaterialPropertyInfo const> getInfos() const noexcept;
+
+        /// <summary>
+        /// Returns std::nullopt if it is not one of the properties returned by getInfos.
+        /// </summary>
+        [[nodiscard]] std::optional<MaterialValue> getDefaultValue(StringId property) const noexcept;
+
+        /// <summary>
+        /// Returns false if there is no such property, or if it is of another type.
+        /// </summary>
+        bool setValue(StringId property, MaterialValue const& value, MaterialPropertySlotId slot) noexcept;
+
+        /// <summary>
+        /// Sets all properties in the slot back to their default. Returns false if not ready or if the slot is not valid.
+        /// </summary>
+        bool resetSlot(MaterialPropertySlotId slot) noexcept;
+
     private:
 
         using ValidPropertyType = std::variant<bool, int32_t, uint32_t, float, double, vec2, vec3, vec4, color, mat3, mat4, TextureHandle>;
@@ -418,6 +453,8 @@ namespace litl
         /// </summary>
         ResourceProperty const* getReflectedProperty(StringId property) const noexcept;
 
+        void createInfos() noexcept;
+
         /// <summary>
         /// Generic data set for a single property in a block. All other set methods (setBool, setFloat, setColor, etc.) all flow into here.
         /// </summary>
@@ -459,6 +496,14 @@ namespace litl
         /// Maps from a property name id to the local offset within an individual slot.
         /// </summary>
         StringIdMap<uint32_t> m_propertyMap;
+
+        /// <summary>
+        /// Those of m_properties that can be set with a MaterialValue.
+        /// </summary>
+        std::vector<MaterialPropertyInfo> m_infos;
+
+        std::vector<StringId> m_colors;         // See markAsColor
+        std::vector<StringId> m_integers;       // See markAsInteger
 
         /// <summary>
         /// All property blocks. Each block holds SlotsPerBlock number of slots.

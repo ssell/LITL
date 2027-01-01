@@ -7,6 +7,9 @@
 #include "litl-engine/objects/material/material.hpp"
 #include "litl-engine/ecs/components/modelPart.hpp"
 #include "litl-engine/ecs/systems/modelInstantiationSystem.hpp"
+#include "litl-engine/models/materialOverrides.hpp"
+#include "litl-engine/models/materialOverridesManager.hpp"
+#include "litl-engine/models/modelMaterials.hpp"
 #include "litl-import/model/intermediate/modelIntermediateData.hpp"
 
 namespace litl
@@ -105,7 +108,7 @@ namespace litl
                 }
 
                 commands.addComponent<Transform>(nodeEntity, Transform::create(mat4(node.localTransform)));
-                commands.addComponent<ModelPart>(nodeEntity);
+                commands.addComponent<ModelPart>(nodeEntity, ModelPart{ .nodeIndex = pendingNode.index });
 
                 if (node.meshIndex < modelAsset->meshAssetHandles.size())
                 {
@@ -121,15 +124,11 @@ namespace litl
                             // This mesh has zero or one materials. Use a MaterialRef with either the single material or the fallback material.
                             MaterialRef materialRef = fallbackMaterialRef;
 
-                            if ((node.materialIndices.size() == 1ull) && (node.materialIndices[0] < modelAsset->materialAssetHandles.size()))
+                            if (const uint32_t materialIndex = findModelMaterial(*modelAsset, pendingNode.index, 0u, assetManager); materialIndex != MaterialOverrides::Fallback)
                             {
-                                auto* materialAsset = assetManager.getMaterial(modelAsset->materialAssetHandles[(node.materialIndices[0])]);
-
-                                if ((materialAsset != nullptr) && (materialAsset->material != nullptr) && materialAsset->materialHandle.isValid())
-                                {
-                                    materialRef.handle = materialAsset->materialHandle;
-                                    materialRef.slot = materialAsset->material->allocateSlot();
-                                }
+                                auto* materialAsset = assetManager.getMaterial(modelAsset->materialAssetHandles[materialIndex]);
+                                materialRef.handle = materialAsset->materialHandle;
+                                materialRef.slot = materialAsset->material->allocateSlot();
                             }
 
                             if (materialRef.handle.isValid())
@@ -154,17 +153,11 @@ namespace litl
                                     .slot = fallbackMaterialRef.slot
                                 };
 
-                                const uint32_t nodeMaterialIndex = node.materialIndices[i];
-
-                                if (nodeMaterialIndex < modelAsset->materialAssetHandles.size())
+                                if (const uint32_t materialIndex = findModelMaterial(*modelAsset, pendingNode.index, i, assetManager); materialIndex != MaterialOverrides::Fallback)
                                 {
-                                    auto* materialAsset = assetManager.getMaterial(modelAsset->materialAssetHandles[nodeMaterialIndex]);
-
-                                    if ((materialAsset != nullptr) && (materialAsset->material != nullptr) && materialAsset->materialHandle.isValid())
-                                    {
-                                        binding.handle = materialAsset->materialHandle;
-                                        binding.slot = materialAsset->material->allocateSlot();
-                                    }
+                                    auto* materialAsset = assetManager.getMaterial(modelAsset->materialAssetHandles[materialIndex]);
+                                    binding.handle = materialAsset->materialHandle;
+                                    binding.slot = materialAsset->material->allocateSlot();
                                 }
 
                                 bindingsDesc.bindings[i] = binding;
@@ -217,9 +210,11 @@ namespace litl
     {
         m_pAssetManager = services.get<AssetManager>();
         m_pObjectPool = services.get<ObjectPool>();
+        m_pMaterialOverridesManager = services.get<MaterialOverridesManager>();
 
         LITL_FATAL_ASSERT_MSG(m_pAssetManager != nullptr, "Failed to inject AssetManager into ModelInstantiationSystem");
         LITL_FATAL_ASSERT_MSG(m_pObjectPool != nullptr, "Failed to inject ObjectPool into ModelInstantiationSystem");
+        LITL_FATAL_ASSERT_MSG(m_pMaterialOverridesManager != nullptr, "Failed to inject MaterialOverridesManager into ModelInstantiationSystem");
     }
 
     void ModelInstantiationSystem::prepare()
@@ -250,6 +245,7 @@ namespace litl
 
         case AssetStatus::InMemory:
             processModelInstantiation(data.commands, *m_pAssetManager.get(), *m_pObjectPool.get(), entity, pendingModel, transform, localBounds);
+            m_pMaterialOverridesManager->markInstantiated({}, entity);
             break;
 
         case AssetStatus::Error:

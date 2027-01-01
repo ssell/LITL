@@ -7,6 +7,7 @@
 namespace litl
 {
     class AssetManager;
+    class MaterialOverridesManager;
     class ObjectPool;
 
     /// <summary>
@@ -35,6 +36,7 @@ namespace litl
 
         std::shared_ptr<AssetManager> m_pAssetManager{ nullptr };
         std::shared_ptr<ObjectPool> m_pObjectPool{ nullptr };
+        std::shared_ptr<MaterialOverridesManager> m_pMaterialOverridesManager{ nullptr };
     };
 
     static_assert(GetSystemExecutionPolicy<ModelInstantiationSystem> == SystemExecutionPolicy::Exclusive);

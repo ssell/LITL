@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -14,6 +15,7 @@
 #include "litl-engine/objects/objectDescriptor.hpp"
 #include "litl-engine/objects/objectHandles.hpp"
 #include "litl-engine/objects/material/materialPropertySlotId.hpp"
+#include "litl-engine/objects/material/materialValue.hpp"
 #include "litl-engine/objects/material/materialBindings.hpp"
 #include "litl-renderer/resources/graphicsPipeline.hpp"
 #include "litl-renderer/resources/computePipeline.hpp"
@@ -210,6 +212,31 @@ namespace litl
         /// Retrieves the BDA of the underlying GPU Buffer for the current frame.
         /// </summary>
         [[nodiscard]] LITL_API std::optional<uint64_t> getGraphicsBufferDeviceAddress() const noexcept;
+
+        /// <summary>
+        /// False while the material is loading, as its shaders are not known until then. Main thread only, as are the four functions below.
+        /// </summary>
+        [[nodiscard]] LITL_API bool hasProperties() const noexcept;
+
+        /// <summary>
+        /// All properties that can be set with a MaterialValue, which are those that are not a texture or matrix. Empty until hasProperties.
+        /// </summary>
+        [[nodiscard]] LITL_API std::span<MaterialPropertyInfo const> getProperties() const noexcept;
+
+        /// <summary>
+        /// The value that a new slot starts with. Returns std::nullopt if it is not one of the properties returned by getProperties.
+        /// </summary>
+        [[nodiscard]] LITL_API std::optional<MaterialValue> getDefaultValue(StringId property) const noexcept;
+
+        /// <summary>
+        /// Same as the function for its type, such as setColor, but does not log anything if it fails.
+        /// </summary>
+        LITL_API bool setValue(StringId property, MaterialValue const& value, MaterialPropertySlotId slot) noexcept;
+
+        /// <summary>
+        /// Sets all properties in the slot back to their default, including textures. Returns false if this is not possible yet, or if the slot is not valid.
+        /// </summary>
+        LITL_API bool resetSlot(MaterialPropertySlotId slot) noexcept;
 
         /// <summary>
         /// Allocates a slot in the material buffer. This slot may be a reclaimed or new slot.

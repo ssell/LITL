@@ -16,6 +16,8 @@ namespace litl
     class World;
     struct ComponentDescriptor;
     struct Field;
+    class MaterialOverrides;
+    struct MaterialAsset;
     struct StructType;
 }
 
@@ -41,6 +43,16 @@ namespace litl::editor
         void drawEntity(Entity entity, std::string const& label) noexcept;
         void drawName(Entity entity, std::string const& label) noexcept;
         void drawComponent(Entity entity, ComponentDescriptor const& component) noexcept;
+
+        /// <summary>
+        /// The values of each material that the model of the entity uses. Changed ones are stored in its MaterialOverrides, which is added and removed as needed.
+        /// </summary>
+        void drawMaterials(Entity entity) noexcept;
+
+        /// <summary>
+        /// Returns true if the overrides were changed.
+        /// </summary>
+        bool drawMaterial(MaterialAsset const& asset, uint32_t materialIndex, MaterialOverrides& overrides) noexcept;
 
         /// <summary>
         /// Draws a table row for each field, and returns true if any of them was changed. Must be called between BeginTable and EndTable.

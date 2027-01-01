@@ -14,14 +14,20 @@
 #include "litl-core/reflection.hpp"
 #include "litl-core/services/serviceProvider.hpp"
 #include "litl-core/shortText.hpp"
+#include "litl-core/stringIdNames.hpp"
 #include "litl-ecs/archetype/archetype.hpp"
 #include "litl-ecs/component/component.hpp"
 #include "litl-ecs/entity/entityCommands.hpp"
 #include "litl-ecs/world.hpp"
 #include "litl-engine/assets/assetManager.hpp"
+#include "litl-engine/ecs/components/modelInstance.hpp"
 #include "litl-engine/ecs/components/modelPart.hpp"
 #include "litl-engine/ecs/components/name.hpp"
 #include "litl-engine/ecs/components/transform.hpp"
+#include "litl-engine/models/materialOverrides.hpp"
+#include "litl-engine/models/model.hpp"
+#include "litl-engine/models/modelMaterials.hpp"
+#include "litl-engine/objects/material/material.hpp"
 
 namespace litl::editor
 {
@@ -176,14 +182,14 @@ namespace litl::editor
         /// <summary>
         /// Draws a value that is neither a struct nor a rotation, and returns true if it was changed.
         /// </summary>
-        bool drawValue(Field const& field, void* value) noexcept
+        bool drawValue(FieldType const& type, FieldHints const& hints, void* value) noexcept
         {
-            const auto drawVector = [&field]<size_t N>(float* data)
+            const auto drawVector = [&hints]<size_t N>(float* data)
                 {
                     std::array<float, N> values{};
                     std::copy_n(data, N, values.begin());
 
-                    if (!drawNumbers(values, field.hints))
+                    if (!drawNumbers(values, hints))
                     {
                         return false;
                     }
@@ -192,15 +198,15 @@ namespace litl::editor
                     return true;
                 };
 
-            const auto drawNumber = [&field]<typename T>(T& number)
+            const auto drawNumber = [&hints]<typename T>(T& number)
                 {
                     std::array<T, 1> values{ number };
-                    const bool isChanged = drawNumbers(values, field.hints);
+                    const bool isChanged = drawNumbers(values, hints);
                     number = values[0];
                     return isChanged;
                 };
 
-            switch (field.type.kind)
+            switch (type.kind)
             {
             case FieldKind::Bool:
                 return ImGui::Checkbox("##Value", static_cast<bool*>(value));
@@ -230,7 +236,7 @@ namespace litl::editor
                 return drawTextBox(*static_cast<ShortText*>(value), "");
 
             case FieldKind::Enum:
-                return drawEnum(*field.type.enumType, value);
+                return drawEnum(*type.enumType, value);
 
             case FieldKind::Quat:           // See drawRotation
             case FieldKind::Struct:         // See drawStruct
@@ -240,10 +246,64 @@ namespace litl::editor
             return false;
         }
 
-        void drawFieldName(Field const& field, std::string_view unit) noexcept
+        /// <summary>
+        /// Calls the function with a copy of the value, as its own type.
+        /// </summary>
+        template<typename Func>
+        bool visitMaterialValue(MaterialValue const& value, Func&& func) noexcept
         {
-            const std::string name = unit.empty() ? std::string{ field.name } : std::format("{} ({})", field.name, unit);
+            switch (value.getKind())
+            {
+            case FieldKind::Bool: return func(*value.get<bool>());
+            case FieldKind::Int32: return func(*value.get<int32_t>());
+            case FieldKind::UInt32: return func(*value.get<uint32_t>());
+            case FieldKind::Float: return func(*value.get<float>());
+            case FieldKind::Vec2: return func(*value.get<vec2>());
+            case FieldKind::Vec3: return func(*value.get<vec3>());
+            case FieldKind::Vec4: return func(*value.get<vec4>());
+            case FieldKind::Color: return func(*value.get<color>());
+            default: return false;
+            }
+        }
 
+        bool drawMaterialValue(MaterialValue& value) noexcept
+        {
+            return visitMaterialValue(value, [&value](auto edited)
+                {
+                    const bool isChanged = drawValue(FieldType{ .kind = value.getKind(), .key = {} }, FieldHints{}, &edited);
+
+                    if (isChanged)
+                    {
+                        value = MaterialValue{ edited };
+                    }
+
+                    return isChanged;
+                });
+        }
+
+        /// <summary>
+        /// "litl/materials/lit" is shown as "lit".
+        /// </summary>
+        [[nodiscard]] std::string_view withoutFolder(std::string_view name) noexcept
+        {
+            const size_t separator = name.rfind('/');
+            return (separator == std::string_view::npos) ? name : name.substr(separator + 1u);
+        }
+
+        bool beginFieldTable() noexcept
+        {
+            if (!ImGui::BeginTable("Fields", 2, ImGuiTableFlags_Resizable))
+            {
+                return false;
+            }
+
+            ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 0.45f);
+            ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.55f);
+            return true;
+        }
+
+        void drawLabel(std::string const& name) noexcept
+        {
             const bool isCutOff = ImGui::CalcTextSize(name.c_str()).x > ImGui::GetContentRegionAvail().x;
 
             ImGui::AlignTextToFramePadding();
@@ -253,6 +313,11 @@ namespace litl::editor
             {
                 ImGui::SetItemTooltip("%s", name.c_str());
             }
+        }
+
+        void drawFieldName(Field const& field, std::string_view unit) noexcept
+        {
+            drawLabel(unit.empty() ? std::string{ field.name } : std::format("{} ({})", field.name, unit));
         }
     }
 
@@ -304,13 +369,17 @@ namespace litl::editor
         m_described.clear();
         m_others.clear();
 
+        const bool hasModel = m_pWorld->hasComponent<Model>(entity);
+
         const auto& components = m_pWorld->getEntityRecord(entity).archetype->componentTypes();
 
         for (size_t i = 0u; i < components.size(); ++i)
         {
             ComponentDescriptor const* component = ComponentDescriptor::get(components[i]);
 
-            if ((component != nullptr) && (component != ComponentDescriptor::get<litl::Name>()))
+            const bool hasOwnSection = (component == ComponentDescriptor::get<litl::Name>()) || ((component == ComponentDescriptor::get<MaterialOverrides>()) && hasModel);
+
+            if ((component != nullptr) && !hasOwnSection)
             {
                 (component->structType != nullptr ? m_described : m_others).push_back(component);
             }
@@ -327,6 +396,11 @@ namespace litl::editor
         for (auto const* component : m_described)
         {
             drawComponent(entity, *component);
+
+            if (component == ComponentDescriptor::get<Model>())
+            {
+                drawMaterials(entity);
+            }
         }
 
         ImGui::EndDisabled();
@@ -375,15 +449,214 @@ namespace litl::editor
         // Only requested now, as it is not valid for long.
         void* data = isOpen ? m_pWorld->getRawComponent(entity, component.id) : nullptr;
 
-        if ((data != nullptr) && ImGui::BeginTable("Fields", 2, ImGuiTableFlags_Resizable))
+        if ((data != nullptr) && beginFieldTable())
         {
-            ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 0.45f);
-            ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.55f);
             drawFields(*component.structType, data);
             ImGui::EndTable();
         }
 
         ImGui::PopID();
+    }
+
+    void InspectorPanel::drawMaterials(Entity entity) noexcept
+    {
+        if (!ImGui::CollapsingHeader("Material", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            return;
+        }
+
+        const auto instance = m_pWorld->getComponent<ModelInstance>(entity);
+        ModelAsset const* model = instance.has_value() ? m_pAssetManager->getModel(instance->modelHandle) : nullptr;
+
+        if (model == nullptr)
+        {
+            ImGui::TextDisabled("The model is not loaded.");
+            return;
+        }
+
+        ImGui::PushID("Material");
+
+        const bool hasOverrides = m_pWorld->hasComponent<MaterialOverrides>(entity);
+        MaterialOverrides overrides = m_pWorld->getComponent<MaterialOverrides>(entity).value_or(MaterialOverrides{});
+        bool isChanged = false;
+
+        const std::vector<uint32_t> materials = getUsedModelMaterials(*model, *m_pAssetManager);
+
+        for (const uint32_t materialIndex : materials)
+        {
+            const bool isFallback = (materialIndex == MaterialOverrides::Fallback);
+            const Model component = *m_pWorld->getComponent<Model>(entity);
+            MaterialAsset const* asset = isFallback ? m_pAssetManager->getMaterial(component.fallbackMaterial.view()) : m_pAssetManager->getMaterial(model->materialAssetHandles[materialIndex]);
+
+            if ((asset == nullptr) || (asset->material == nullptr))
+            {
+                ImGui::TextDisabled("The model has no material of its own, and no other is chosen.");
+                continue;
+            }
+
+            ImGui::PushID(static_cast<int>(materialIndex));
+
+            if (materials.size() == 1u)
+            {
+                isChanged |= drawMaterial(*asset, materialIndex, overrides);
+            }
+            else
+            {
+                // Closed at first, as some models have dozens of them.
+                const std::string name{ withoutFolder(asset->key) };
+
+                if (ImGui::TreeNodeEx("Material", ImGuiTreeNodeFlags_SpanAvailWidth, "%s", name.c_str()))
+                {
+                    isChanged |= drawMaterial(*asset, materialIndex, overrides);
+                    ImGui::TreePop();
+                }
+            }
+
+            ImGui::PopID();
+        }
+
+        // Such as after choosing another model. They are kept in case the model is changed back.
+        const auto isUnused = [&materials](MaterialOverride const& other) { return !std::ranges::contains(materials, other.material); };
+
+        if (std::ranges::any_of(overrides.getAll(), isUnused))
+        {
+            ImGui::TextDisabled("Changed in a material that the model does not use:");
+
+            for (MaterialOverride const& other : std::vector<MaterialOverride>{ std::from_range, overrides.getAll() })
+            {
+                if (isUnused(other))
+                {
+                    ImGui::PushID(static_cast<int>(other.material));
+                    ImGui::PushID(static_cast<int>(other.property.value));
+
+                    if (ImGui::SmallButton("Reset"))
+                    {
+                        isChanged |= overrides.reset(other.material, other.property);
+                    }
+
+                    ImGui::SameLine();
+                    drawText(getStringIdName(other.property));
+                    ImGui::PopID();
+                    ImGui::PopID();
+                }
+            }
+        }
+
+        if (overrides.full())
+        {
+            ImGui::TextWrapped("No more than %u values can be changed. Reset one of them to change another.", MaterialOverrides::MaxCount);
+        }
+
+        if (isChanged)
+        {
+            auto& commands = m_pWorld->getCommandBuffer();          // Applied later this frame
+
+            if (overrides.empty())
+            {
+                commands.removeComponent<MaterialOverrides>(entity);
+            }
+            else if (hasOverrides)
+            {
+                m_pWorld->setComponent(entity, overrides);
+            }
+            else
+            {
+                commands.addComponent(entity, overrides);
+            }
+        }
+
+        ImGui::PopID();
+    }
+
+    bool InspectorPanel::drawMaterial(MaterialAsset const& asset, uint32_t materialIndex, MaterialOverrides& overrides) noexcept
+    {
+        if (!asset.material->hasProperties())
+        {
+            ImGui::TextDisabled("The material is not loaded.");
+            return false;
+        }
+
+        if (!beginFieldTable())
+        {
+            return false;
+        }
+
+        bool isAnyChanged = false;
+        const float resetWidth = ImGui::CalcTextSize("Reset").x + (ImGui::GetStyle().FramePadding.x * 2.0f);
+        const auto properties = asset.material->getProperties();
+
+        // The space for the button is always left free, so that the value does not move while it is being dragged.
+        const auto drawReset = [&](StringId property)
+            {
+                ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+
+                if (ImGui::Button("Reset"))
+                {
+                    isAnyChanged |= overrides.reset(materialIndex, property);
+                }
+            };
+
+        for (MaterialPropertyInfo const& property : properties)
+        {
+            MaterialValue const* changed = overrides.find(materialIndex, property.id);
+            const bool isOverridden = (changed != nullptr);
+
+            // A value of another type can only come from code or a file. It is not applied either, so show what is used.
+            const bool isUsable = isOverridden && (changed->getKind() == property.kind);
+            MaterialValue value = isUsable ? *changed : asset.material->getDefaultValue(property.id).value_or(MaterialValue{});
+
+            ImGui::PushID(property.name.c_str());
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+
+            if (isOverridden)
+            {
+                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
+            }
+
+            drawLabel(property.name);
+
+            if (isOverridden)
+            {
+                ImGui::PopStyleColor();
+            }
+
+            ImGui::TableNextColumn();
+            ImGui::SetNextItemWidth(-(resetWidth + ImGui::GetStyle().ItemInnerSpacing.x));
+            ImGui::BeginDisabled(!isOverridden && overrides.full());
+
+            if (drawMaterialValue(value))
+            {
+                isAnyChanged |= overrides.set(materialIndex, property.name, value);
+            }
+
+            ImGui::EndDisabled();
+
+            if (isOverridden)
+            {
+                drawReset(property.id);
+            }
+
+            ImGui::PopID();
+        }
+
+        for (MaterialOverride const& other : std::vector<MaterialOverride>{ std::from_range, overrides.getAll() })
+        {
+            if ((other.material == materialIndex) && !std::ranges::contains(properties, other.property, &MaterialPropertyInfo::id))
+            {
+                ImGui::PushID(static_cast<int>(other.property.value));
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                drawLabel(std::string{ getStringIdName(other.property) });
+                ImGui::TableNextColumn();
+                ImGui::TextDisabled("(missing)");
+                drawReset(other.property);
+                ImGui::PopID();
+            }
+        }
+
+        ImGui::EndTable();
+        return isAnyChanged;
     }
 
     bool InspectorPanel::drawFields(StructType const& structType, void* object) noexcept
@@ -418,7 +691,7 @@ namespace litl::editor
                 // Only written if it was changed, as a setter can do more than set the value.
                 field.edit(object, [&](void* value)
                     {
-                        const bool isChanged = drawValue(field, value);
+                        const bool isChanged = drawValue(field.type, field.hints, value);
                         isAnyChanged |= isChanged;
                         return isChanged;
                     });

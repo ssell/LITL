@@ -995,6 +995,7 @@ namespace litl
         }
 
         m_ready = true;
+        createInfos();
 
         for (auto& writeRequest : m_deferredWriteRequests)
         {
@@ -1017,6 +1018,133 @@ namespace litl
                 processDeferredDataSet(writeRequest);
             }
         }
+    }
+
+    bool MaterialProperties::isReady() const noexcept
+    {
+        return m_ready;
+    }
+
+    void MaterialProperties::markAsColor(StringId property) noexcept
+    {
+        m_colors.push_back(property);
+    }
+
+    void MaterialProperties::markAsInteger(StringId property) noexcept
+    {
+        m_integers.push_back(property);
+    }
+
+    void MaterialProperties::createInfos() noexcept
+    {
+        m_infos.clear();
+
+        for (ResourceProperty const& property : m_properties)
+        {
+            ShaderVariable const& variable = property.variable;
+
+            const bool isColor = std::ranges::contains(m_colors, property.hashedName);
+
+            if (has_any(variable.flag, ShaderVariableFlagBits::Array) || has_any(variable.flag, ShaderVariableFlagBits::Matrix) || (variable.scalarSize != sizeof(float)))
+            {
+                continue;
+            }
+
+            std::optional<FieldKind> kind{};
+
+            if (variable.scalarType == ShaderScalarType::Float)
+            {
+                switch (variable.componentCount)
+                {
+                case 1u: kind = FieldKind::Float; break;
+                case 2u: kind = FieldKind::Vec2; break;
+                case 3u: kind = (isColor ? FieldKind::Color : FieldKind::Vec3); break;
+                case 4u: kind = (isColor ? FieldKind::Color : FieldKind::Vec4); break;
+                default: break;
+                }
+            }
+            else if (variable.componentCount == 1u)
+            {
+                if (variable.scalarType == ShaderScalarType::Bool)
+                {
+                    kind = FieldKind::Bool;
+                }
+                else if (variable.scalarType == ShaderScalarType::Integer)
+                {
+                    if (!has_any(variable.flag, ShaderVariableFlagBits::Unsigned))
+                    {
+                        kind = FieldKind::Int32;
+                    }
+                    else if (std::ranges::contains(m_integers, property.hashedName))
+                    {
+                        kind = FieldKind::UInt32;
+                    }
+                }
+            }
+
+            if (kind.has_value())
+            {
+                m_infos.push_back(MaterialPropertyInfo{ .name = property.name, .id = property.hashedName, .kind = *kind });
+            }
+        }
+    }
+
+    std::span<MaterialPropertyInfo const> MaterialProperties::getInfos() const noexcept
+    {
+        return m_infos;
+    }
+
+    std::optional<MaterialValue> MaterialProperties::getDefaultValue(StringId property) const noexcept
+    {
+        const auto info = std::ranges::find(m_infos, property, &MaterialPropertyInfo::id);
+
+        if (info == m_infos.end())
+        {
+            return std::nullopt;
+        }
+
+        const auto read = [this, property]<typename T>(T value)
+            {
+                ResourceProperty const* reflected = getReflectedProperty(property);
+                const size_t size = (std::min)(static_cast<size_t>(reflected->variable.scalarSize) * reflected->variable.componentCount, sizeof(T));
+
+                std::memcpy(&value, m_defaultPropertyBlob.data() + reflected->offset, size);
+                return value;
+            };
+
+        switch (info->kind)
+        {
+        case FieldKind::Bool: return (read(uint32_t{ 0u }) != 0u);              // 4 bytes on the GPU
+        case FieldKind::Int32: return read(int32_t{ 0 });
+        case FieldKind::UInt32: return read(uint32_t{ 0u });
+        case FieldKind::Float: return read(0.0f);
+        case FieldKind::Vec2: return read(vec2{});
+        case FieldKind::Vec3: return read(vec3{});
+        case FieldKind::Vec4: return read(vec4{});
+        case FieldKind::Color: return read(color{ 0.0f, 0.0f, 0.0f, 1.0f });    // The alpha is not in the shader if it only has three components
+        default: return std::nullopt;
+        }
+    }
+
+    bool MaterialProperties::setValue(StringId property, MaterialValue const& value, MaterialPropertySlotId slot) noexcept
+    {
+        switch (value.getKind())
+        {
+        case FieldKind::Bool: return setBool(property, *value.get<bool>(), slot, false);
+        case FieldKind::Int32: return setInt32(property, *value.get<int32_t>(), slot, false);
+        case FieldKind::UInt32: return std::ranges::contains(m_integers, property) && setUint32(property, *value.get<uint32_t>(), slot, false);
+        case FieldKind::Float: return setFloat(property, *value.get<float>(), slot, false);
+        case FieldKind::Vec2: return setVec2(property, *value.get<vec2>(), slot, false);
+        case FieldKind::Vec3: return setVec3(property, *value.get<vec3>(), slot, false);
+        case FieldKind::Vec4: return setVec4(property, *value.get<vec4>(), slot, false);
+        case FieldKind::Color: return setColor(property, *value.get<color>(), slot, false);
+        default: return false;
+        }
+    }
+
+    bool MaterialProperties::resetSlot(MaterialPropertySlotId slot) noexcept
+    {
+        return m_ready && setData(0u, static_cast<uint32_t>(m_defaultPropertyBlob.size()), m_defaultPropertyBlob.data(), slot, false);
     }
 
     void FrequentUpdateBlock::removeResident(uint32_t slot) noexcept

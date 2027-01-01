@@ -36,7 +36,7 @@ namespace litl
     private:
 
         struct Impl;
-        ImplPtr<Impl, 256> m_impl;
+        ImplPtr<Impl, 320> m_impl;
     };
 }
 

@@ -185,6 +185,15 @@ namespace litl
 
             for (auto& defaultProperty : defaultProperties)
             {
+                if (defaultProperty.type == import::LitlMatPropertyType::Color)
+                {
+                    properties.markAsColor(StringId(defaultProperty.name));
+                }
+                else if (defaultProperty.type == import::LitlMatPropertyType::UnsignedInteger)
+                {
+                    properties.markAsInteger(StringId(defaultProperty.name));
+                }
+
                 switch (defaultProperty.type)
                 {
                 case import::LitlMatPropertyType::Bool:
@@ -1356,6 +1365,31 @@ namespace litl
     std::optional<uint64_t> Material::getGraphicsBufferDeviceAddress() const noexcept
     {
         return m_pImpl->currGraphicsGpuBufferDeviceAddress;
+    }
+
+    bool Material::hasProperties() const noexcept
+    {
+        return m_pImpl->properties.isReady();
+    }
+
+    std::span<MaterialPropertyInfo const> Material::getProperties() const noexcept
+    {
+        return m_pImpl->properties.getInfos();
+    }
+
+    std::optional<MaterialValue> Material::getDefaultValue(StringId property) const noexcept
+    {
+        return m_pImpl->properties.getDefaultValue(property);
+    }
+
+    bool Material::setValue(StringId property, MaterialValue const& value, MaterialPropertySlotId slot) noexcept
+    {
+        return m_pImpl->properties.setValue(property, value, slot);
+    }
+
+    bool Material::resetSlot(MaterialPropertySlotId slot) noexcept
+    {
+        return m_pImpl->properties.resetSlot(slot);
     }
 
     MaterialPropertySlotId Material::allocateSlot() noexcept

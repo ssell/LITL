@@ -1,6 +1,8 @@
 #ifndef LITL_ENGINE_ECS_COMPONENTS_MODEL_PART_H__
 #define LITL_ENGINE_ECS_COMPONENTS_MODEL_PART_H__
 
+#include <cstdint>
+
 #include "litl-ecs/register.hpp"
 
 namespace litl
@@ -11,7 +13,10 @@ namespace litl
     /// </summary>
     struct ModelPart
     {
-
+        /// <summary>
+        /// Index of the node that it was created for. See ModelIntermediateData::getNodes.
+        /// </summary>
+        uint32_t nodeIndex{ 0u };
     };
 }
 
