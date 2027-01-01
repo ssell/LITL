@@ -22,7 +22,7 @@ namespace litl::tests
         std::vector<std::string> problems{};
         const auto json = writeDescribedJson(model, problems);
 
-        REQUIRE(json == "{\n   \"model\": \"models/missing\",\n   \"fallbackMaterial\": \"materials/missing\"\n}");
+        REQUIRE(json == "{\n   \"model\": \"models/missing\",\n   \"material\": \"materials/missing\"\n}");
 
         Model read{};
         REQUIRE(readDescribedJson(read, json, problems));
@@ -33,7 +33,7 @@ namespace litl::tests
     LITL_TEST_CASE("Model fields name the kind of asset", "[engine::models]")
     {
         REQUIRE(StructTypeOf<Model>.findField("model")->hints.text == TextContent::ModelAsset);
-        REQUIRE(StructTypeOf<Model>.findField("fallbackMaterial")->hints.text == TextContent::MaterialAsset);
+        REQUIRE(StructTypeOf<Model>.findField("material")->hints.text == TextContent::MaterialAsset);
     } LITL_END_TEST_CASE
 
     LITL_TEST_CASE("Asset names are listed by type", "[engine::assets]")
