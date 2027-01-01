@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <memory>
 #include <mutex>
 #include <ranges>
@@ -755,6 +756,27 @@ namespace litl
 
             return {};
         }
+    }
+
+    std::vector<std::string> AssetManager::getAssetNames(AssetType type) noexcept
+    {
+        std::vector<std::string> names{};
+
+        {
+            std::scoped_lock lock{ m_impl->assetRegistrationsMutex };
+
+            for (auto const& [hashedKey, registration] : m_impl->assetRegistrations)
+            {
+                // Assets that were created from memory have no source.
+                if ((registration.assetType == type) && (registration.locator.sourceIndex != constants::uint32_null_index))
+                {
+                    names.push_back(registration.key);
+                }
+            }
+        }
+
+        std::ranges::sort(names);
+        return names;
     }
 
     // -------------------------------------------------------------------------------------

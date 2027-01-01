@@ -18,6 +18,7 @@
 #include "litl-ecs/component/component.hpp"
 #include "litl-ecs/entity/entityCommands.hpp"
 #include "litl-ecs/world.hpp"
+#include "litl-engine/assets/assetManager.hpp"
 #include "litl-engine/ecs/components/modelPart.hpp"
 #include "litl-engine/ecs/components/name.hpp"
 #include "litl-engine/ecs/components/transform.hpp"
@@ -258,6 +259,7 @@ namespace litl::editor
     void InspectorPanel::setup(ServiceProvider& services) noexcept
     {
         m_pWorld = services.get<World>().get();
+        m_pAssetManager = services.get<AssetManager>().get();
     }
 
     void InspectorPanel::drawContent(EditorContext& context) noexcept
@@ -403,6 +405,10 @@ namespace litl::editor
             {
                 isAnyChanged |= drawRotation(field, object);
             }
+            else if ((field.type.kind == FieldKind::Text) && (field.hints.text != TextContent::Any))
+            {
+                isAnyChanged |= drawAsset(field, object);
+            }
             else
             {
                 drawFieldName(field, field.hints.unit);
@@ -442,6 +448,68 @@ namespace litl::editor
         }
 
         return isAnyChanged;
+    }
+
+    bool InspectorPanel::drawAsset(Field const& field, void* object) noexcept
+    {
+        const AssetType assetType = (field.hints.text == TextContent::ModelAsset) ? AssetType::Model : AssetType::Material;
+
+        drawFieldName(field, {});
+        ImGui::TableNextColumn();
+        ImGui::SetNextItemWidth(-FLT_MIN);
+
+        bool isChanged = false;
+
+        field.edit(object, [&](void* value)
+            {
+                ShortText& text = *static_cast<ShortText*>(value);
+                const std::string current{ text.view() };
+                const bool isMissing = !current.empty() && (m_pAssetManager->getAsset(current).type != assetType);
+                const std::string preview = current.empty() ? "(none)" : (isMissing ? std::format("{} (missing)", current) : current);
+
+                const bool isOpen = ImGui::BeginCombo("##Value", preview.c_str(), ImGuiComboFlags_HeightLarge);
+
+                if (!isOpen)
+                {
+                    ImGui::SetItemTooltip("%s", preview.c_str());           // The column is often too narrow for a whole name
+                    return false;
+                }
+
+                if (ImGui::Selectable("(none)", current.empty()) && !current.empty())
+                {
+                    text = ShortText{};
+                    isChanged = true;
+                }
+
+                for (std::string const& name : m_pAssetManager->getAssetNames(assetType))
+                {
+                    const bool isSelected = (name == current);
+
+                    // A name that is too long can not be stored, but is still listed so that it is clear why it can not be used.
+                    const bool fits = ShortText::fits(name);
+
+                    if (ImGui::Selectable(name.c_str(), isSelected, fits ? ImGuiSelectableFlags_None : ImGuiSelectableFlags_Disabled) && !isSelected)
+                    {
+                        text = ShortText{ std::string_view{ name } };
+                        isChanged = true;
+                    }
+
+                    if (!fits)
+                    {
+                        ImGui::SetItemTooltip("The name is longer than %d characters.", static_cast<int>(ShortText::MaxLength));
+                    }
+
+                    if (isSelected)
+                    {
+                        ImGui::SetItemDefaultFocus();
+                    }
+                }
+
+                ImGui::EndCombo();
+                return isChanged;
+            });
+
+        return isChanged;
     }
 
     bool InspectorPanel::drawRotation(Field const& field, void* object) noexcept

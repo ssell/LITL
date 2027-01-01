@@ -2,6 +2,7 @@
 #define LITL_ASSETS_ASSET_MANAGER_H__
 
 #include <coroutine>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -10,6 +11,7 @@
 #include "litl-core/impl.hpp"
 #include "litl-core/stringId.hpp"
 #include "litl-engine/assets/assetHandle.hpp"
+#include "litl-engine/assets/assetType.hpp"
 #include "litl-engine/assets/materialAsset.hpp"
 #include "litl-engine/assets/meshAsset.hpp"
 #include "litl-engine/assets/modelAsset.hpp"
@@ -57,6 +59,12 @@ namespace litl
         LITL_API void onFrameStart() noexcept;
 
         [[nodiscard]] LITL_API AssetHandle getAsset(std::string_view resource) noexcept;
+
+        /// <summary>
+        /// Lists the names of all assets of a type that were found in the asset folders, in alphabetical order. They do not have to be loaded.
+        /// Does not include what only exists inside of another asset, such as the materials of a model.
+        /// </summary>
+        [[nodiscard]] LITL_API std::vector<std::string> getAssetNames(AssetType type) noexcept;
 
         [[nodiscard]] LITL_API MaterialAssetHandle getMaterialHandle(std::string_view resource) noexcept;
         [[nodiscard]] LITL_API AssetStatus getMaterialAssetStatus(MaterialAssetHandle handle) noexcept;

@@ -14,6 +14,7 @@
 #include "litl-engine/ecs/components/transform.hpp"
 #include "litl-engine/lights/directional/directionalLight.hpp"
 #include "litl-engine/lights/point/pointLight.hpp"
+#include "litl-engine/models/model.hpp"
 
 namespace litl
 {
@@ -30,6 +31,7 @@ namespace litl
             LocalBounds,
             MaterialRef,
             MeshRef,
+            Model,
             ModelInstance,
             ModelPart,
             Name,

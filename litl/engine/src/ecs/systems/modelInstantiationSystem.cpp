@@ -57,9 +57,9 @@ namespace litl
                 {
                     fallbackMaterialRef.slot = pendingModel.fallbackMaterialSlot;
                 }
-                else
+                else if (auto* fallbackMaterial = objectPool.getMaterial(pendingModel.fallbackMaterialHandle); fallbackMaterial != nullptr)
                 {
-                    // ... todo allocate a slot ...
+                    fallbackMaterialRef.slot = fallbackMaterial->allocateSlot();
                 }
             }
 

@@ -110,6 +110,7 @@ add_executable(litl-tests
 	"src/litl-renderer/gpuTimingAverager_tests.cpp"
 	"src/litl-engine/objects/camera_tests.cpp"
 	"src/litl-engine/cameras/cameraSettings_tests.cpp"
+	"src/litl-engine/models/model_tests.cpp"
 	"src/litl-engine/render/cameraTargets_tests.cpp"
 	"src/litl-engine/render/gbufferShader_tests.cpp"
 	"src/litl-engine/render/postProcessSettings_tests.cpp"

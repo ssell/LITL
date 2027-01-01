@@ -290,6 +290,11 @@ namespace litl
 #define LITL_FIELD(Member, ...) litl::field<&Self::Member>(#Member __VA_OPT__(,) __VA_ARGS__)
 
 /// <summary>
+/// Same as LITL_FIELD but can provide a name.
+/// </summary>
+#define LITL_FIELD_NAME(Member, Name, ...) litl::field<&Self::Member>(Name __VA_OPT__(,) __VA_ARGS__)
+
+/// <summary>
 /// A value with a getter and setter, optionally followed by its FieldHints. Only for use in LITL_DESCRIBE.
 /// The getter may have overloads, in which case the const one is used. The setter may not.
 /// </summary>

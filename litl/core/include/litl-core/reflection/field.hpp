@@ -60,6 +60,16 @@ namespace litl
     };
 
     /// <summary>
+    /// What a text field is for. An editor can then offer the names to choose from.
+    /// </summary>
+    enum class TextContent : uint32_t
+    {
+        Any = 0u,
+        ModelAsset = 1u,            // The name of a model, such as "litl/models/cube"
+        MaterialAsset = 2u          // The name of a material
+    };
+
+    /// <summary>
     /// Optional information about a field. This is for whoever shows or saves the field, and is not enforced by the field itself.
     /// </summary>
     struct FieldHints
@@ -81,6 +91,11 @@ namespace litl
         /// Is not written to files.
         /// </summary>
         bool notSaved{ false };
+
+        /// <summary>
+        /// Only for text fields.
+        /// </summary>
+        TextContent text{ TextContent::Any };
     };
 
     /// <summary>

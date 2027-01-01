@@ -11,6 +11,7 @@
 
 namespace litl
 {
+    class AssetManager;
     class ServiceProvider;
     class World;
     struct ComponentDescriptor;
@@ -52,7 +53,13 @@ namespace litl::editor
         bool drawStruct(Field const& field, void* object) noexcept;
         bool drawRotation(Field const& field, void* object) noexcept;
 
+        /// <summary>
+        /// A list of all assets to choose from, for text that is the name of one.
+        /// </summary>
+        bool drawAsset(Field const& field, void* object) noexcept;
+
         World* m_pWorld{ nullptr };
+        AssetManager* m_pAssetManager{ nullptr };
         Entity m_entity{ Entity::null() };                          // Of the last frame
 
         std::vector<ComponentDescriptor const*> m_described{};      // Only used by drawEntity

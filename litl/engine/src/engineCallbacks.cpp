@@ -6,6 +6,7 @@
 #include "litl-engine/engineCallbacks.hpp"
 #include "litl-engine/assets/assetManager.hpp"
 #include "litl-engine/cameras/cameraManager.hpp"
+#include "litl-engine/models/modelManager.hpp"
 #include "litl-engine/render/renderManager.hpp"
 #include "litl-engine/lights/lightManager.hpp"
 #include "litl-engine/lights/shadows/shadowManager.hpp"
@@ -26,6 +27,7 @@ namespace litl
         std::shared_ptr<ShadowManager> shadowManager{ nullptr };
         std::shared_ptr<SceneManager> sceneManager{ nullptr };
         std::shared_ptr<CameraManager> cameraManager{ nullptr };
+        std::shared_ptr<ModelManager> modelManager{ nullptr };
         std::shared_ptr<TaskManager> taskManager{ nullptr };
         std::shared_ptr<MaterialManager> materialManager{ nullptr };
         std::shared_ptr<FrameCallbacks> engineFrameCallbacks{ std::make_shared<FrameCallbacks>() };
@@ -44,6 +46,7 @@ namespace litl
             shadowManager = services.get<ShadowManager>();
             sceneManager = services.get<SceneManager>();
             cameraManager = services.get<CameraManager>();
+            modelManager = services.get<ModelManager>();
             taskManager = services.get<TaskManager>();
             materialManager = services.get<MaterialManager>();
 
@@ -55,6 +58,7 @@ namespace litl
             LITL_FATAL_ASSERT_MSG((shadowManager != nullptr), "Failed to inject ShadowManager into EngineCallbacks");
             LITL_FATAL_ASSERT_MSG((sceneManager != nullptr), "Failed to inject SceneManager into EngineCallbacks");
             LITL_FATAL_ASSERT_MSG((cameraManager != nullptr), "Failed to inject CameraManager into EngineCallbacks");
+            LITL_FATAL_ASSERT_MSG((modelManager != nullptr), "Failed to inject ModelManager into EngineCallbacks");
             LITL_FATAL_ASSERT_MSG((taskManager != nullptr), "Failed to inject TaskManager into EngineCallbacks");
             LITL_FATAL_ASSERT_MSG((materialManager != nullptr), "Failed to inject MaterialManager into EngineCallbacks");
         }
@@ -163,6 +167,7 @@ namespace litl
 
             engineFrameCallbacks->onPreGroup[static_cast<uint32_t>(SystemGroup::LateUpdate)] = [this, userFrameCallbacks](ServiceProvider& services, float dt, SystemGroup group)
                 {
+                    modelManager->onPreLateUpdate({});
                     userFrameCallbacks->invokePreGroup(services, dt, group);
                 };
 

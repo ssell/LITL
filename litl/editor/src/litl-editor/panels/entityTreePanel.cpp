@@ -17,6 +17,7 @@
 #include "litl-engine/ecs/components/name.hpp"
 #include "litl-engine/lights/directional/directionalLight.hpp"
 #include "litl-engine/lights/point/pointLight.hpp"
+#include "litl-engine/models/model.hpp"
 #include "litl-engine/objects/camera.hpp"
 #include "litl-engine/objects/objectPool.hpp"
 #include "litl-engine/scene/sceneView.hpp"
@@ -173,12 +174,18 @@ namespace litl::editor
         }
 
         // The key of a model is a path, such as "litl/models/cube".
-        const auto getModelName = [this](ModelAssetHandle handle) -> std::string_view
+        const auto getLastPart = [](std::string_view key) -> std::string_view
             {
-                ModelAsset const* model = m_pAssetManager->getModel(handle);
-                const std::string_view key = (model != nullptr) ? std::string_view{ model->key } : std::string_view{};
                 return key.empty() ? "Model" : key.substr(key.rfind('/') + 1u);
             };
+
+        const auto getModelName = [this, &getLastPart](ModelAssetHandle handle) -> std::string_view
+            {
+                ModelAsset const* model = m_pAssetManager->getModel(handle);
+                return getLastPart((model != nullptr) ? std::string_view{ model->key } : std::string_view{});
+            };
+
+        const auto modelComponent = m_pWorld->getComponent<Model>(entity);
 
         std::string_view kind = "Entity";
 
@@ -204,6 +211,10 @@ namespace litl::editor
         else if (m_pWorld->hasComponent<PointLight>(entity))
         {
             kind = "PointLight";
+        }
+        else if (modelComponent.has_value())
+        {
+            kind = getLastPart(modelComponent->model.view());
         }
         else if (const auto model = m_pWorld->getComponent<ModelInstance>(entity); model.has_value())
         {

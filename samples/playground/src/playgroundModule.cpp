@@ -3,6 +3,7 @@
 #include "litl-engine/gameModule.hpp"
 #include "litl-engine/lights/directional/directionalLight.hpp"
 #include "litl-engine/lights/point/pointLight.hpp"
+#include "litl-engine/models/model.hpp"
 #include "litl-engine/startup.hpp"
 #include "orbit.hpp"
 
@@ -136,6 +137,12 @@ namespace litl::samples
             const auto pedestal = createModel(commands, *assets, "Pedestal", "litl/models/cube", Transform::create(vec3{ 0.0f, 0.5f, 0.4f }), color{ 0.75f, 0.75f, 0.75f }, 0.8f, 0.0f);
             const auto ball = createModel(commands, *assets, "Ball", "litl/models/sphere", Transform::create(vec3{ 0.0f, 0.8f, 0.0f }, quat::identity(), 0.6f), color{ 0.85f, 0.85f, 0.85f }, 0.15f, 0.0f);
             commands.setParent(ball, pedestal);
+
+            // The only one so far that uses the Model component. The others need their own material values, which it can not have yet.
+            const auto plainCube = commands.createEntity();
+            commands.addComponent<Name>(plainCube, Name{ "Plain Cube" });
+            commands.addComponent<Transform>(plainCube, Transform::create(vec3{ 0.6f, 0.3f, -2.6f }, quat::fromEuler(0.0f, 15.0f, 0.0f), 0.6f));
+            commands.addComponent<Model>(plainCube, Model{ .model = "litl/models/cube", .fallbackMaterial = "litl/materials/lit" });
         }
     }
 }

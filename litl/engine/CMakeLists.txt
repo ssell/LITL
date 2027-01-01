@@ -23,6 +23,8 @@ add_library(litl-engine STATIC
 	"src/cameras/cameraManager.cpp"
 	"src/cameras/cameraSettings.cpp"
 	"src/cameras/cameraSettingsSystem.cpp"
+	"src/models/modelManager.cpp"
+	"src/models/modelSystem.cpp"
 	"src/ecs/engineComponents.cpp"
 	"src/serialization/describedJson.cpp"
 	"src/ecs/systems/cullingSystem.cpp" 
